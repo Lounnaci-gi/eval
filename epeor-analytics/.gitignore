@@ -67,4 +67,7 @@ env/
 backend/cache/
 backend/epeor_config.json
 backend/users.db
+backend/users.db-wal
+backend/users.db-shm
+backend/load-server-*.log
 *.pkl

@@ -137,6 +137,21 @@ class SecurityTests(unittest.TestCase):
             ), patch("backend.main.time.time", return_value=1601):
                 self.assertFalse(_get_login_status(ip)["blocked"])
 
+    def test_login_status_check_does_not_write_to_rate_limit_database(self):
+        ip = "203.0.113.13"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch(
+                "backend.main.AUTH_DB_PATH",
+                os.path.join(temp_dir, "users.db"),
+            ):
+                _record_failed_login(ip)
+                with patch("backend.main._begin_login_rate_limit_transaction") as begin:
+                    status = _get_login_status(ip)
+
+                self.assertFalse(status["blocked"])
+                self.assertEqual(status["remaining_attempts"], 2)
+                begin.assert_not_called()
+
     def test_concurrent_failed_logins_share_the_block(self):
         ip = "203.0.113.12"
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -3,9 +3,22 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import "../../lib/i18n";
-import { ChevronRight, Database, RefreshCw, Search, Plus, Trash2, Edit2, Shield, User, Lock, X, Eye, EyeOff, AlertTriangle } from "lucide-react";
+import { ChevronRight, Database, RefreshCw, Search, Plus, Trash2, Edit2, Shield, User, Lock, X, Eye, EyeOff, AlertTriangle, Bot, Eye as VisitIcon } from "lucide-react";
 import { apiUrl } from "../lib/api";
 import { showAlert, showConfirm } from "./utils";
+
+type VisitCounts = { total: number; humans: number; bots: number };
+type VisitorStatistics = {
+  today: VisitCounts;
+  last_30_days: VisitCounts;
+  all_time: VisitCounts;
+  daily: Array<VisitCounts & { date: string }>;
+  scan_attempts: {
+    today: number;
+    last_30_days: number;
+    recent: Array<{ path: string; method: string; status: number; attempts: number; last_seen: string }>;
+  };
+};
 
 export function SettingsView({
   onBack,
@@ -47,12 +60,15 @@ export function SettingsView({
   const [dataDirMessage, setDataDirMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Active tab selection
-  const [activeTab, setActiveTab] = useState<'system' | 'users' | 'profile'>(user?.is_admin ? 'system' : 'profile');
+  const [activeTab, setActiveTab] = useState<'system' | 'users' | 'visitors' | 'profile'>(user?.is_admin ? 'system' : 'profile');
 
   // User management states
   const [usersList, setUsersList] = useState<any[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState<string | null>(null);
+  const [visitorStats, setVisitorStats] = useState<VisitorStatistics | null>(null);
+  const [visitorsLoading, setVisitorsLoading] = useState(false);
+  const [visitorsError, setVisitorsError] = useState<string | null>(null);
 
   const fetchUsers = useCallback(async () => {
     setUsersLoading(true);
@@ -76,6 +92,24 @@ export function SettingsView({
       fetchUsers();
     }
   }, [activeTab, fetchUsers]);
+
+  const fetchVisitorStats = useCallback(async () => {
+    setVisitorsLoading(true);
+    setVisitorsError(null);
+    try {
+      const res = await fetch(apiUrl('/api/admin/visitor-stats?days=14'), { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setVisitorStats(await res.json());
+    } catch {
+      setVisitorsError(t('settings.visitorsLoadError', 'Impossible de charger les statistiques des visites.'));
+    } finally {
+      setVisitorsLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (activeTab === 'visitors') void fetchVisitorStats();
+  }, [activeTab, fetchVisitorStats]);
 
   const fetchDataDir = async () => {
     setDataDirLoading(true);
@@ -229,6 +263,15 @@ export function SettingsView({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'visitors'}
+            onClick={() => setActiveTab('visitors')}
+            className={`settings-tab min-w-[8.5rem] flex-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 sm:px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'visitors' ? 'is-active' : ''}`}
+          >
+            <VisitIcon size={16} /> {t('settings.tabVisitors', 'Visites')}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'profile'}
             onClick={() => setActiveTab('profile')}
             className={`settings-tab min-w-[8.5rem] flex-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 sm:px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'profile' ? 'is-active' : ''}`}
@@ -259,6 +302,15 @@ export function SettingsView({
           })()}
           onRefresh={fetchUsers}
           currentUsername={user.username}
+        />
+      )}
+
+      {!setupMode && activeTab === 'visitors' && user?.is_admin && (
+        <VisitorsPanel
+          stats={visitorStats}
+          loading={visitorsLoading}
+          error={visitorsError}
+          onRefresh={fetchVisitorStats}
         />
       )}
 
@@ -574,6 +626,158 @@ export function SettingsView({
 
 
 // ─── User Management Panel ────────────────────────────────────────────────────
+
+function VisitorsPanel({
+  stats,
+  loading,
+  error,
+  onRefresh,
+}: {
+  stats: VisitorStatistics | null;
+  loading: boolean;
+  error: string | null;
+  onRefresh: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const maxDailyVisits = Math.max(1, ...(stats?.daily.map((day) => day.total) ?? []));
+  const formatDate = (value: string) => new Intl.DateTimeFormat(i18n.language, {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`));
+
+  if (loading && !stats) {
+    return (
+      <div className="flex min-h-48 items-center justify-center rounded-[1.25rem] border border-[#E4E7EC] bg-white">
+        <div className="spinner-premium" style={{ width: 32, height: 32 }} />
+      </div>
+    );
+  }
+
+  if (error && !stats) {
+    return (
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-red-100 bg-red-50 p-5 text-sm font-bold text-red-700">
+        <span>{error}</span>
+        <button type="button" onClick={onRefresh} className="rounded-xl bg-white px-4 py-2">{t('settings.visitorsRetry', 'Réessayer')}</button>
+      </div>
+    );
+  }
+
+  if (!stats) return null;
+
+  const cards = [
+    { label: t('settings.visitorsToday', "Visites aujourd'hui"), value: stats.today.total, icon: VisitIcon, color: 'text-blue-700 bg-blue-50' },
+    { label: t('settings.visitorsHumanMonth', 'Visites humaines · 30 jours'), value: stats.last_30_days.humans, icon: User, color: 'text-emerald-700 bg-emerald-50' },
+    { label: t('settings.visitorsBotsMonth', 'Visites de robots · 30 jours'), value: stats.last_30_days.bots, icon: Bot, color: 'text-amber-700 bg-amber-50' },
+    { label: t('settings.visitorsAllTime', 'Total des visites'), value: stats.all_time.total, icon: Database, color: 'text-violet-700 bg-violet-50' },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-[1.25rem] border border-[#E4E7EC] bg-white p-4 shadow-sm sm:rounded-[2rem] sm:p-6 lg:p-8">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-black text-[#101828]">{t('settings.visitorsTitle', 'Visites du site')}</h3>
+            <p className="mt-1 max-w-3xl text-sm text-[#667085]">
+              {t('settings.visitorsDescription', 'Chaque page consultée est comptée, y compris les robots. Ce compteur mesure des visites de pages, pas des visiteurs uniques.')}
+            </p>
+          </div>
+          <button type="button" onClick={onRefresh} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D0D5DD] px-4 py-2 text-sm font-bold text-[#344054] hover:bg-[#F9FAFB] disabled:opacity-50">
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('settings.visitorsRefresh', 'Actualiser')}
+          </button>
+        </div>
+
+        {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map(({ label, value, icon: Icon, color }) => (
+            <div key={label} className="rounded-2xl border border-[#EAECF0] bg-[#FCFCFD] p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#667085]">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${color}`}><Icon size={16} /></span>
+                {label}
+              </div>
+              <p className="mt-3 text-3xl font-black tracking-tight text-[#101828]">{Number(value || 0).toLocaleString(i18n.language)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-[1.25rem] border border-[#E4E7EC] bg-white p-4 shadow-sm sm:rounded-[2rem] sm:p-6 lg:p-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-black text-[#101828]">{t('settings.visitorsDailyTitle', 'Activité quotidienne')}</h3>
+            <p className="mt-1 text-xs text-[#667085]">{t('settings.visitorsDailyDescription', 'Les 14 derniers jours · bleu : humain · ambre : robot')}</p>
+          </div>
+          <span className="rounded-full bg-slate-50 px-3 py-1 text-xs font-bold text-[#667085]">{t('settings.visitorsLast30Days', '30 derniers jours')}: {stats.last_30_days.total.toLocaleString(i18n.language)}</span>
+        </div>
+
+        {stats.daily.length === 0 ? (
+          <p className="py-10 text-center text-sm font-medium text-[#98A2B3]">{t('settings.visitorsNoData', 'Aucune visite enregistrée pour le moment.')}</p>
+        ) : (
+          <div className="grid grid-cols-7 gap-2 sm:gap-3" aria-label={t('settings.visitorsDailyTitle', 'Activité quotidienne')}>
+            {stats.daily.map((day) => {
+              const height = Math.max(5, Math.round((day.total / maxDailyVisits) * 100));
+              return (
+                <div key={day.date} className="flex min-w-0 flex-col items-center gap-2" title={`${formatDate(day.date)} · ${day.total} ${t('settings.visitorsPageViews', 'visites')}`}>
+                  <span className="text-[10px] font-bold tabular-nums text-[#667085]">{day.total}</span>
+                  <div className="flex h-32 w-full items-end justify-center rounded-lg bg-slate-50 p-1">
+                    <div className="flex w-full max-w-7 flex-col overflow-hidden rounded-t-md" style={{ height: `${height}%` }}>
+                      <div className="min-h-0 bg-amber-400" style={{ flexGrow: day.bots, flexBasis: 0 }} />
+                      <div className="min-h-0 bg-blue-500" style={{ flexGrow: day.humans, flexBasis: 0 }} />
+                    </div>
+                  </div>
+                  <span className="whitespace-nowrap text-[9px] font-semibold text-[#667085]">{formatDate(day.date)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="mt-5 flex flex-wrap gap-4 text-xs font-semibold text-[#667085]">
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-blue-500" />{t('settings.visitorsHumans', 'Humains estimés')}</span>
+          <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />{t('settings.visitorsBots', 'Robots détectés')}</span>
+        </div>
+      </section>
+
+      <section className="rounded-[1.25rem] border border-amber-200 bg-amber-50/60 p-4 shadow-sm sm:rounded-[2rem] sm:p-6 lg:p-8">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="inline-flex items-center gap-2 text-base font-black text-[#101828]"><AlertTriangle size={18} className="text-amber-600" />{t('settings.scanAttemptsTitle', 'Tentatives de scan détectées')}</h3>
+            <p className="mt-1 text-sm text-[#667085]">{t('settings.scanAttemptsDescription', 'Requêtes vers des chemins souvent ciblés par les scanners. Les adresses IP ne sont pas enregistrées.')}</p>
+          </div>
+          <div className="flex gap-2 text-xs font-bold">
+            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsToday', "Aujourd'hui")}: {stats.scan_attempts.today.toLocaleString(i18n.language)}</span>
+            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsMonth', '30 jours')}: {stats.scan_attempts.last_30_days.toLocaleString(i18n.language)}</span>
+          </div>
+        </div>
+        {stats.scan_attempts.recent.length === 0 ? (
+          <p className="rounded-xl bg-white/80 px-4 py-6 text-center text-sm font-medium text-[#667085]">{t('settings.scanAttemptsNone', 'Aucune tentative correspondant aux chemins surveillés.')}</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-amber-100 bg-white">
+            <table className="w-full min-w-[32rem] text-left text-sm">
+              <thead className="bg-amber-50 text-xs uppercase tracking-wide text-[#667085]"><tr>
+                <th className="px-4 py-3">{t('settings.scanPath', 'Chemin ciblé')}</th>
+                <th className="px-4 py-3">{t('settings.scanMethod', 'Méthode')}</th>
+                <th className="px-4 py-3 text-right">{t('settings.scanStatus', 'HTTP')}</th>
+                <th className="px-4 py-3 text-right">{t('settings.scanCount', 'Tentatives')}</th>
+                <th className="px-4 py-3 text-right">{t('settings.scanLastSeen', 'Dernière fois')}</th>
+              </tr></thead>
+              <tbody className="divide-y divide-amber-100">{stats.scan_attempts.recent.map((scan) => (
+                <tr key={`${scan.path}-${scan.method}`}>
+                  <td className="max-w-[28rem] truncate px-4 py-3 font-mono text-xs text-[#344054]" title={scan.path}>{scan.path}</td>
+                  <td className="px-4 py-3 font-semibold text-[#344054]">{scan.method}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-[#667085]">{scan.status || '—'}</td>
+                  <td className="px-4 py-3 text-right font-bold tabular-nums text-amber-800">{scan.attempts.toLocaleString(i18n.language)}</td>
+                  <td className="px-4 py-3 text-right text-xs text-[#667085]">{new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(scan.last_seen))}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 
 function UsersManagementPanel({
   usersList,

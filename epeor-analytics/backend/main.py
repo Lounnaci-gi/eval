@@ -20,6 +20,8 @@ import pickle  # nosec B403 - Utilisé uniquement pour le cache interne contrôl
 import tempfile
 import time
 import threading
+import anyio.to_thread
+from urllib.parse import unquote_plus
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 try:
@@ -42,6 +44,14 @@ from contextlib import asynccontextmanager
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan context manager: replaces deprecated on_event startup/shutdown."""
+    thread_tokens = int(
+        os.environ.get(
+            "EPEOR_THREADPOOL_TOKENS",
+            min(128, max(40, (os.cpu_count() or 4) * 8)),
+        )
+    )
+    anyio.to_thread.current_default_thread_limiter().total_tokens = thread_tokens
+    print(f"[INFO] Blocking route thread pool: {thread_tokens} tokens")
     _init_auth_db()
     yield
     print("[INFO] Server is stopping. Cache is preserved for fast restart.")
@@ -63,6 +73,34 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+class SecuritySignalMiddleware(BaseHTTPMiddleware):
+    """Record suspicious paths and common HTTP failure signals without IP addresses."""
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+        except Exception:
+            if path != "/api/visitors/track":
+                await run_in_threadpool(
+                    _record_scan_attempt, path, request.method, status_code
+                )
+            raise
+
+        is_suspicious_path = _is_suspicious_request(path, request.url.query)
+        is_failure_signal = status_code in {401, 403, 404, 405, 429}
+        if path != "/api/visitors/track" and (is_suspicious_path or is_failure_signal):
+            await run_in_threadpool(
+                _record_scan_attempt, path, request.method, status_code
+            )
+        return response
+
+
+app.add_middleware(SecuritySignalMiddleware)
 
 
 def _cors_origins() -> list[str]:
@@ -191,7 +229,7 @@ _AUTH_ENABLED = os.environ.get("EPEOR_AUTH_ENABLED", "1").strip() not in ("0", "
 
 @contextlib.contextmanager
 def _get_auth_conn():
-    conn = sqlite3.connect(AUTH_DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(AUTH_DB_PATH, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
         with conn:
@@ -203,6 +241,7 @@ def _get_auth_conn():
 def _init_auth_db() -> None:
     """Crée les tables auth si elles n'existent pas, et un admin par défaut."""
     with _get_auth_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS users (
                 id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -222,6 +261,27 @@ def _init_auth_db() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
             CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+            CREATE TABLE IF NOT EXISTS visitor_daily_counts (
+                visit_date TEXT PRIMARY KEY,
+                total_visits INTEGER NOT NULL DEFAULT 0,
+                human_visits INTEGER NOT NULL DEFAULT 0,
+                bot_visits INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS visitor_scan_attempts (
+                visit_date TEXT NOT NULL,
+                path TEXT NOT NULL,
+                method TEXT NOT NULL,
+                response_status INTEGER NOT NULL DEFAULT 0,
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                last_seen TEXT NOT NULL,
+                PRIMARY KEY (visit_date, path, method)
+            );
+            CREATE TABLE IF NOT EXISTS login_rate_limits (
+                ip_key TEXT PRIMARY KEY,
+                failure_count INTEGER NOT NULL,
+                first_failure_at REAL NOT NULL,
+                blocked_until REAL
+            );
             CREATE TABLE IF NOT EXISTS legal_status (
                 numab TEXT PRIMARY KEY,
                 is_contentieux INTEGER NOT NULL DEFAULT 0,
@@ -263,6 +323,15 @@ def _init_auth_db() -> None:
                 FOREIGN KEY(numab) REFERENCES legal_status(numab)
             );
         """)
+        scan_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(visitor_scan_attempts)")
+        }
+        if "response_status" not in scan_columns:
+            conn.execute(
+                "ALTER TABLE visitor_scan_attempts "
+                "ADD COLUMN response_status INTEGER NOT NULL DEFAULT 0"
+            )
         try:
             conn.execute("ALTER TABLE dossiers_juridiques ADD COLUMN transmis_huissier INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
@@ -461,6 +530,28 @@ def _purge_expired_sessions() -> None:
         conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
 
 
+_SESSION_PURGE_INTERVAL_SECONDS = 300
+_last_session_purge_at = 0.0
+_session_purge_lock = threading.Lock()
+
+
+def _purge_expired_sessions_if_due() -> None:
+    """Purge at most once every five minutes instead of on every login."""
+    global _last_session_purge_at
+    now = time.monotonic()
+    if now - _last_session_purge_at < _SESSION_PURGE_INTERVAL_SECONDS:
+        return
+    if not _session_purge_lock.acquire(blocking=False):
+        return
+    try:
+        now = time.monotonic()
+        if now - _last_session_purge_at >= _SESSION_PURGE_INTERVAL_SECONDS:
+            _purge_expired_sessions()
+            _last_session_purge_at = now
+    finally:
+        _session_purge_lock.release()
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # RATE-LIMITER PERSISTANT (anti brute-force login)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -522,12 +613,16 @@ def _get_login_status(ip: str) -> dict[str, int | bool]:
     now = time.time()
     ip_key = _login_ip_key(ip)
     with _get_auth_conn() as conn:
-        _begin_login_rate_limit_transaction(conn, now)
-        row = conn.execute(
-            "SELECT failure_count, first_failure_at, blocked_until "
-            "FROM login_rate_limits WHERE ip_key = ?",
-            (ip_key,),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "SELECT failure_count, first_failure_at, blocked_until "
+                "FROM login_rate_limits WHERE ip_key = ?",
+                (ip_key,),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table" in str(exc).lower():
+                return {"blocked": False, "remaining_attempts": _MAX_FAILED_ATTEMPTS}
+            raise
         if row is None:
             return {"blocked": False, "remaining_attempts": _MAX_FAILED_ATTEMPTS}
 
@@ -541,7 +636,6 @@ def _get_login_status(ip: str) -> dict[str, int | bool]:
             blocked_until is not None
             or now - row["first_failure_at"] >= _BLOCK_DURATION
         ):
-            conn.execute("DELETE FROM login_rate_limits WHERE ip_key = ?", (ip_key,))
             return {"blocked": False, "remaining_attempts": _MAX_FAILED_ATTEMPTS}
         return {
             "blocked": False,
@@ -614,8 +708,16 @@ def _record_failed_login(ip: str) -> dict[str, int | bool]:
 def _clear_login_attempts(ip: str) -> None:
     ip_key = _login_ip_key(ip)
     with _get_auth_conn() as conn:
-        _begin_login_rate_limit_transaction(conn, time.time())
-        conn.execute("DELETE FROM login_rate_limits WHERE ip_key = ?", (ip_key,))
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM login_rate_limits WHERE ip_key = ?", (ip_key,)
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table" in str(exc).lower():
+                return
+            raise
+        if row is not None:
+            conn.execute("DELETE FROM login_rate_limits WHERE ip_key = ?", (ip_key,))
 
 
 def _require_auth_enabled() -> None:
@@ -1110,6 +1212,9 @@ abonnes_by_numab = {}       # NUMAB -> record dict
 rues_by_codrue = {}         # CODRUE -> record dict
 tabcodes_by_code = {}       # CODE_AFFEC -> record dict
 abonments_by_numab = {}     # NUMAB -> record dict
+abonnes_by_quartier: dict[str, list[dict]] = {}
+abonnes_by_typabon: dict[str, list[dict]] = {}
+abonnes_by_commune: dict[str, list[dict]] = {}
 factures_by_numab = {}      # NUMAB -> list of record dicts
 avoirs_by_numab = {}        # NUMAB -> list of record dicts
 unites_by_code = {}         # UNITE -> record dict
@@ -1130,6 +1235,11 @@ _creances_abonnes_cache: dict[tuple, dict] = {}
 _abonment_dates_by_numab: dict[str, str] = {}
 _abonment_state_by_numab: dict[str, str] = {}
 search_index_list: list = []
+_search_response_cache: dict[tuple, list[dict]] = {}
+_search_response_cache_locks: dict[tuple, threading.Lock] = {}
+_search_response_cache_guard = threading.Lock()
+_SEARCH_RESPONSE_CACHE_MAX_ENTRIES = 32
+_SEARCH_RESPONSE_CACHE_MAX_RESULTS = 1000
 
 
 def _normalize_search_text(value: object) -> str:
@@ -1197,10 +1307,121 @@ def _build_search_index_entry(record: dict) -> dict:
     }
 
 
+def _build_search_results(
+    search_terms: tuple[str, ...],
+    allowed_sectors: tuple[str, ...] | None,
+    secteur_filter: str | None,
+    etatcpt_filter: str,
+) -> list[dict]:
+    search_source = search_index_list
+    if not search_source and MEM_ABONNES:
+        search_source = [_build_search_index_entry(record) for record in MEM_ABONNES]
+
+    results = []
+    for item in search_source:
+        rec_secteur = item['secteur']
+        if allowed_sectors is not None and rec_secteur not in allowed_sectors:
+            continue
+        if secteur_filter and rec_secteur != secteur_filter:
+            continue
+        if etatcpt_filter and item['etatcpt_lower'] != etatcpt_filter:
+            continue
+        if not all(_search_item_matches_term(item, term) for term in search_terms):
+            continue
+
+        record = item['record']
+        numab = str(record.get('NUMAB', '')).strip()
+        raisoc = str(record.get('RAISOC', '')).strip()
+        nom = str(record.get('NOM', '')).strip()
+        result = dict(record)
+        result['NOM'] = raisoc or nom
+
+        codrue = str(record.get('CODRUE', '')).strip()
+        street_rec = rues_by_codrue.get(codrue)
+        street = street_rec.get('NOUVNOM', '') if street_rec else f"Code: {codrue}"
+        result['ADRESSE'] = street
+        result['BLOC'] = str(record.get('BLOC', '')).strip()
+        result['NDOM'] = str(record.get('NDOM', '')).strip()
+        result['TOURNEE'] = str(record.get('TOURNEE', '')).strip()
+        result['NUMORDRE'] = str(record.get('NUMORDRE', '')).strip()
+
+        abonment_info = abonments_by_numab.get(numab.upper(), {})
+        result['NUMSER'] = abonment_info.get('NUMSER', '---')
+        etatcpt = abonment_info.get('ETATCPT', '')
+        result['ETATCPT'] = etatcpt
+        etat_record = tabcodes_by_code.get('E' + etatcpt) if etatcpt else None
+        result['ETAT_LABEL'] = (
+            etat_record.get('LIBELLE', '')
+            if etat_record
+            else (etatcpt if etatcpt else '---')
+        )
+
+        sub_invoices = factures_by_numab.get(numab.upper(), [])
+        raw_nouvelx = sub_invoices[0].get('NOUVELX') if sub_invoices else 0
+        try:
+            result['NOUVELX'] = float(raw_nouvelx) if raw_nouvelx is not None else 0
+        except (TypeError, ValueError):
+            result['NOUVELX'] = 0
+
+        t_code = str(record.get('TYPABON', '')).strip()
+        type_record = tabcodes_by_code.get('T' + t_code)
+        result['TYPE_LABEL'] = (
+            type_record.get('LIBELLE', '')
+            if type_record
+            else (f"Autre ({t_code})" if t_code else 'Inconnu')
+        )
+        results.append(result)
+    return results
+
+
+def _cached_search_results(
+    cache_key: tuple,
+    search_terms: tuple[str, ...],
+    allowed_sectors: tuple[str, ...] | None,
+    secteur_filter: str | None,
+    etatcpt_filter: str,
+) -> list[dict]:
+    with _search_response_cache_guard:
+        cached = _search_response_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        compute_lock = _search_response_cache_locks.setdefault(
+            cache_key, threading.Lock()
+        )
+
+    try:
+        with compute_lock:
+            with _search_response_cache_guard:
+                cached = _search_response_cache.get(cache_key)
+                if cached is not None:
+                    return cached
+
+            results = _build_search_results(
+                search_terms, allowed_sectors, secteur_filter, etatcpt_filter
+            )
+            if len(results) <= _SEARCH_RESPONSE_CACHE_MAX_RESULTS:
+                with _search_response_cache_guard:
+                    _search_response_cache[cache_key] = results
+                    while len(_search_response_cache) > _SEARCH_RESPONSE_CACHE_MAX_ENTRIES:
+                        oldest_key = next(iter(_search_response_cache))
+                        _search_response_cache.pop(oldest_key, None)
+            return results
+    finally:
+        with _search_response_cache_guard:
+            if _search_response_cache_locks.get(cache_key) is compute_lock:
+                _search_response_cache_locks.pop(cache_key, None)
+
+
+def _clear_search_response_cache() -> None:
+    with _search_response_cache_guard:
+        _search_response_cache.clear()
+        _search_response_cache_locks.clear()
+
+
 def _invalidate_runtime_caches() -> None:
     global _secteur_stats_cache, _subscribers_evolution_cache, _invoice_state_history_cache
     global _commune_codcoms_cache, _creances_abonnes_cache, _abonment_dates_by_numab, _abonment_state_by_numab
-    global search_index_list
+    global search_index_list, abonnes_by_quartier, abonnes_by_typabon, abonnes_by_commune
     _secteur_stats_cache = {}
     _subscribers_evolution_cache = {}
     _invoice_state_history_cache = {}
@@ -1209,6 +1430,10 @@ def _invalidate_runtime_caches() -> None:
     _abonment_dates_by_numab = {}
     _abonment_state_by_numab = {}
     search_index_list = []
+    abonnes_by_quartier = {}
+    abonnes_by_typabon = {}
+    abonnes_by_commune = {}
+    _clear_search_response_cache()
 
 
 def _build_abonment_lookup_maps() -> None:
@@ -2513,6 +2738,7 @@ def load_all_data_to_memory():
     global instit_by_codinstit, instit_by_unite_cod
     global factures_by_numab, avoirs_by_numab, unites_by_code, caisses_by_code
     global communes_by_code, quartier_to_commune, quartier_names, classe_map
+    global abonnes_by_quartier, abonnes_by_typabon, abonnes_by_commune
     global is_db_ready, indexes_ready, db_loading_status, cached_dashboard_stats, search_index_list
     global _load_retry_count
     _invalidate_runtime_caches()
@@ -2647,6 +2873,18 @@ def load_all_data_to_memory():
                 quartier_to_commune[q_id] = str(r.get('COMMUNE', '')).strip().zfill(2)
                 quartier_names[q_id] = str(r.get('LIBQUART', '')).strip()
 
+        abonnes_by_quartier = {}
+        abonnes_by_typabon = {}
+        abonnes_by_commune = {}
+        for record in MEM_ABONNES:
+            numab = str(record.get('NUMAB', '') or '').strip()
+            prefix = numab[:2]
+            typabon = str(record.get('TYPABON', '') or '').strip()
+            commune = quartier_to_commune.get(prefix, '02')
+            abonnes_by_quartier.setdefault(prefix, []).append(record)
+            abonnes_by_typabon.setdefault(typabon, []).append(record)
+            abonnes_by_commune.setdefault(commune, []).append(record)
+
         classe_map = {}
         for r in MEM_CLASSES:
             c = str(r.get('CLASSE', '')).strip()
@@ -2668,6 +2906,7 @@ def load_all_data_to_memory():
 
         print(f"[INFO] Building search index list...")
         search_index_list = [_build_search_index_entry(record) for record in MEM_ABONNES]
+        _clear_search_response_cache()
         print(f"[INFO] Search index list ready with {len(search_index_list)} entries.")
 
         print(f"[INFO] Computing dashboard statistics...")
@@ -2776,8 +3015,9 @@ def auth_login(body: LoginRequest, request: Request, response: Response):
             status_code=401,
             detail=detail_msg,
         )
-    _clear_login_attempts(ip)
-    _purge_expired_sessions()
+    if status_info["remaining_attempts"] < _MAX_FAILED_ATTEMPTS:
+        _clear_login_attempts(ip)
+    _purge_expired_sessions_if_due()
     token = _create_session(row["id"])
     _set_session_cookie(response, token)
     response.headers.setdefault("Cache-Control", "no-store")
@@ -3083,6 +3323,184 @@ def audit_log(current_user: dict = Depends(get_current_user)):
     if not current_user.get("is_admin"):
         raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs")
     return {"entries": _get_audit_log()}
+
+
+_BOT_USER_AGENT_MARKERS = (
+    "bot", "crawler", "spider", "slurp", "headless", "facebookexternalhit",
+    "preview", "curl/", "wget/", "python-requests", "python-urllib", "httpx/",
+    "go-http-client", "node-fetch", "axios/", "scrapy", "selenium", "playwright",
+    "puppeteer",
+)
+_BOT_SCAN_PATH_MARKERS = (
+    "/wp-admin", "/wp-login", "/xmlrpc.php", "/.env", "/.git/", "/.svn/",
+    "/phpmyadmin", "/pma/", "/cgi-bin/", "/actuator", "/vendor/phpunit/",
+    "/server-status", "/.aws/credentials", "/manager/html", "/.ds_store",
+    "/composer.json", "/composer.lock", "/config.php", "/backup", "/.docker/",
+    "/.ssh/", "/id_rsa", "/debug/default/view", "/solr/admin/",
+)
+_REQUEST_ATTACK_SIGNATURES = (
+    "../", "..\\", "%2e%2e", "<script", "union select", "information_schema",
+    "sleep(", "benchmark(", "javascript:", "${jndi:", "/etc/passwd",
+    "file://", "gopher://", "powershell", "cmd=",
+)
+
+
+def _is_suspicious_request(path: str, query: str = "") -> bool:
+    normalized_path = path.lower()
+    if any(marker in normalized_path for marker in _BOT_SCAN_PATH_MARKERS):
+        return True
+    normalized_target = unquote_plus(f"{path}?{query}").lower()
+    return any(signature in normalized_target for signature in _REQUEST_ATTACK_SIGNATURES)
+
+
+class VisitorTrackRequest(BaseModel):
+    path: str
+    user_agent: str = ""
+    method: str = "GET"
+    count_page_view: bool = True
+    response_status: int = 0
+    is_scan_attempt: bool = False
+
+
+def _record_scan_attempt(path: str, method: str, response_status: int = 0) -> None:
+    normalized_path = path[:256].lower()
+    normalized_method = method[:12].upper()
+    today = datetime.now(timezone.utc).date().isoformat()
+    with _get_auth_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO visitor_scan_attempts
+                (visit_date, path, method, response_status, attempt_count, last_seen)
+            VALUES (?, ?, ?, ?, 1, ?)
+            ON CONFLICT(visit_date, path, method) DO UPDATE SET
+                response_status = excluded.response_status,
+                attempt_count = attempt_count + 1,
+                last_seen = excluded.last_seen
+            """,
+            (
+                today,
+                normalized_path,
+                normalized_method,
+                response_status,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+
+@app.post("/api/visitors/track", status_code=204)
+def track_page_visit(body: VisitorTrackRequest):
+    """Agrège les visites et les sondes suspectes, sans conserver de données personnelles."""
+    if not body.path.startswith("/") or body.path.startswith("//"):
+        raise HTTPException(status_code=400, detail="Chemin de page invalide")
+
+    user_agent = body.user_agent[:512].lower()
+    path = body.path[:256].lower()
+    method = body.method[:12].upper()
+    is_scan_attempt = body.is_scan_attempt or _is_suspicious_request(path)
+    is_bot = (
+        any(marker in user_agent for marker in _BOT_USER_AGENT_MARKERS)
+        or is_scan_attempt
+    )
+    if is_scan_attempt:
+        _record_scan_attempt(body.path, method, body.response_status)
+    with _get_auth_conn() as conn:
+        if body.count_page_view:
+            today = datetime.now(timezone.utc).date().isoformat()
+            conn.execute(
+                """
+                INSERT INTO visitor_daily_counts
+                    (visit_date, total_visits, human_visits, bot_visits)
+                VALUES (?, 1, ?, ?)
+                ON CONFLICT(visit_date) DO UPDATE SET
+                    total_visits = total_visits + 1,
+                    human_visits = human_visits + excluded.human_visits,
+                    bot_visits = bot_visits + excluded.bot_visits
+                """,
+                (today, 0 if is_bot else 1, 1 if is_bot else 0),
+            )
+    return Response(status_code=204)
+
+
+@app.get("/api/admin/visitor-stats")
+def visitor_stats(current_user: dict = Depends(get_current_user), days: int = 14):
+    if not current_user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs")
+
+    days = max(1, min(days, 90))
+    today = datetime.now(timezone.utc).date()
+    today_key = today.isoformat()
+    start_30_days = (today - timedelta(days=29)).isoformat()
+    daily_start = (today - timedelta(days=days - 1)).isoformat()
+
+    with _get_auth_conn() as conn:
+        totals = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(total_visits), 0) AS total,
+                COALESCE(SUM(human_visits), 0) AS humans,
+                COALESCE(SUM(bot_visits), 0) AS bots
+            FROM visitor_daily_counts
+            """
+        ).fetchone()
+        today_counts = conn.execute(
+            """
+            SELECT total_visits AS total, human_visits AS humans, bot_visits AS bots
+            FROM visitor_daily_counts WHERE visit_date = ?
+            """,
+            (today_key,),
+        ).fetchone()
+        month_counts = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(total_visits), 0) AS total,
+                COALESCE(SUM(human_visits), 0) AS humans,
+                COALESCE(SUM(bot_visits), 0) AS bots
+            FROM visitor_daily_counts WHERE visit_date >= ?
+            """,
+            (start_30_days,),
+        ).fetchone()
+        daily = conn.execute(
+            """
+            SELECT visit_date AS date, total_visits AS total,
+                   human_visits AS humans, bot_visits AS bots
+            FROM visitor_daily_counts
+            WHERE visit_date >= ? AND visit_date <= ?
+            ORDER BY visit_date ASC
+            """,
+            (daily_start, today_key),
+        ).fetchall()
+        today_scans = conn.execute(
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_scan_attempts WHERE visit_date = ?",
+            (today_key,),
+        ).fetchone()[0]
+        month_scans = conn.execute(
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_scan_attempts WHERE visit_date >= ?",
+            (start_30_days,),
+        ).fetchone()[0]
+        recent_scans = conn.execute(
+            """
+            SELECT path, method, response_status AS status,
+                   SUM(attempt_count) AS attempts, MAX(last_seen) AS last_seen
+            FROM visitor_scan_attempts
+            WHERE visit_date >= ?
+            GROUP BY path, method
+            ORDER BY last_seen DESC
+            LIMIT 50
+            """,
+            (start_30_days,),
+        ).fetchall()
+
+    return {
+        "today": dict(today_counts) if today_counts else {"total": 0, "humans": 0, "bots": 0},
+        "last_30_days": dict(month_counts),
+        "all_time": dict(totals),
+        "daily": [dict(row) for row in daily],
+        "scan_attempts": {
+            "today": today_scans,
+            "last_30_days": month_scans,
+            "recent": [dict(row) for row in recent_scans],
+        },
+    }
 
 # -------------------------------------------------------------
 # TABCODE / RUE lookup helpers
@@ -4020,12 +4438,10 @@ def get_unites_settings(_user: dict = Depends(get_current_user)):
 def search_subscribers(_user: dict = Depends(get_current_user), query: str = None, q: str = None, secteur: str = None, etatcpt: str = None):
     search_term = query or q
     if not search_term or len(search_term.strip()) < 2: return []
-    
-    # Get allowed sectors list if restricted
+
     allowed_sectors = None
     if _AUTH_ENABLED and not _user.get("is_admin"):
         allowed_sectors = _normalize_allowed_sectors(_user.get("allowed_sectors"))
-
     try:
         search_terms = [
             _normalize_search_text(term)
@@ -4036,80 +4452,23 @@ def search_subscribers(_user: dict = Depends(get_current_user), query: str = Non
         if not search_terms:
             return []
         etatcpt_filter = _normalize_search_text(etatcpt)
-        results = []
-        
-        # Fallback to loop on MEM_ABONNES if search_index_list is not yet initialized
-        if not search_index_list and MEM_ABONNES:
-            search_source = [_build_search_index_entry(record) for record in MEM_ABONNES]
-        else:
-            search_source = search_index_list
-
-        for item in search_source:
-            rec_secteur = item['secteur']
-            
-            # Check user sector restrictions
-            if allowed_sectors is not None:
-                if rec_secteur not in allowed_sectors:
-                    continue
-            
-            # Check selected sector filter
-            if secteur and secteur.strip():
-                if rec_secteur != str(secteur).strip().zfill(2):
-                    continue
-
-            if etatcpt_filter and item['etatcpt_lower'] != etatcpt_filter:
-                continue
-
-            if all(_search_item_matches_term(item, term) for term in search_terms):
-                record = item['record']
-                numab = str(record.get('NUMAB', '')).strip()
-                raisoc = str(record.get('RAISOC', '')).strip()
-                nom = str(record.get('NOM', '')).strip()
-
-                res = dict(record)
-                res['NOM'] = raisoc or nom
-
-                # Resolve Address components
-                codrue = str(record.get('CODRUE', '')).strip()
-                street_rec = rues_by_codrue.get(codrue)
-                street = street_rec.get('NOUVNOM', '') if street_rec else f"Code: {codrue}"
-
-                bloc = str(record.get('BLOC', '')).strip()
-                ndom = str(record.get('NDOM', '')).strip()
-
-                res['ADRESSE'] = street
-                res['BLOC'] = bloc
-                res['NDOM'] = ndom
-
-                res['TOURNEE'] = str(record.get('TOURNEE', '')).strip()
-                res['NUMORDRE'] = str(record.get('NUMORDRE', '')).strip()
-
-                abonment_info = abonments_by_numab.get(numab.upper(), {})
-                res['NUMSER'] = abonment_info.get('NUMSER', '---')
-
-                # Resolve ETATCPT label
-                etatcpt = abonment_info.get('ETATCPT', '')
-                res['ETATCPT'] = etatcpt
-                etat_lookup = "E" + etatcpt if etatcpt else ""
-                etat_rec = tabcodes_by_code.get(etat_lookup) if etat_lookup else None
-                res['ETAT_LABEL'] = etat_rec.get('LIBELLE', '') if etat_rec else (etatcpt if etatcpt else '---')
-
-                # Resolve Nouvel index (nouveau_index / nouvelx)
-                sub_invoices = factures_by_numab.get(numab.upper(), [])
-                raw_nouvelx = sub_invoices[0].get('NOUVELX') if sub_invoices else 0
-                try:
-                    nouvelx = float(raw_nouvelx) if raw_nouvelx is not None else 0
-                except:
-                    nouvelx = 0
-                res['NOUVELX'] = nouvelx
-
-                t_code = str(record.get('TYPABON', '')).strip()
-                t_rec = tabcodes_by_code.get("T" + t_code)
-                res['TYPE_LABEL'] = t_rec.get('LIBELLE', '') if t_rec else (f"Autre ({t_code})" if t_code else "Inconnu")
-
-                results.append(res)
-
-        return results
+        allowed_sectors_key = (
+            tuple(sorted(allowed_sectors)) if allowed_sectors is not None else None
+        )
+        secteur_filter = str(secteur).strip().zfill(2) if secteur and secteur.strip() else None
+        cache_key = (
+            tuple(search_terms),
+            allowed_sectors_key,
+            secteur_filter,
+            etatcpt_filter,
+        )
+        return _cached_search_results(
+            cache_key,
+            tuple(search_terms),
+            allowed_sectors_key,
+            secteur_filter,
+            etatcpt_filter,
+        )
     except Exception as e:
         return {"error": str(e)}
 
@@ -4134,8 +4493,18 @@ def get_subscribers(_user: dict = Depends(get_current_user), quartier: str = Non
         else:
             allowed_communes = _commune_codcoms_for_user_sectors(_user)
 
+        candidate_lists = []
+        if quartier and abonnes_by_quartier:
+            candidate_lists.append(abonnes_by_quartier.get(str(quartier), []))
+        if commune and abonnes_by_commune:
+            candidate_lists.append(abonnes_by_commune.get(str(commune).strip(), []))
+        if typabon is not None and abonnes_by_typabon:
+            target_typabon = "" if typabon == "__EMPTY__" else str(typabon).strip()
+            candidate_lists.append(abonnes_by_typabon.get(target_typabon, []))
+
+        records_to_scan = min(candidate_lists, key=len) if candidate_lists else MEM_ABONNES
         results = []
-        for record in MEM_ABONNES:
+        for record in records_to_scan:
             numab = str(record.get('NUMAB', '')).strip()
             prefix = numab[:2]
             

@@ -11,3 +11,10 @@ epeor-analytics/backend/users.db
 
 # Scripts de debug ponctuels
 scratch/
+
+# Données et artefacts générés par HydroPilot, quel que soit le dossier
+*.dbf
+*.pkl
+*.db-wal
+*.db-shm
+*.log

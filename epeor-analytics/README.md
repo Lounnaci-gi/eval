@@ -5,14 +5,14 @@ Plateforme de pilotage et d'analyse des services de distribution d'eau. Stack : 
 ## Prérequis
 
 - Node.js 20+
-- Python 3.11+ avec venv à la racine du dépôt : `d:\eval\.venv`
+- Python 3.11+ avec venv à la racine du dépôt : `.venv`
 - Dossier de données EPEOR (export base locale), par défaut `d:\epeor`
 - Logos : `logo.png` pour l’interface et `ade.png` pour les impressions et exports
 
 ## Installation
 
 ```powershell
-# Racine du dépôt (d:\eval)
+# Racine du dépôt
 python -m venv .venv
 .\.venv\Scripts\pip install -r epeor-analytics\requirements.txt
 
@@ -25,7 +25,7 @@ npm install
 Double-cliquer sur `start.bat` ou :
 
 ```powershell
-cd d:\eval\epeor-analytics
+Set-Location .\epeor-analytics
 .\start.bat
 ```
 
@@ -44,17 +44,17 @@ Si le backend a déjà créé automatiquement le compte `admin`, définissez son
 **Terminal 1 — backend**
 
 ```powershell
-cd d:\eval\epeor-analytics\backend
+Set-Location .\epeor-analytics\backend
 $env:EPEOR_DATA_DIR = "d:\epeor"   # optionnel si chemin par défaut OK
-d:\eval\.venv\Scripts\uvicorn.exe main:app --host 127.0.0.1 --port 8000
+..\..\.venv\Scripts\uvicorn.exe main:app --host 127.0.0.1 --port 8000
 ```
 
-Ou : `d:\eval\.venv\Scripts\python.exe main.py`
+Ou : `..\..\.venv\Scripts\python.exe main.py`
 
 **Terminal 2 — frontend**
 
 ```powershell
-cd d:\eval\epeor-analytics
+Set-Location .\epeor-analytics
 npm run dev
 ```
 
@@ -106,6 +106,9 @@ npm run test:e2e  # Tests navigateur Playwright (installer Chromium une fois ave
 ```
 
 ## Structure
+
+La vue détaillée des responsabilités et des flux est disponible dans
+[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 
 ```
 epeor-analytics/

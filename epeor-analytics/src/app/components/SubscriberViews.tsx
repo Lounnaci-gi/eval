@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useMemo, useId } from "react";
 import dynamic from "next/dynamic";
 import {
-  ChevronDown, ChevronRight, MapPin, Printer, Search,
+  Building2, ChevronDown, ChevronRight, Hash, MapPin, Printer,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -133,7 +133,14 @@ export function GestionAbonnesShell({
 }) {
   const [gestionStats, setGestionStats] = useState<any>(null);
   const [statsLoading, setStatsLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [subscriberCodeQuery, setSubscriberCodeQuery] = useState('');
+  const [companyNameQuery, setCompanyNameQuery] = useState('');
+  const [addressQuery, setAddressQuery] = useState('');
+  const [blockQuery, setBlockQuery] = useState('');
+  const [ndomQuery, setNdomQuery] = useState('');
+  const [tourQuery, setTourQuery] = useState('');
+  const [meterSerialQuery, setMeterSerialQuery] = useState('');
+  const [paymentNumberQuery, setPaymentNumberQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchStarted, setSearchStarted] = useState(false);
@@ -149,6 +156,19 @@ export function GestionAbonnesShell({
   const [institutionRecordsError, setInstitutionRecordsError] = useState<string | null>(null);
   const [selectedInstitutionNumabs, setSelectedInstitutionNumabs] = useState<string[]>([]);
   const [showSubscriberNetwork, setShowSubscriberNetwork] = useState(false);
+
+  const searchQuery = [
+    subscriberCodeQuery.trim(),
+    companyNameQuery.trim(),
+    addressQuery.trim(),
+    blockQuery.trim(),
+    ndomQuery.trim(),
+    tourQuery.trim(),
+    meterSerialQuery.trim(),
+    paymentNumberQuery.trim(),
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   useEffect(() => {
     const searchTerm = searchQuery.trim().length > 0
@@ -173,7 +193,33 @@ export function GestionAbonnesShell({
       setSearchStarted(true);
       setSearchLoading(true);
       const url = apiUrlObject('/search');
-      url.searchParams.append('query', searchTerm);
+      if (subscriberCodeQuery.trim()) {
+        url.searchParams.append('numab', subscriberCodeQuery.trim());
+      }
+      if (companyNameQuery.trim()) {
+        url.searchParams.append('raisoc', companyNameQuery.trim());
+      }
+      if (addressQuery.trim()) {
+        url.searchParams.append('adresse', addressQuery.trim());
+      }
+      if (blockQuery.trim()) {
+        url.searchParams.append('bloc', blockQuery.trim());
+      }
+      if (ndomQuery.trim()) {
+        url.searchParams.append('ndom', ndomQuery.trim());
+      }
+      if (tourQuery.trim()) {
+        url.searchParams.append('tournee', tourQuery.trim());
+      }
+      if (meterSerialQuery.trim()) {
+        url.searchParams.append('numser', meterSerialQuery.trim());
+      }
+      if (paymentNumberQuery.trim()) {
+        url.searchParams.append('cheque', paymentNumberQuery.trim());
+      }
+      if (!searchQuery.trim()) {
+        url.searchParams.append('query', searchTerm);
+      }
       if (currentView === 'unconnected') {
         url.searchParams.append('etatcpt', '41');
       }
@@ -206,10 +252,46 @@ export function GestionAbonnesShell({
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [searchQuery, selectedSecteur, currentView]);
+  }, [
+    searchQuery,
+    subscriberCodeQuery,
+    companyNameQuery,
+    addressQuery,
+    blockQuery,
+    ndomQuery,
+    tourQuery,
+    meterSerialQuery,
+    paymentNumberQuery,
+    selectedSecteur,
+    currentView,
+  ]);
 
-  const handleSearchChange = (val: string) => {
-    setSearchQuery(val);
+  const handleSearchChange = (
+    field: 'code' | 'company' | 'address' | 'block' | 'ndom' | 'tour' | 'meterSerial' | 'paymentNumber',
+    val: string,
+  ) => {
+    switch (field) {
+      case 'code': setSubscriberCodeQuery(val); break;
+      case 'company': setCompanyNameQuery(val); break;
+      case 'address': setAddressQuery(val); break;
+      case 'block': setBlockQuery(val); break;
+      case 'ndom': setNdomQuery(val); break;
+      case 'tour': setTourQuery(val); break;
+      case 'meterSerial': setMeterSerialQuery(val); break;
+      case 'paymentNumber': setPaymentNumberQuery(val); break;
+    }
+    setSelectedSearchNumabs([]);
+  };
+
+  const clearSearch = () => {
+    setSubscriberCodeQuery('');
+    setCompanyNameQuery('');
+    setAddressQuery('');
+    setBlockQuery('');
+    setNdomQuery('');
+    setTourQuery('');
+    setMeterSerialQuery('');
+    setPaymentNumberQuery('');
     setSelectedSearchNumabs([]);
   };
 
@@ -301,6 +383,28 @@ export function GestionAbonnesShell({
   }, [selectedSecteur, baseStats?.ready]);
 
   const stats = selectedSecteur && gestionStats ? gestionStats : baseStats;
+  const displayedSubscriberCounts = useMemo(() => {
+    if (!searchStarted) {
+      return {
+        total: stats?.total_subscribers ?? 0,
+        stopped: stats?.invoice_stopped_subscribers ?? stats?.stopped_subscribers ?? 0,
+        noMeter: stats?.invoice_no_meter_subscribers ?? stats?.no_meter_subscribers ?? 0,
+        resigned: stats?.resigned_subscribers ?? 0,
+      };
+    }
+
+    return searchResults.reduce(
+      (counts, subscriber) => {
+        const state = String(subscriber.ETATCPT ?? subscriber.etatcpt ?? '').trim();
+        counts.total += 1;
+        if (state === '20') counts.stopped += 1;
+        if (state === '30') counts.noMeter += 1;
+        if (state === '40') counts.resigned += 1;
+        return counts;
+      },
+      { total: 0, stopped: 0, noMeter: 0, resigned: 0 },
+    );
+  }, [searchResults, searchStarted, stats]);
   const tabs = [
     { id: 'details' as const, label: 'Vue globale' },
     { id: 'terrain' as const, label: 'Relief des abonnés' },
@@ -486,10 +590,16 @@ export function GestionAbonnesShell({
             {stats?.ready && !statsLoading && (
               <>
                 <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-full border border-emerald-100">
-                  {(stats.total_subscribers ?? 0).toLocaleString('fr-FR')} abonné{(stats.total_subscribers ?? 0) !== 1 ? 's' : ''}
+                  {displayedSubscriberCounts.total.toLocaleString('fr-FR')} abonné{displayedSubscriberCounts.total !== 1 ? 's' : ''}
                 </span>
                 <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-2 rounded-full border border-amber-100">
-                  {(stats.invoice_stopped_subscribers ?? 0).toLocaleString('fr-FR')} factures arrêtées
+                  {displayedSubscriberCounts.stopped.toLocaleString('fr-FR')} à l'arrêt
+                </span>
+                <span className="text-xs font-bold text-cyan-600 bg-cyan-50 px-3 py-2 rounded-full border border-cyan-100">
+                  {displayedSubscriberCounts.noMeter.toLocaleString('fr-FR')} sans compteur
+                </span>
+                <span className="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-full border border-rose-100">
+                  {displayedSubscriberCounts.resigned.toLocaleString('fr-FR')} résilié{displayedSubscriberCounts.resigned !== 1 ? 's' : ''}
                 </span>
               </>
             )}
@@ -501,7 +611,7 @@ export function GestionAbonnesShell({
               value={searchQuery ? '' : currentView}
               onChange={(event) => {
                 setCurrentView(event.target.value);
-                setSearchQuery('');
+                clearSearch();
               }}
               aria-label="Vue des abonnés"
               className="min-h-12 w-full appearance-none rounded-xl border border-[#DDE5E8] bg-white px-4 pr-11 text-sm font-bold text-[#193F5D] shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
@@ -522,7 +632,7 @@ export function GestionAbonnesShell({
                 active={currentView === tab.id && !searchQuery}
                 onClick={() => {
                   setCurrentView(tab.id);
-                  setSearchQuery('');
+                  clearSearch();
                 }}
               >
                 {tab.label}
@@ -531,29 +641,113 @@ export function GestionAbonnesShell({
           </ScrollableTabs>
           </div>
 
-          <div className="relative w-full max-w-xl self-end">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+          <div className="grid w-full gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 self-end">
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
             <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Code, raison sociale, adresse, série compteur..."
-              aria-label="Recherche par code abonné, raison sociale, adresse ou numéro de série; critères combinables par virgules"
-              title="Code, nom/raison sociale, adresse, numéro de série, chèque/versement ou état. Séparez les critères par des virgules; tous doivent correspondre au même abonné."
+              type="search"
+              value={subscriberCodeQuery}
+              onChange={(e) => handleSearchChange('code', e.target.value)}
+              placeholder="Code abonné..."
+              aria-label="Rechercher par code abonné"
+              title="Le code saisi doit commencer le code abonné recherché"
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
-            {searchQuery && (
+            {subscriberCodeQuery && (
               <button
                 type="button"
-                onClick={() => handleSearchChange('')}
+                onClick={() => handleSearchChange('code', '')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black"
-                aria-label="Effacer la recherche"
+                aria-label="Effacer le code abonné"
               >
                 ✕
               </button>
             )}
-          </div>
+          </label>
+          <label className="relative block">
+            <Building2 size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input
+              type="search"
+              value={companyNameQuery}
+              onChange={(e) => handleSearchChange('company', e.target.value)}
+              placeholder="Raison sociale..."
+              aria-label="Rechercher par raison sociale"
+              title="Rechercher par nom ou raison sociale"
+              className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
+            />
+            {companyNameQuery && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange('company', '')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black"
+                aria-label="Effacer la raison sociale"
+              >
+                ✕
+              </button>
+            )}
+          </label>
+          <label className="relative block">
+            <MapPin size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input
+              type="search"
+              value={addressQuery}
+              onChange={(e) => handleSearchChange('address', e.target.value)}
+              placeholder="Adresse..."
+              aria-label="Rechercher par adresse"
+              title="Rechercher par adresse"
+              className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
+            />
+            {addressQuery && (
+              <button type="button" onClick={() => handleSearchChange('address', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer l'adresse">✕</button>
+            )}
+          </label>
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input
+              type="search"
+              value={blockQuery}
+              onChange={(e) => handleSearchChange('block', e.target.value)}
+              placeholder="Bloc..."
+              aria-label="Rechercher par bloc"
+              title="Rechercher par bloc"
+              className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
+            />
+            {blockQuery && (
+              <button type="button" onClick={() => handleSearchChange('block', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le bloc">✕</button>
+            )}
+          </label>
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input
+              type="search"
+              value={ndomQuery}
+              onChange={(e) => handleSearchChange('ndom', e.target.value)}
+              placeholder="NDOM..."
+              aria-label="Rechercher par NDOM"
+              title="Rechercher par numéro de domicile (NDOM)"
+              className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
+            />
+            {ndomQuery && (
+              <button type="button" onClick={() => handleSearchChange('ndom', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le NDOM">✕</button>
+            )}
+          </label>
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input type="search" value={tourQuery} onChange={(e) => handleSearchChange('tour', e.target.value)} placeholder="Tournée..." aria-label="Rechercher par tournée" title="Rechercher par tournée" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {tourQuery && <button type="button" onClick={() => handleSearchChange('tour', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer la tournée">✕</button>}
+          </label>
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input type="search" value={meterSerialQuery} onChange={(e) => handleSearchChange('meterSerial', e.target.value)} placeholder="N° série compteur..." aria-label="Rechercher par numéro de série compteur" title="Rechercher par numéro de série compteur" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {meterSerialQuery && <button type="button" onClick={() => handleSearchChange('meterSerial', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le numéro de série compteur">✕</button>}
+          </label>
+          <label className="relative block">
+            <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+            <input type="search" value={paymentNumberQuery} onChange={(e) => handleSearchChange('paymentNumber', e.target.value)} placeholder="N° versement..." aria-label="Rechercher par numéro de versement" title="Rechercher dans FACTURES.DBF.CHEQUE" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {paymentNumberQuery && <button type="button" onClick={() => handleSearchChange('paymentNumber', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le numéro de versement">✕</button>}
+          </label>
         </div>
+      </div>
       </div>
 
       {secteurLabel && (

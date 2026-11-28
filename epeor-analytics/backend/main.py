@@ -1302,6 +1302,8 @@ def _build_search_index_entry(record: dict) -> dict:
         'etatcpt_lower': _normalize_search_text(etatcpt),
         'etat_label_lower': _normalize_search_text(etat_label),
         'adresse_lower': _normalize_search_text(address),
+        'bloc_lower': _normalize_search_text(record.get('BLOC', '')),
+        'ndom_lower': _normalize_search_text(record.get('NDOM', '')),
         'payment_references_lower': _normalize_search_text(payment_references),
         'secteur': secteur,
     }
@@ -1312,6 +1314,7 @@ def _build_search_results(
     allowed_sectors: tuple[str, ...] | None,
     secteur_filter: str | None,
     etatcpt_filter: str,
+    field_terms: tuple[tuple[str, str], ...] = (),
 ) -> list[dict]:
     search_source = search_index_list
     if not search_source and MEM_ABONNES:
@@ -1325,6 +1328,15 @@ def _build_search_results(
         if secteur_filter and rec_secteur != secteur_filter:
             continue
         if etatcpt_filter and item['etatcpt_lower'] != etatcpt_filter:
+            continue
+        if any(
+            not (
+                item[field].startswith(term)
+                if field == 'numab_lower'
+                else term in item[field]
+            )
+            for field, term in field_terms
+        ):
             continue
         if not all(_search_item_matches_term(item, term) for term in search_terms):
             continue
@@ -1380,6 +1392,7 @@ def _cached_search_results(
     allowed_sectors: tuple[str, ...] | None,
     secteur_filter: str | None,
     etatcpt_filter: str,
+    field_terms: tuple[tuple[str, str], ...] = (),
 ) -> list[dict]:
     with _search_response_cache_guard:
         cached = _search_response_cache.get(cache_key)
@@ -1397,7 +1410,11 @@ def _cached_search_results(
                     return cached
 
             results = _build_search_results(
-                search_terms, allowed_sectors, secteur_filter, etatcpt_filter
+                search_terms,
+                allowed_sectors,
+                secteur_filter,
+                etatcpt_filter,
+                field_terms,
             )
             if len(results) <= _SEARCH_RESPONSE_CACHE_MAX_RESULTS:
                 with _search_response_cache_guard:
@@ -4435,9 +4452,38 @@ def get_unites_settings(_user: dict = Depends(get_current_user)):
         return {"error": str(e)}
 
 @app.get("/search")
-def search_subscribers(_user: dict = Depends(get_current_user), query: str = None, q: str = None, secteur: str = None, etatcpt: str = None):
+def search_subscribers(
+    _user: dict = Depends(get_current_user),
+    query: str = None,
+    q: str = None,
+    numab: str = None,
+    raisoc: str = None,
+    adresse: str = None,
+    bloc: str = None,
+    ndom: str = None,
+    tournee: str = None,
+    numser: str = None,
+    cheque: str = None,
+    secteur: str = None,
+    etatcpt: str = None,
+):
     search_term = query or q
-    if not search_term or len(search_term.strip()) < 2: return []
+    field_terms = tuple(
+        (field, _normalize_search_text(value))
+        for field, value in (
+            ('numab_lower', numab),
+            ('raisoc_lower', raisoc),
+            ('adresse_lower', adresse),
+            ('bloc_lower', bloc),
+            ('ndom_lower', ndom),
+            ('tournee_lower', tournee),
+            ('numser_lower', numser),
+            ('payment_references_lower', cheque),
+        )
+        if value and _normalize_search_text(value)
+    )
+    if (not search_term or len(search_term.strip()) < 2) and not field_terms:
+        return []
 
     allowed_sectors = None
     if _AUTH_ENABLED and not _user.get("is_admin"):
@@ -4445,11 +4491,11 @@ def search_subscribers(_user: dict = Depends(get_current_user), query: str = Non
     try:
         search_terms = [
             _normalize_search_text(term)
-            for term in search_term.split(",")
+            for term in (search_term or '').split(",")
             if term.strip()
         ]
         search_terms = [term for term in search_terms if term]
-        if not search_terms:
+        if not search_terms and not field_terms:
             return []
         etatcpt_filter = _normalize_search_text(etatcpt)
         allowed_sectors_key = (
@@ -4461,6 +4507,7 @@ def search_subscribers(_user: dict = Depends(get_current_user), query: str = Non
             allowed_sectors_key,
             secteur_filter,
             etatcpt_filter,
+            field_terms,
         )
         return _cached_search_results(
             cache_key,
@@ -4468,6 +4515,7 @@ def search_subscribers(_user: dict = Depends(get_current_user), query: str = Non
             allowed_sectors_key,
             secteur_filter,
             etatcpt_filter,
+            field_terms,
         )
     except Exception as e:
         return {"error": str(e)}

@@ -1197,6 +1197,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
         <td>${sub.numser || '—'}</td>
         <td style="font-weight: 700; text-align: right; color: #101828;">${sub.nouvelx !== undefined ? sub.nouvelx.toLocaleString() : '—'}</td>
         <td>${sub.type || '—'}</td>
+        <td>${escapeHtml(sub.etat_label || sub.etatcpt || sub.etat || '—')}</td>
       </tr>
     `).join('');
 
@@ -1367,13 +1368,14 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           <table>
             <thead>
               <tr>
-                <th style="width: 12%">N° Abonné</th>
-                <th style="width: 24%">Nom / Raison Sociale</th>
-                <th style="width: 24%">Adresse</th>
-                <th style="width: 8%">Tournée</th>
-                <th style="width: 10%">N° Série</th>
+                <th style="width: 11%">N° Abonné</th>
+                <th style="width: 20%">Nom / Raison Sociale</th>
+                <th style="width: 22%">Adresse</th>
+                <th style="width: 7%">Tournée</th>
+                <th style="width: 9%">N° Série</th>
                 <th style="width: 10%; text-align: right;">Nouvel Index</th>
-                <th style="width: 12%">Type</th>
+                <th style="width: 10%">Type</th>
+                <th style="width: 11%">État</th>
               </tr>
             </thead>
             <tbody>
@@ -1888,6 +1890,81 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
     printWindow.document.close();
   };
 
+  const handlePrintQuartiers = () => {
+    const quartiers = selectedCommune?.quartiers || [];
+    if (quartiers.length === 0) return;
+
+    const rowsHtml = quartiers.map((q: any) => {
+      const total = Number(q.value) || 0;
+      const actifs = total - (Number(q.resigned) || 0);
+      const forfait = Number(q.forfait_count) || 0;
+      const resilies = Number(q.resigned) || 0;
+      const part = Number(selectedCommune.value) > 0 ? (total / Number(selectedCommune.value)) * 100 : 0;
+      return `<tr><td>${escapeHtml(q.name)}</td><td>${total.toLocaleString('fr-FR')}</td><td>${actifs.toLocaleString('fr-FR')}</td><td>${forfait.toLocaleString('fr-FR')}</td><td>${resilies.toLocaleString('fr-FR')}</td><td>${part.toFixed(1)} %</td></tr>`;
+    }).join('');
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="fr">
+        <head>
+          <meta charset="utf-8" />
+          <title>Liste des quartiers - ${escapeHtml(selectedCommune.name)}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+            body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 32px; font-size: 11px; line-height: 1.5; }
+            .header { display: flex; justify-content: space-between; align-items: center; gap: 24px; border-bottom: 2px solid #F2F4F7; padding-bottom: 16px; margin-bottom: 22px; }
+            .logo-section { display: flex; align-items: center; gap: 12px; }
+            .logo-section img { height: 42px; width: auto; object-fit: contain; }
+            .logo-text { color: #245A83; font-size: 16px; font-weight: 900; }
+            .company-name { color: #667085; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+            .title-section { text-align: right; }
+            h1 { color: #101828; font-size: 18px; margin: 0 0 4px; }
+            .subtitle { color: #667085; margin: 0; font-size: 11px; }
+            .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; background: #F9FAFB; border: 1px solid #E4E7EC; border-radius: 12px; padding: 12px 16px; margin-bottom: 22px; }
+            .meta-item { display: flex; flex-direction: column; }
+            .meta-label { color: #98A2B3; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+            .meta-value { color: #344054; font-size: 11px; font-weight: 700; }
+            table { width: 100%; border-collapse: collapse; }
+            thead { display: table-header-group; }
+            th { background: #F9FAFB; color: #475467; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 2px solid #EAECF0; padding: 10px 12px; text-align: left; }
+            td { color: #475467; border-bottom: 1px solid #EAECF0; padding: 10px 12px; text-align: left; }
+            td:not(:first-child), th:not(:first-child) { text-align: right; }
+            tr { page-break-inside: avoid; }
+            @media print { body { margin: 20px; } }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="logo-section">
+              <img src="${window.location.origin}/ade.png" alt="Logo ADE" />
+              <div>
+                <div class="logo-text">HydroPilot</div>
+                <div class="company-name">Algérienne Des Eaux</div>
+              </div>
+            </div>
+            <div class="title-section">
+              <h1>Liste des quartiers</h1>
+              <p class="subtitle">Zones de la commune ${escapeHtml(selectedCommune.name)}</p>
+            </div>
+          </div>
+          <div class="meta-grid">
+            <div class="meta-item"><span class="meta-label">Commune</span><span class="meta-value">${escapeHtml(selectedCommune.name)}</span></div>
+            <div class="meta-item"><span class="meta-label">Nombre de quartiers</span><span class="meta-value">${quartiers.length.toLocaleString('fr-FR')}</span></div>
+            <div class="meta-item"><span class="meta-label">Date d'édition</span><span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span></div>
+          </div>
+          <table>
+            <thead><tr><th>Quartier</th><th>Total abonnés</th><th>Abonnés actifs</th><th>Forfait</th><th>Abonnés résiliés</th><th>Part (%)</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <script>window.onload=function(){setTimeout(function(){window.print();window.close();},300);}</script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   if (selectedQuartier) {
     return (
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
@@ -1912,10 +1989,10 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
             <button
               onClick={handlePrint}
               className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10 self-start md:self-auto"
-              title="Imprimer la liste des abonnés du quartier"
+              title="Imprimer tous les abonnés du quartier"
             >
               <Printer size={13} />
-              <span>Imprimer</span>
+              <span>Imprimer Tous</span>
             </button>
           </div>
         )}
@@ -1926,6 +2003,15 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
   if (selectedCommune) {
     const quartiers = selectedCommune.quartiers || [];
+    const quartiersTotals = quartiers.reduce((totals: { total: number; actifs: number; forfait: number; resilies: number }, q: any) => {
+      const total = Number(q.value) || 0;
+      const resilies = Number(q.resigned) || 0;
+      totals.total += total;
+      totals.actifs += total - resilies;
+      totals.forfait += Number(q.forfait_count) || 0;
+      totals.resilies += resilies;
+      return totals;
+    }, { total: 0, actifs: 0, forfait: 0, resilies: 0 });
     return (
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
@@ -1946,6 +2032,14 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 : 'Détail des abonnés pour chaque quartier de cette commune'}
             </p>
           </div>
+          <button
+            onClick={handlePrintQuartiers}
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10 self-start md:self-auto"
+            title="Imprimer la liste des quartiers"
+          >
+            <Printer size={13} />
+            <span>Imprimer</span>
+          </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
@@ -1983,6 +2077,18 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 </tr>
               )}
             </tbody>
+            {quartiers.length > 0 && (
+              <tfoot>
+                <tr className="border-t-2 border-[#D0D5DD] bg-[#F9FAFB] text-[#101828] font-black">
+                  <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Total</td>
+                  <td className="px-6 py-5 text-right text-[#245A83]">{quartiersTotals.total.toLocaleString()}</td>
+                  <td className="px-6 py-5 text-right text-emerald-600">{quartiersTotals.actifs.toLocaleString()}</td>
+                  <td className="px-6 py-5 text-right text-orange-600">{quartiersTotals.forfait.toLocaleString()}</td>
+                  <td className="px-6 py-5 text-right text-rose-600">{quartiersTotals.resilies.toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">100%</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>

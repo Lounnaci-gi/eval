@@ -158,6 +158,9 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
   const [sortKey, setSortKey] = useState<string>('numab');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [filterText, setFilterText] = useState('');
+  const [etatFilter, setEtatFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [tourneeFilter, setTourneeFilter] = useState('ALL');
   const subscriberSearchRef = useRef<HTMLInputElement | null>(null);
   const [selectedSubForInvoices, setSelectedSubForInvoices] = useState<any>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -213,7 +216,17 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
     setPage(1);
   };
 
+  const etatOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.etat_label || sub.etatcpt || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
+  const typeOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.type || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
+  const tourneeOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.tournee || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+
   const filtered = subscribers.filter((sub: any) => {
+    const subEtat = String(sub.etat_label || sub.etatcpt || '').trim();
+    const subType = String(sub.type || '').trim();
+    const subTournee = String(sub.tournee || '').trim();
+    if (etatFilter !== 'ALL' && subEtat !== etatFilter) return false;
+    if (typeFilter !== 'ALL' && subType !== typeFilter) return false;
+    if (tourneeFilter !== 'ALL' && subTournee !== tourneeFilter) return false;
     if (!filterText) return true;
     const q = filterText.toLowerCase();
     return (
@@ -926,27 +939,29 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
 
   return (
     <>
-      <div className="p-4 border-b border-[#F2F4F7] bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="relative w-full sm:max-w-sm">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </div>
-          <input
-            ref={subscriberSearchRef}
-            aria-label="Rechercher un abonné"
-            data-testid="subscriber-search"
-            type="text"
-            className="block w-full pl-9 pr-3 py-2 border border-[#E4E7EC] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#245A83]/20 focus:border-[#245A83] outline-none transition-all placeholder-[#98A2B3]"
-            placeholder="Rechercher un abonné (Nom, N° série...)"
-            value={filterText}
-            onChange={(e) => {
-              setFilterText(e.target.value);
-              setPage(1);
-            }}
-          />
+      <div className="p-4 border-b border-[#F2F4F7] bg-white flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
+            État
+            <select value={etatFilter} onChange={(e) => { setEtatFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-40 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
+              <option value="ALL">Tous les états</option>
+              {etatOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
+            Type d'abonnement
+            <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-48 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
+              <option value="ALL">Tous les types</option>
+              {typeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
+            Tournée
+            <select value={tourneeFilter} onChange={(e) => { setTourneeFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-36 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
+              <option value="ALL">Toutes les tournées</option>
+              {tourneeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </label>
         </div>
         <button
           type="button"

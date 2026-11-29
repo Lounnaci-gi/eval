@@ -869,9 +869,23 @@ def _data_load_diagnostics_payload() -> dict[str, object]:
     with _data_load_diagnostics_lock:
         entries = [dict(value) for _, value in sorted(_data_load_diagnostics.items())]
     issues = [entry for entry in entries if entry["status"] in {"missing", "error"}]
+    loaded_tables = sum(entry["status"] == "loaded" for entry in entries)
+    total_tables = max(len(_DATASET_LABELS), 1)
+    table_progress = min(85, round((loaded_tables / total_tables) * 85))
+    status_text = str(db_loading_status or "").lower()
+    if "recherche" in status_text or "index" in status_text:
+        progress = max(table_progress, 92)
+    elif "statistique" in status_text or "calcul" in status_text:
+        progress = max(table_progress, 97)
+    elif is_db_ready:
+        progress = 100
+    else:
+        progress = table_progress
     return {
         "status": "partial" if issues else "complete",
-        "loaded_tables": sum(entry["status"] == "loaded" for entry in entries),
+        "loaded_tables": loaded_tables,
+        "total_tables": total_tables,
+        "progress": progress,
         "issue_count": len(issues),
         "issues": issues,
         "tables": entries,
@@ -3897,6 +3911,7 @@ def get_stats(secteur: str = None, _user: dict = Depends(get_current_user)):
             "ready": False,
             "data_dir": DATA_DIR,
             "can_reload": True,
+            "progress": data_quality.get("progress", 0),
             "data_quality": data_quality,
         }
     if len(MEM_ABONNES) == 0:

@@ -710,6 +710,7 @@ export default function Dashboard() {
     !stats ||
     stats.status === 'loading' ||
     stats.ready === false;
+  const loadingProgress = Math.max(0, Math.min(100, Number(stats?.progress ?? stats?.data_quality?.progress ?? 0)));
 
   const isRestrictedEmptyData =
     stats?.ready === true &&
@@ -772,10 +773,16 @@ export default function Dashboard() {
                   <div
                     role="progressbar"
                     aria-label={t('loading.progressLabel')}
-                    aria-valuetext={t('loading.statusLoading')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={loadingProgress}
+                    aria-valuetext={`${loadingProgress}%`}
                     className="h-2 overflow-hidden rounded-full bg-[#EAECF0]"
                   >
-                    <div className="h-full w-2/5 animate-shimmer rounded-full bg-[linear-gradient(90deg,#1e3a8a,#3b82f6,#1e3a8a)] bg-[length:200%_100%]" />
+                    <div
+                      className="h-full animate-shimmer rounded-full bg-[linear-gradient(90deg,#1e3a8a,#3b82f6,#1e3a8a)] bg-[length:200%_100%] transition-[width] duration-500 ease-out"
+                      style={{ width: `${loadingProgress}%` }}
+                    />
                   </div>
                   <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#667085]">
                     <Clock3 size={14} />

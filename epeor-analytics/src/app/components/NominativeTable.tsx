@@ -216,9 +216,9 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
     setPage(1);
   };
 
-  const etatOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.etat_label || sub.etatcpt || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
-  const typeOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.type || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
-  const tourneeOptions = Array.from(new Set(subscribers.map((sub: any) => String(sub.tournee || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+  const etatOptions = Array.from(new Set<string>(subscribers.map((sub: any) => String(sub.etat_label || sub.etatcpt || '').trim()).filter((value: string) => Boolean(value)))).sort((a: string, b: string) => a.localeCompare(b, 'fr'));
+  const typeOptions = Array.from(new Set<string>(subscribers.map((sub: any) => String(sub.type || '').trim()).filter((value: string) => Boolean(value)))).sort((a: string, b: string) => a.localeCompare(b, 'fr'));
+  const tourneeOptions = Array.from(new Set<string>(subscribers.map((sub: any) => String(sub.tournee || '').trim()).filter((value: string) => Boolean(value)))).sort((a: string, b: string) => a.localeCompare(b, 'fr', { numeric: true }));
 
   const filtered = subscribers.filter((sub: any) => {
     const subEtat = String(sub.etat_label || sub.etatcpt || '').trim();

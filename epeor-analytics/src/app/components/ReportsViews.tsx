@@ -716,7 +716,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
 export function CreanceVentilationView({
   ventilationData, setVentilationData, lastVentDate, setLastVentDate,
   ventilationFilter, setVentilationFilter, onGoToCalculation,
-  selectedSecteur = '', sectors = [], uniteLabel = '', endDate = ''
+  selectedSecteur = '', sectors = [], endDate = ''
 }: any) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1264,16 +1264,6 @@ export function CreanceVentilationView({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      {secteurLabel && (
-        <div className="flex items-center gap-3 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-[#245A83]">
-          <MapPin size={16} className="shrink-0" />
-          <span>
-            Périmètre : centre <strong className="font-black">{secteurLabel}</strong>
-            {uniteLabel ? ` — unité ${uniteLabel}` : ''}
-          </span>
-        </div>
-      )}
-
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6">
         <div>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Détail Ventilation des Créances Arrêtées</h3>

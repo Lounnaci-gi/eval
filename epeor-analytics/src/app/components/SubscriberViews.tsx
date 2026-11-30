@@ -750,16 +750,6 @@ export function GestionAbonnesShell({
       </div>
       </div>
 
-      {secteurLabel && (
-        <div className="flex items-center gap-3 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-[#245A83]">
-          <MapPin size={16} className="shrink-0" />
-          <span>
-            Périmètre : centre <strong className="font-black">{secteurLabel}</strong>
-            {uniteLabel ? ` — ${uniteLabel}` : ''}. Les tableaux et listes nominatives suivent ce filtre.
-          </span>
-        </div>
-      )}
-
       <div className="relative">
         {statsLoading && !searchQuery.trim() && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 backdrop-blur-[2px] rounded-[2rem] min-h-[120px]">

@@ -17,7 +17,7 @@ import { FrenchDateInput } from "./ui";
 export function CreanceDetailView({
   creanceData, setCreanceData, ventilationData, setVentilationData, lastVentDate, setLastVentDate,
   ventilationFilter, setVentilationFilter, onNavigateToRepartition, onNavigateToVentilation,
-  onCalcDateChange, selectedSecteur = '', sectors = [], uniteLabel = ''
+  onCalcDateChange, selectedSecteur = '', sectors = []
 }: any) {
 
   const data = creanceData;
@@ -30,7 +30,6 @@ export function CreanceDetailView({
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString());
   const [filterPeriod, setFilterPeriod] = useState('all');
-  const [calcProgress, setCalcProgress] = useState(0);
   const [calcStep, setCalcStep] = useState("");
   const [categoryCounts, setCategoryCounts] = useState<{ id: string; label: string; value: number }[]>([]);
   const [categoryCountsLoading, setCategoryCountsLoading] = useState(false);
@@ -139,7 +138,6 @@ export function CreanceDetailView({
     setError(null);
     setLoading(true);
     setCategoryCounts([]);
-    setCalcProgress(0);
     setCalcStep("Préparation du calcul...");
     loadCategoryCounts(start, end, controller.signal).catch(() => {});
 
@@ -151,7 +149,6 @@ export function CreanceDetailView({
     try {
       // Step 1: Start Global KPIs
       setCalcStep("Calcul des indicateurs financiers globaux...");
-      setCalcProgress(10);
 
       const url = apiUrlObject("/creance");
       if (start) url.searchParams.append("start_date", start.replace(/-/g, ''));
@@ -169,38 +166,30 @@ export function CreanceDetailView({
         url.searchParams.append("hist_end", histEndDate.replace(/-/g, ''));
       }
 
-      // We run them in sequence to show "real" progress as requested
-      // though parallel is faster, the user wants to see the steps
       const res1 = await fetch(url.toString(), { credentials: 'include', signal: controller.signal });
       if (!res1.ok) {
         throw new Error(`HTTP ${res1.status}`);
       }
       const d1 = await res1.json();
       setData(d1);
-      setCalcProgress(50);
 
       // Step 2: Start Ventilation
-      setCalcStep("Calcul de la ventilation par type d'abonné...");
-      setCalcProgress(60);
+      setCalcStep("Calcul de la ventilation des créances...");
 
       const ventUrl = apiUrlObject('/creance_detaillee');
       ventUrl.searchParams.set('date_arrete', ventDate.replace(/-/g, ''));
       appendSecteurParam(ventUrl, selectedSecteur);
       const res2 = await fetch(ventUrl.toString(), { credentials: 'include', signal: controller.signal });
-      setCalcStep("Répartition des créances par commune...");
-      setCalcProgress(80);
+      if (!res2.ok) {
+        throw new Error(`HTTP ${res2.status}`);
+      }
 
       const d2 = await res2.json();
       setVentilationData(d2);
 
-      setCalcStep("Finalisation des calculs...");
-      setCalcProgress(100);
       onCalcDateChange?.(start, end);
 
       // Automatic JSON export is disabled as requested by the user (ne pas exporter de json en fin de traitement)
-
-      // Small delay to show 100%
-      await new Promise(r => setTimeout(r, 500));
 
     } catch (error: any) {
       if (error?.name === 'AbortError') {
@@ -627,15 +616,6 @@ export function CreanceDetailView({
 
   return (
     <div className="space-y-10">
-      {secteurLabel && (
-        <div className="flex items-center gap-3 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-[#245A83]">
-          <MapPin size={16} className="shrink-0" />
-          <span>
-            Périmètre : centre <strong className="font-black">{secteurLabel}</strong>
-            {uniteLabel ? ` — unité ${uniteLabel}` : ''}. Relancez <strong>Calculer</strong> après un changement de centre.
-          </span>
-        </div>
-      )}
       {/* Header */}
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-5">
@@ -731,29 +711,28 @@ export function CreanceDetailView({
 
       {loading && (
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-16 flex flex-col items-center gap-8 animate-in fade-in zoom-in duration-300">
-          <div className="relative">
-            <div className="spinner-premium" style={{ width: 64, height: 64 }}></div>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[10px] font-black text-brand-600">{Math.round(calcProgress)}%</span>
-            </div>
-          </div>
+          <div className="spinner-premium" style={{ width: 64, height: 64 }} aria-hidden="true"></div>
 
           <div className="text-center w-full max-w-md space-y-6">
             <div>
               <p className="font-black text-[#101828] text-2xl tracking-tight">Analyse Financière en cours…</p>
-              <p className="text-sm text-[#667085] mt-2 font-medium">{calcStep}</p>
+              <p className="text-sm text-[#667085] mt-2 font-medium" role="status" aria-live="polite">{calcStep}</p>
             </div>
 
             <div className="space-y-2">
-              <div className="w-full bg-[#F2F4F7] rounded-full h-2 overflow-hidden p-0.5">
+              <div
+                className="w-full bg-[#F2F4F7] rounded-full h-2 overflow-hidden p-0.5"
+                role="progressbar"
+                aria-label="Calcul des analyses financières"
+                aria-valuetext={calcStep}
+              >
                 <div
-                  className="h-full bg-brand-600 rounded-full transition-all duration-300 shadow-sm shadow-brand-200"
-                  style={{ width: `${calcProgress}%` }}
+                  className="h-full w-2/5 bg-brand-600 rounded-full shadow-sm shadow-brand-200 animate-progress-indeterminate motion-reduce:animate-none"
                 ></div>
               </div>
               <div className="flex flex-col md:flex-row justify-between items-center gap-3">
-                <span className="text-[9px] font-black text-[#98A2B3] uppercase tracking-widest">Traitement Big Data</span>
-                <span className="text-[9px] font-black text-brand-600 uppercase tracking-widest">Calcul Optimisé</span>
+                <span className="text-[9px] font-black text-[#98A2B3] uppercase tracking-widest">Calcul en cours côté serveur</span>
+                <span className="text-[9px] font-black text-brand-600 uppercase tracking-widest">Avancement détaillé indisponible</span>
               </div>
             </div>
 

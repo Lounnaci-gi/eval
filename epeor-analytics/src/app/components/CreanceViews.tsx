@@ -14,6 +14,19 @@ import {
 } from "./utils";
 import { FrenchDateInput } from "./ui";
 
+const FINANCIAL_CALC_STEPS = [
+  "Indexation des factures",
+  "Comptage des abonnés actifs",
+  "Comptage des abonnés au forfait",
+  "Détection des abonnés sans compteur",
+  "Détection des abonnés résiliés",
+  "Consolidation des statuts d'abonnement",
+  "Agrégation des indicateurs financiers",
+  "Mise en forme des résultats",
+  "Calcul de l'historique financier",
+  "Ventilation détaillée des créances",
+];
+
 export function CreanceDetailView({
   creanceData, setCreanceData, ventilationData, setVentilationData, lastVentDate, setLastVentDate,
   ventilationFilter, setVentilationFilter, onNavigateToRepartition, onNavigateToVentilation,
@@ -30,12 +43,19 @@ export function CreanceDetailView({
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString());
   const [filterPeriod, setFilterPeriod] = useState('all');
+  const [calcProgress, setCalcProgress] = useState(0);
+  const [calcProcessed, setCalcProcessed] = useState(0);
+  const [calcTotal, setCalcTotal] = useState(0);
   const [calcStep, setCalcStep] = useState("");
+  const [calcStepIndex, setCalcStepIndex] = useState(0);
+  const [calcSteps, setCalcSteps] = useState<string[]>(FINANCIAL_CALC_STEPS);
+  const [calcStatus, setCalcStatus] = useState("running");
   const [categoryCounts, setCategoryCounts] = useState<{ id: string; label: string; value: number }[]>([]);
   const [categoryCountsLoading, setCategoryCountsLoading] = useState(false);
   const [categoryCountsPeriod, setCategoryCountsPeriod] = useState('');
   const [periodSubscriberTotal, setPeriodSubscriberTotal] = useState<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const progressPollControllerRef = useRef<AbortController | null>(null);
   const [activeHistoryMetric, setActiveHistoryMetric] = useState<'creance' | 'ca' | 'encaissement' | 'ca_recouvre' | 'objectif' | 'tableau'>('creance');
 
   const [histType, setHistType] = useState<'monthly_12' | 'years' | 'months' | 'days'>('monthly_12');
@@ -130,6 +150,7 @@ export function CreanceDetailView({
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
+    progressPollControllerRef.current?.abort();
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -138,6 +159,12 @@ export function CreanceDetailView({
     setError(null);
     setLoading(true);
     setCategoryCounts([]);
+    setCalcProgress(0);
+    setCalcProcessed(0);
+    setCalcTotal(0);
+    setCalcStepIndex(0);
+    setCalcStatus("running");
+    setCalcSteps(FINANCIAL_CALC_STEPS);
     setCalcStep("Préparation du calcul...");
     loadCategoryCounts(start, end, controller.signal).catch(() => {});
 
@@ -145,10 +172,57 @@ export function CreanceDetailView({
     setVentilationFilter(targetFilter);
     const ventDate = end || new Date().toISOString().split('T')[0];
     setLastVentDate(ventDate);
+    let progressPollingFailed = false;
+    let progressPollController: AbortController | null = null;
+    let progressPollTask: Promise<void> | null = null;
 
     try {
-      // Step 1: Start Global KPIs
-      setCalcStep("Calcul des indicateurs financiers globaux...");
+      const progressStartResponse = await fetch(apiUrlObject("/creance/progress").toString(), {
+        method: "POST",
+        credentials: "include",
+        signal: controller.signal,
+      });
+      if (!progressStartResponse.ok) {
+        throw new Error(`HTTP ${progressStartResponse.status}`);
+      }
+      const progressStart = await progressStartResponse.json();
+      const progressId = String(progressStart.progress_id || "");
+      if (!progressId || !Array.isArray(progressStart.steps)) {
+        throw new Error("Réponse de suivi du calcul invalide");
+      }
+      setCalcSteps(progressStart.steps);
+
+      progressPollController = new AbortController();
+      progressPollControllerRef.current = progressPollController;
+      progressPollTask = (async () => {
+        while (!progressPollController.signal.aborted) {
+          const progressUrl = apiUrlObject(
+            `/creance/progress/${encodeURIComponent(progressId)}`
+          );
+          const response = await fetch(progressUrl.toString(), {
+            credentials: "include",
+            signal: progressPollController.signal,
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const state = await response.json();
+          setCalcProgress(Number(state.progress) || 0);
+          setCalcProcessed(Number(state.processed) || 0);
+          setCalcTotal(Number(state.total) || 0);
+          setCalcStepIndex(Number(state.step_index) || 0);
+          setCalcStep(String(state.step || ""));
+          setCalcStatus(String(state.status || "running"));
+          if (state.status !== "running") return;
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+      })().catch((pollError: any) => {
+        if (pollError?.name !== "AbortError") {
+          progressPollingFailed = true;
+          console.error("Erreur de suivi du calcul financier :", pollError);
+          controller.abort();
+        }
+      });
 
       const url = apiUrlObject("/creance");
       if (start) url.searchParams.append("start_date", start.replace(/-/g, ''));
@@ -165,42 +239,64 @@ export function CreanceDetailView({
         url.searchParams.append("hist_start", histStartDate.replace(/-/g, ''));
         url.searchParams.append("hist_end", histEndDate.replace(/-/g, ''));
       }
+      url.searchParams.set("progress_id", progressId);
 
       const res1 = await fetch(url.toString(), { credentials: 'include', signal: controller.signal });
       if (!res1.ok) {
         throw new Error(`HTTP ${res1.status}`);
       }
       const d1 = await res1.json();
+      if (d1?.error) {
+        throw new Error("Le calcul des indicateurs financiers a échoué.");
+      }
       setData(d1);
-
-      // Step 2: Start Ventilation
-      setCalcStep("Calcul de la ventilation des créances...");
 
       const ventUrl = apiUrlObject('/creance_detaillee');
       ventUrl.searchParams.set('date_arrete', ventDate.replace(/-/g, ''));
       appendSecteurParam(ventUrl, selectedSecteur);
+      ventUrl.searchParams.set("progress_id", progressId);
       const res2 = await fetch(ventUrl.toString(), { credentials: 'include', signal: controller.signal });
       if (!res2.ok) {
         throw new Error(`HTTP ${res2.status}`);
       }
 
       const d2 = await res2.json();
+      if (d2?.error) {
+        throw new Error("Le calcul de la ventilation des créances a échoué.");
+      }
       setVentilationData(d2);
 
       onCalcDateChange?.(start, end);
 
       // Automatic JSON export is disabled as requested by the user (ne pas exporter de json en fin de traitement)
+      if (progressPollTask) await progressPollTask;
+      if (progressPollingFailed) {
+        throw new Error("Impossible de suivre l'avancement des calculs.");
+      }
 
     } catch (error: any) {
       if (error?.name === 'AbortError') {
-        setCalcStep("Calcul annulé.");
-        setError("Calcul annulé par l'utilisateur.");
+        if (progressPollingFailed) {
+          setCalcStep("Suivi du calcul interrompu.");
+          setError("Impossible de suivre l'avancement des calculs.");
+        } else {
+          setCalcStep("Calcul annulé.");
+          setError("Calcul annulé par l'utilisateur.");
+        }
       } else {
-        setError("Erreur de connexion au serveur.");
+        setCalcStatus("failed");
+        setError(error instanceof Error ? error.message : "Erreur de connexion au serveur.");
       }
     } finally {
-      setLoading(false);
-      abortControllerRef.current = null;
+      progressPollController?.abort();
+      if (progressPollTask) await progressPollTask;
+      if (progressPollControllerRef.current === progressPollController) {
+        progressPollControllerRef.current = null;
+      }
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+        abortControllerRef.current = null;
+      }
     }
   };
 
@@ -711,12 +807,19 @@ export function CreanceDetailView({
 
       {loading && (
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-16 flex flex-col items-center gap-8 animate-in fade-in zoom-in duration-300">
-          <div className="spinner-premium" style={{ width: 64, height: 64 }} aria-hidden="true"></div>
+          <div className="relative">
+            <div className="spinner-premium" style={{ width: 64, height: 64 }} aria-hidden="true"></div>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-[10px] font-black text-brand-600">{Math.round(calcProgress)}%</span>
+            </div>
+          </div>
 
           <div className="text-center w-full max-w-md space-y-6">
             <div>
               <p className="font-black text-[#101828] text-2xl tracking-tight">Analyse Financière en cours…</p>
-              <p className="text-sm text-[#667085] mt-2 font-medium" role="status" aria-live="polite">{calcStep}</p>
+              <p className="text-sm text-[#667085] mt-2 font-medium" role="status" aria-live="polite">
+                Étape {Math.min(calcStepIndex + 1, calcSteps.length)} sur {calcSteps.length} : {calcStep}
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -724,22 +827,50 @@ export function CreanceDetailView({
                 className="w-full bg-[#F2F4F7] rounded-full h-2 overflow-hidden p-0.5"
                 role="progressbar"
                 aria-label="Calcul des analyses financières"
-                aria-valuetext={calcStep}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(calcProgress)}
+                aria-valuetext={`${calcStep} — ${Math.round(calcProgress)} % de l'étape`}
               >
                 <div
-                  className="h-full w-2/5 bg-brand-600 rounded-full shadow-sm shadow-brand-200 animate-progress-indeterminate motion-reduce:animate-none"
+                  className="h-full bg-brand-600 rounded-full shadow-sm shadow-brand-200 transition-[width] duration-200"
+                  style={{ width: `${calcProgress}%` }}
                 ></div>
               </div>
-              <div className="flex flex-col md:flex-row justify-between items-center gap-3">
-                <span className="text-[9px] font-black text-[#98A2B3] uppercase tracking-widest">Calcul en cours côté serveur</span>
-                <span className="text-[9px] font-black text-brand-600 uppercase tracking-widest">Avancement détaillé indisponible</span>
-              </div>
             </div>
+
+            <ol className="space-y-2 text-left" aria-label="Étapes du calcul financier">
+              {calcSteps.map((step, index) => {
+                const isComplete = calcStatus === "complete" || index < calcStepIndex;
+                const isCurrent = calcStatus !== "complete" && index === calcStepIndex;
+                return (
+                  <li
+                    key={step}
+                    className={`flex items-center gap-3 text-xs ${
+                      isCurrent ? "font-bold text-brand-700" : isComplete ? "font-semibold text-emerald-700" : "font-medium text-[#98A2B3]"
+                    }`}
+                    aria-current={isCurrent ? "step" : undefined}
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
+                      {isComplete ? "✓" : index + 1}
+                    </span>
+                    <span>{step}</span>
+                    {isCurrent && (
+                      <span className="ml-auto whitespace-nowrap">
+                        {calcTotal > 0 && `${calcProcessed.toLocaleString("fr-FR")} / ${calcTotal.toLocaleString("fr-FR")} — `}
+                        {Math.round(calcProgress)}%
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
 
             <button
               type="button"
               onClick={() => {
                 abortControllerRef.current?.abort();
+                progressPollControllerRef.current?.abort();
                 setCalcStep("Annulation en cours...");
               }}
               className="px-6 py-2 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-bold text-xs uppercase tracking-widest hover:bg-rose-100 transition-colors"

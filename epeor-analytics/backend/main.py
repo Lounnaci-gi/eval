@@ -23,6 +23,7 @@ import threading
 import anyio.to_thread
 from urllib.parse import unquote_plus
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Callable
 
 try:
     from .security import (
@@ -4802,12 +4803,20 @@ def get_official_ca(period_name: str):
     return None
 
 
-def _collect_forfait_records_from_abonments(abonments: dict[str, dict], abonnes: dict[str, dict], secteur: str | None = None) -> list[dict]:
+def _collect_forfait_records_from_abonments(
+    abonments: dict[str, dict],
+    abonnes: dict[str, dict],
+    secteur: str | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> list[dict]:
     """Collecte les abonnés forfait à partir de ABONMENT.DBF, où ETATCPT='20'."""
     secteur_zfill = str(secteur).strip().zfill(2) if secteur else None
     records: list[dict] = []
 
-    for numab, abonment in abonments.items():
+    total = len(abonments)
+    for processed, (numab, abonment) in enumerate(abonments.items(), start=1):
+        if progress_callback:
+            progress_callback(processed, total)
         etatcpt = str(abonment.get('ETATCPT') or '').strip()
         if etatcpt != '20':
             continue
@@ -4897,6 +4906,142 @@ def get_forfait_date_bounds(target_date_str: str) -> tuple[str | None, str | Non
         return None, None
 
 
+_CREANCE_PROGRESS_STEPS = [
+    "Indexation des factures",
+    "Comptage des abonnés actifs",
+    "Comptage des abonnés au forfait",
+    "Détection des abonnés sans compteur",
+    "Détection des abonnés résiliés",
+    "Consolidation des statuts d'abonnement",
+    "Agrégation des indicateurs financiers",
+    "Mise en forme des résultats",
+    "Calcul de l'historique financier",
+    "Ventilation détaillée des créances",
+]
+_creance_progress_states: dict[str, dict] = {}
+_creance_progress_lock = threading.Lock()
+_CREANCE_PROGRESS_TTL_SECONDS = 3600
+
+
+def _purge_creance_progress_states(now: float | None = None) -> None:
+    current_time = now if now is not None else time.monotonic()
+    expired_ids = [
+        progress_id
+        for progress_id, state in _creance_progress_states.items()
+        if current_time - state["updated_at"] > _CREANCE_PROGRESS_TTL_SECONDS
+    ]
+    for progress_id in expired_ids:
+        del _creance_progress_states[progress_id]
+
+
+def _create_creance_progress(user_id: int) -> str:
+    progress_id = secrets.token_urlsafe(24)
+    with _creance_progress_lock:
+        _purge_creance_progress_states()
+        _creance_progress_states[progress_id] = {
+            "user_id": user_id,
+            "steps": _CREANCE_PROGRESS_STEPS,
+            "step_index": 0,
+            "step": "Préparation du calcul...",
+            "progress": 0,
+            "processed": 0,
+            "total": 0,
+            "status": "running",
+            "updated_at": time.monotonic(),
+        }
+    return progress_id
+
+
+def _update_creance_progress(
+    progress_id: str | None,
+    user_id: int,
+    step_index: int,
+    progress: int,
+    step: str | None = None,
+    status: str = "running",
+    processed: int | None = None,
+    total: int | None = None,
+) -> None:
+    if not progress_id:
+        return
+    with _creance_progress_lock:
+        state = _creance_progress_states.get(progress_id)
+        if not state or state["user_id"] != user_id:
+            return
+        if step_index < state["step_index"]:
+            if status == "running":
+                return
+            step_index = state["step_index"]
+        elif step_index > state["step_index"]:
+            state["processed"] = 0
+            state["total"] = 0
+        state.update({
+            "step_index": step_index,
+            "step": step or _CREANCE_PROGRESS_STEPS[step_index],
+            "progress": max(0, min(100, int(progress))),
+            "status": status,
+            "updated_at": time.monotonic(),
+        })
+        if processed is not None:
+            state["processed"] = max(0, int(processed))
+        if total is not None:
+            state["total"] = max(0, int(total))
+
+
+def _report_creance_loop_progress(
+    progress_id: str | None,
+    user_id: int,
+    step_index: int,
+    processed: int,
+    total: int,
+    progress_start: int = 0,
+    progress_end: int = 100,
+) -> None:
+    if total <= 0:
+        _update_creance_progress(
+            progress_id,
+            user_id,
+            step_index,
+            progress_end,
+            processed=processed,
+            total=total,
+        )
+        return
+    interval = max(1, total // 100)
+    if processed == total or processed % interval == 0:
+        _update_creance_progress(
+            progress_id,
+            user_id,
+            step_index,
+            round(progress_start + (processed / total) * (progress_end - progress_start)),
+            processed=processed,
+            total=total,
+        )
+
+
+@app.post("/creance/progress")
+def start_creance_progress(_user: dict = Depends(get_current_user)):
+    progress_id = _create_creance_progress(_user["id"])
+    with _creance_progress_lock:
+        state = dict(_creance_progress_states[progress_id])
+    state.pop("user_id", None)
+    state.pop("updated_at", None)
+    return {"progress_id": progress_id, **state}
+
+
+@app.get("/creance/progress/{progress_id}")
+def get_creance_progress(progress_id: str, _user: dict = Depends(get_current_user)):
+    with _creance_progress_lock:
+        _purge_creance_progress_states()
+        state = _creance_progress_states.get(progress_id)
+        if not state or state["user_id"] != _user["id"]:
+            raise HTTPException(status_code=404, detail="Suivi de calcul introuvable")
+        payload = dict(state)
+    payload.pop("user_id", None)
+    payload.pop("updated_at", None)
+    return payload
+
+
 @app.get("/creance")
 def get_creance(_user: dict = Depends(get_current_user), 
     start_date: str = None,
@@ -4904,9 +5049,12 @@ def get_creance(_user: dict = Depends(get_current_user),
     hist_type: str = "monthly_12",
     hist_start: str = None,
     hist_end: str = None,
-    secteur: str = None
+    secteur: str = None,
+    progress_id: str | None = None,
 ):
     secteur = _enforce_sector(_user, secteur)
+    progress_user_id = int(_user.get("id", 0))
+    _update_creance_progress(progress_id, progress_user_id, 0, 0)
     try:
         # Build period name for PROV lookup
         months_fr = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
@@ -4946,7 +5094,18 @@ def get_creance(_user: dict = Depends(get_current_user),
         # Group By CENTRE, NUMAB, TYPABON
         # Having Min(DATFACT) <= target_date
         min_datfact_map = {}
-        for r in MEM_FACTURES:
+        facture_count = len(MEM_FACTURES)
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            0,
+            0,
+            "Indexation des factures",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 0, 0, facture_count
+        )
+        for processed, r in enumerate(MEM_FACTURES, start=1):
             numab = str(r.get('NUMAB') or '').strip().upper()
             typabon = str(r.get('TYPABON') or '').strip()
             centre = str(r.get('CENTRE') or '').strip().zfill(2)
@@ -4956,6 +5115,9 @@ def get_creance(_user: dict = Depends(get_current_user),
                 key = (centre, numab, typabon)
                 if key not in min_datfact_map or datfact < min_datfact_map[key]:
                     min_datfact_map[key] = datfact
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 0, processed, facture_count
+            )
 
         sub_counts_commune_type = {}  # (codcom, cat_key) -> set((numab, typabon))
         sub_counts_type = {}          # cat_key -> set((numab, typabon))
@@ -4982,7 +5144,29 @@ def get_creance(_user: dict = Depends(get_current_user),
 
         secteur_zfill = str(secteur).strip().zfill(2) if secteur else None
 
-        for (centre, numab, typabon), min_datfact in min_datfact_map.items():
+        active_subscriber_count = len(min_datfact_map)
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            1,
+            0,
+            "Comptage des abonnés actifs",
+        )
+        _report_creance_loop_progress(
+            progress_id,
+            progress_user_id,
+            1,
+            0,
+            active_subscriber_count,
+        )
+        for processed, ((centre, numab, typabon), min_datfact) in enumerate(min_datfact_map.items(), start=1):
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                1,
+                processed,
+                active_subscriber_count,
+            )
             # Use secteur_numabs (ABONNES.SECTEUR) for filtering, consistent with the
             # main financial loop. FACTURES.CENTRE can be blank ('00'), which would
             # cause sub_count to be 0 for any selected secteur.
@@ -5011,10 +5195,23 @@ def get_creance(_user: dict = Depends(get_current_user),
             sub_counts_global.add(sub_tuple)
 
         # Count forfait subscribers based on ABONMENT.DBF ETATCPT = '20'
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            2,
+            0,
+            "Comptage des abonnés au forfait",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 2, 0, len(abonments_by_numab)
+        )
         winning_forfait_records = _collect_forfait_records_from_abonments(
             abonments_by_numab,
             abonnes_by_numab,
             secteur=secteur,
+            progress_callback=lambda processed, total: _report_creance_loop_progress(
+                progress_id, progress_user_id, 2, processed, total
+            ),
         )
 
         lower_bound, upper_bound = get_forfait_date_bounds(target_date)
@@ -5024,7 +5221,21 @@ def get_creance(_user: dict = Depends(get_current_user),
 
         # Count sans compteur subscribers (ETATCPT = '30') using the same priority-based method
         winning_sc_records = []
-        for numab, r_list in factures_by_numab.items():
+        factures_by_numab_count = len(factures_by_numab)
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            3,
+            0,
+            "Détection des abonnés sans compteur",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 3, 0, factures_by_numab_count
+        )
+        for processed, (numab, r_list) in enumerate(factures_by_numab.items(), start=1):
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 3, processed, factures_by_numab_count
+            )
             candidates = []
             for r in r_list:
                 etatcpt = str(r.get('ETATCPT') or '').strip()
@@ -5061,7 +5272,21 @@ def get_creance(_user: dict = Depends(get_current_user),
         # "IS NULL" means: if the abonné has no valid DATSAISIE, they are still resigned.
         winning_resigned_records = []
         # Iterate over all abonnés with ETATCPT='40' in ABONMENT (not just those with invoices)
-        for numab, abonment in abonments_by_numab.items():
+        abonment_count = len(abonments_by_numab)
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            4,
+            0,
+            "Détection des abonnés résiliés",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 4, 0, abonment_count
+        )
+        for processed, (numab, abonment) in enumerate(abonments_by_numab.items(), start=1):
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 4, processed, abonment_count
+            )
             # Check ETATCPT from ABONMENT
             etatcpt = str(abonment.get('ETATCPT') or '').strip()
             if etatcpt != '40':
@@ -5089,7 +5314,27 @@ def get_creance(_user: dict = Depends(get_current_user),
                 'CENTRE': str(abonne.get('SECTEUR') or '').strip()
             })
 
+        status_record_count = (
+            len(winning_sc_records)
+            + len(winning_resigned_records)
+            + len(winning_forfait_records)
+        )
+        status_processed = 0
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            5,
+            0,
+            "Consolidation des statuts d'abonnement",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 5, 0, status_record_count
+        )
         for r in winning_sc_records:
+            status_processed += 1
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 5, status_processed, status_record_count
+            )
             numab = str(r.get('NUMAB') or '').strip().upper()
             typabon = str(r.get('TYPABON') or '').strip()
             
@@ -5116,6 +5361,10 @@ def get_creance(_user: dict = Depends(get_current_user),
             sc_counts_global.add(sub_tuple)
 
         for r in winning_resigned_records:
+            status_processed += 1
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 5, status_processed, status_record_count
+            )
             numab = str(r.get('NUMAB') or '').strip().upper()
             typabon = str(r.get('TYPABON') or '').strip()
             
@@ -5142,6 +5391,10 @@ def get_creance(_user: dict = Depends(get_current_user),
             resigned_counts_global.add(sub_tuple)
 
         for r in winning_forfait_records:
+            status_processed += 1
+            _report_creance_loop_progress(
+                progress_id, progress_user_id, 5, status_processed, status_record_count
+            )
             numab = str(r.get('NUMAB') or '').strip().upper()
             typabon = str(r.get('TYPABON') or '').strip()
             
@@ -5173,7 +5426,25 @@ def get_creance(_user: dict = Depends(get_current_user),
             ((r, True) for r in MEM_AVOIRS)
         )
 
-        for r, is_avoir in records:
+        financial_record_count = len(MEM_FACTURES) + len(MEM_AVOIRS)
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            6,
+            0,
+            "Agrégation des indicateurs financiers",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 6, 0, financial_record_count
+        )
+        for processed, (r, is_avoir) in enumerate(records, start=1):
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                6,
+                processed,
+                financial_record_count,
+            )
             numab_r = str(r.get('NUMAB', '') or '').strip().upper()
             if secteur_numabs is not None and numab_r not in secteur_numabs:
                 continue
@@ -5362,8 +5633,28 @@ def get_creance(_user: dict = Depends(get_current_user),
                         commune_type_ca[codcom][cat_key]["creance_resilie"] += monttc
 
         # Format communes
+        format_work_total = len(commune_map) + len(type_ca) + len(raw_type_ca)
+        format_work_processed = 0
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            7,
+            0,
+            "Mise en forme des résultats",
+        )
+        _report_creance_loop_progress(
+            progress_id, progress_user_id, 7, 0, format_work_total
+        )
         communes_list = []
         for codcom, label in commune_map.items():
+            format_work_processed += 1
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                7,
+                format_work_processed,
+                format_work_total,
+            )
             d = commune_ca.get(codcom, {
                 "ca_eau": 0.0,
                 "ca_prestation": 0.0,
@@ -5454,6 +5745,14 @@ def get_creance(_user: dict = Depends(get_current_user),
         # Format types
         types_list = []
         for cat_key, d in type_ca.items():
+            format_work_processed += 1
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                7,
+                format_work_processed,
+                format_work_total,
+            )
             tot_ca = d["ca_eau"] + d["ca_prestation"]
             if tot_ca < 100 and d["recouvre"] < 100 and d["creance"] < 100: continue
             ca_rec = d.get("ca_recouvre", 0.0)
@@ -5487,6 +5786,14 @@ def get_creance(_user: dict = Depends(get_current_user),
         # Format raw types
         raw_types_list = []
         for tp_code, d in raw_type_ca.items():
+            format_work_processed += 1
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                7,
+                format_work_processed,
+                format_work_total,
+            )
             raw_types_list.append({
                 "type": tp_code,
                 "creance": round(d["creance"], 2),
@@ -5657,6 +5964,13 @@ def get_creance(_user: dict = Depends(get_current_user),
                 ((r, False) for r in MEM_FACTURES),
                 ((r, True) for r in MEM_AVOIRS)
             ))
+            _update_creance_progress(
+                progress_id,
+                progress_user_id,
+                8,
+                0,
+                "Calcul de l'historique financier",
+            )
 
             def compute_objectif_rate(encaissement_total: float, creance_total: float, ca_eau: float) -> float:
                 denominator = creance_total + ca_eau
@@ -5684,7 +5998,23 @@ def get_creance(_user: dict = Depends(get_current_user),
 
                 y_min, y_max = min(years_set), max(years_set)
 
-                for r, is_avoir in records_hist:
+                history_record_count = len(records_hist)
+                history_work_count = history_record_count * 2
+                _report_creance_loop_progress(
+                    progress_id,
+                    progress_user_id,
+                    8,
+                    history_record_count,
+                    history_work_count,
+                )
+                for processed, (r, is_avoir) in enumerate(records_hist, start=1):
+                    _report_creance_loop_progress(
+                        progress_id,
+                        progress_user_id,
+                        8,
+                        history_record_count + processed,
+                        history_work_count,
+                    )
                     numab_r = str(r.get('NUMAB', '') or '').strip().upper()
                     if secteur_numabs is not None and numab_r not in secteur_numabs:
                         continue
@@ -5788,7 +6118,23 @@ def get_creance(_user: dict = Depends(get_current_user),
                     return 0.0
                 return round(sum(monthly_rates) / len(monthly_rates), 2)
 
-            for r, is_avoir in records_hist:
+            history_record_count = len(records_hist)
+            history_work_count = history_record_count * (2 if hist_type == "years" else 1)
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                8,
+                0,
+                history_work_count,
+            )
+            for processed, (r, is_avoir) in enumerate(records_hist, start=1):
+                _report_creance_loop_progress(
+                    progress_id,
+                    progress_user_id,
+                    8,
+                    processed,
+                    history_work_count,
+                )
                 numab_r = str(r.get('NUMAB', '') or '').strip().upper()
                 if secteur_numabs is not None and numab_r not in secteur_numabs:
                     continue
@@ -5875,6 +6221,13 @@ def get_creance(_user: dict = Depends(get_current_user),
         except Exception as ex:
             print("Error computing history:", ex)
             history_list = []
+            _update_creance_progress(
+                progress_id,
+                progress_user_id,
+                8,
+                100,
+                "Historique indisponible — poursuite du calcul",
+            )
 
         if not history_list:
             try:
@@ -5908,6 +6261,13 @@ def get_creance(_user: dict = Depends(get_current_user),
             except Exception:
                 history_list = []
 
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            9,
+            0,
+            "Ventilation détaillée des créances",
+        )
         result = {
             "total_ca_eau": round(total_ca_eau, 2),
             "total_ca_prestation": round(total_ca_prestation, 2),
@@ -5929,6 +6289,14 @@ def get_creance(_user: dict = Depends(get_current_user),
         return result
 
     except Exception as e:
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            0,
+            0,
+            f"Échec du calcul : {e}",
+            "failed",
+        )
         return {
             "error": str(e),
             "history": [],
@@ -6156,8 +6524,21 @@ def get_type_7_subscribers(
 
 
 @app.get("/creance_detaillee")
-def get_creance_detaillee(date_arrete: str, secteur: str = None, _user: dict = Depends(get_current_user)):
+def get_creance_detaillee(
+    date_arrete: str,
+    secteur: str = None,
+    progress_id: str | None = None,
+    _user: dict = Depends(get_current_user),
+):
     secteur = _enforce_sector(_user, secteur)
+    progress_user_id = int(_user.get("id", 0))
+    _update_creance_progress(
+        progress_id,
+        progress_user_id,
+        9,
+        0,
+        "Ventilation détaillée des créances",
+    )
     try:
         stats = {}
         EMPTY_DATE_VALUES = {'', '        ', '19000101', '00000000', None}
@@ -6169,7 +6550,15 @@ def get_creance_detaillee(date_arrete: str, secteur: str = None, _user: dict = D
             ((r, True) for r in MEM_AVOIRS)
         )
 
-        for r, is_avoir in records:
+        record_count = len(MEM_FACTURES) + len(MEM_AVOIRS)
+        for processed, (r, is_avoir) in enumerate(records, start=1):
+            _report_creance_loop_progress(
+                progress_id,
+                progress_user_id,
+                9,
+                processed,
+                record_count,
+            )
             numab_r = str(r.get('NUMAB', '') or '').strip().upper()
             if secteur_numabs is not None and numab_r not in secteur_numabs:
                 continue
@@ -6269,9 +6658,25 @@ def get_creance_detaillee(date_arrete: str, secteur: str = None, _user: dict = D
         # Custom sort: PRESTATIONS first (P > E), then by ORDRE and CATEGORIE
         final_list.sort(key=lambda x: (0 if x["SECTION"] == 'PRESTATIONS' else 1, x["ORDRE"], x["CATEGORIE"]))
         
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            9,
+            100,
+            "Calcul terminé",
+            "complete",
+        )
         return final_list
 
     except Exception as e:
+        _update_creance_progress(
+            progress_id,
+            progress_user_id,
+            9,
+            0,
+            f"Échec du calcul : {e}",
+            "failed",
+        )
         return {"error": str(e)}
 
 @app.get("/abonne_factures")

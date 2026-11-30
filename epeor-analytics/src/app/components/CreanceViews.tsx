@@ -516,7 +516,7 @@ export function CreanceDetailView({
       }));
       const fmtDA = (n: number) =>
         new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-          .format(n).replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+          .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
       const rows = hwObj.map((row: any) => {
         const tauxRecov = Number(row.ca_total) > 0
           ? (Number(row.ca_recouvre_total || 0) / Number(row.ca_total)) * 100 : 0;
@@ -1262,7 +1262,7 @@ export function CreanceDetailView({
                         tickLine={false}
                         axisLine={false}
                         tick={{ fill: '#667085', fontSize: 11 }}
-                        tickFormatter={(val) => activeHistoryMetric === 'objectif' ? `${Number(val).toFixed(0)}%` : fmtNum(val) + " DA"}
+                        tickFormatter={(val) => activeHistoryMetric === 'objectif' ? `${Number(val).toFixed(0)}%` : fmtNum(val) + "\u00A0DA"}
                         width={activeHistoryMetric === 'objectif' ? 60 : 100}
                       />
                       <Tooltip

@@ -124,7 +124,7 @@ export function CreancesAbonnesView({
 
   const fmt = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      .format(n).replace(/[\u202F\u00A0]/g, ' ') + " DA";
+      .format(n).replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
   const normalizeTournee = useCallback((value: any) => {
     const digits = String(value ?? "").trim().replace(/\D/g, "");
@@ -708,7 +708,10 @@ export function CreancesAbonnesView({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.');
+      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
+        title: 'Autorisation requise',
+        icon: 'warning',
+      });
       return;
     }
 
@@ -727,7 +730,7 @@ export function CreancesAbonnesView({
     const filtersLine = filterParts.length > 0 ? filterParts.join(' · ') : 'Aucun filtre tableau actif';
 
     const montantCibleLabel = montantVal.trim()
-      ? `${OP_OPTIONS.find(o => o.value === montantOp)?.label ?? montantOp} ${montantVal} DA`
+      ? `${OP_OPTIONS.find(o => o.value === montantOp)?.label ?? montantOp} ${montantVal}\u00A0DA`
       : 'Non défini (tous les montants)';
 
     const joursCibleLabel = dernierPaiementDays.trim()
@@ -737,7 +740,7 @@ export function CreancesAbonnesView({
     const montantFmt = (n: number) =>
       new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         .format(n)
-        .replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+        .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
     const printTotals = {
       count: selectedRows.length,
@@ -759,11 +762,10 @@ export function CreancesAbonnesView({
           <td>${escapeHtml(s.type_abon)}</td>
           <td>${escapeHtml(s.etat_cpt)}</td>
           <td>${escapeHtml(s.numser)}</td>
-          <td>${escapeHtml(s.quartier_code)} - ${escapeHtml(s.quartier_name)}</td>
           <td class="tournee-badge">${escapeHtml(s.tournee)}</td>
           <td>${escapeHtml(s.derniere_date_paiement)}</td>
           <td style="text-align:center;font-weight:700;">${s.nombre_creance ?? 0}</td>
-          <td style="text-align:right;font-weight:700;color:#E11D48;">${montantFmt(s.montant_creance || 0)}</td>
+          <td class="amount-cell" style="text-align:right;font-weight:700;color:#E11D48;">${montantFmt(s.montant_creance || 0)}</td>
           <td style="text-align:center;font-weight:700;color:${s.is_contentieux ? '#E11D48' : '#667085'}">${s.is_contentieux ? 'Transmis' : ''}</td>
           <td class="observation-cell"></td>
         </tr>`;
@@ -840,6 +842,7 @@ export function CreancesAbonnesView({
               padding: 7px 6px;
               color: #475467;
             }
+            td.amount-cell, .meta-value { white-space: nowrap; }
             .font-bold-black { font-weight: 700; color: #101828; }
             .tournee-badge { font-weight: 700; color: #245A83; }
             .observation-cell {
@@ -899,7 +902,6 @@ export function CreancesAbonnesView({
                 <th>Type Abonné</th>
                 <th>État Cpt</th>
                 <th>N° Série</th>
-                <th>Quartier</th>
                 <th>Tournée</th>
                 <th>Dernier Paiement</th>
                 <th style="text-align:center">Factures</th>
@@ -913,7 +915,7 @@ export function CreancesAbonnesView({
               <tr>
                 <td colspan="12" style="text-transform:uppercase;letter-spacing:0.05em;">TOTAL GÉNÉRAL — ${printTotals.count} abonné${printTotals.count !== 1 ? 's' : ''}</td>
                 <td style="text-align:center;">${printTotals.factures.toLocaleString('fr-FR')}</td>
-                <td style="text-align:right;color:#e11d48;">${montantFmt(printTotals.montant)}</td>
+                <td class="amount-cell" style="text-align:right;color:#e11d48;">${montantFmt(printTotals.montant)}</td>
                 <td colspan="2" class="observation-cell"></td>
               </tr>
             </tfoot>
@@ -940,7 +942,7 @@ export function CreancesAbonnesView({
     const copy = {
       fr: {
         locale: 'fr-FR',
-        currency: 'DA',
+        currency: '\u00A0DA',
         company: 'Algérienne des Eaux',
         datePrefix: 'Le',
         recipient: "À l'attention de :",
@@ -1011,7 +1013,10 @@ export function CreancesAbonnesView({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.');
+      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
+        title: 'Autorisation requise',
+        icon: 'warning',
+      });
       return;
     }
 
@@ -1137,7 +1142,10 @@ export function CreancesAbonnesView({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.');
+      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
+        title: 'Autorisation requise',
+        icon: 'warning',
+      });
       return;
     }
 
@@ -1261,8 +1269,8 @@ export function CreancesAbonnesView({
       grandTotal += antecedentColumnTotal;
     }
 
-    const fmtClean = (n: number) => n===0? '—' : new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + ' DA';
-    const fmtCleanTotal = (n: number) => new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + ' DA';
+    const fmtClean = (n: number) => n===0? '—' : new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
+    const fmtCleanTotal = (n: number) => new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
 
     // Construct print html content
     const htmlContent = `
@@ -2100,7 +2108,7 @@ export function CreancesAbonnesView({
               </span>
               {tableTotals.count > 0 && (
                 <span className="text-xs text-[#667085] font-bold">
-                  Total créances : <span className="text-rose-600">{fmt(tableTotals.montant)}</span>
+                  Total créances : <span className="text-rose-600 whitespace-nowrap">{fmt(tableTotals.montant)}</span>
                 </span>
               )}
             </div>
@@ -2702,7 +2710,7 @@ export function CreancesAbonnesView({
             </div>
             <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-2 mt-1">
               <span className="text-slate-400 font-extrabold">Montant Créance :</span>
-              <span className="font-mono font-black text-rose-600 dark:text-rose-400 text-xs">
+              <span className="font-mono font-black text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap">
                 {fmt(hoveredAbonne.montant_creance || 0)}
               </span>
             </div>

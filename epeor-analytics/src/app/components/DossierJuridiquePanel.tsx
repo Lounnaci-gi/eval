@@ -397,7 +397,7 @@ export function DossierJuridiquePanel({
           </div>
           <div class="meta"><strong>Abonné :</strong> ${escapeHtml(abonne.numab)} — ${escapeHtml(abonne.name || abonne.nom_prenom || "Inconnu")}</div>
           <div class="meta"><strong>Date :</strong> ${new Date().toLocaleDateString("fr-FR")}</div>
-          <div class="meta"><strong>Montant cible par période :</strong> ${installmentTargetAmount > 0 ? formatAmount(installmentTargetAmount) + " DA" : "Non défini"}</div>
+          <div class="meta"><strong>Montant cible par période :</strong> ${installmentTargetAmount > 0 ? formatAmount(installmentTargetAmount) + "\u00A0DA" : "Non défini"}</div>
           <table>
             <thead>
               <tr>
@@ -1318,7 +1318,7 @@ export function DossierJuridiquePanel({
                                     </p>
                                   </div>
                                   <p className="text-sm font-black text-emerald-700">
-                                    {calculateLineAmount(line).toFixed(2)} DA
+                                    {calculateLineAmount(line).toFixed(2)}\u00A0DA
                                   </p>
                                 </div>
                                 <p className="mt-3 text-xs text-[#475569]">

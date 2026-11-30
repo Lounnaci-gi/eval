@@ -584,7 +584,7 @@ export function CreancesInstitutionsView({
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      .format(n).replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+      .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
@@ -1537,12 +1537,12 @@ export function CreancesInstitutionsView({
     const fmtClean = (n: number) => {
       if (n === 0) return "—";
       return new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(n).replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+        .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
     };
 
     const fmtCleanTotal = (n: number) => {
       return new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(n).replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+        .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
     };
 
     // Construct print html content

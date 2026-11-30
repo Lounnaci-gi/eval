@@ -165,7 +165,7 @@ export function CommuneDrillDownView({
   const fmt = (n: number) =>
     new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+      .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
   const filtered = communes.filter(c =>
     !search ||
@@ -543,7 +543,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
   const fmt = (n: number) =>
     new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + ' DA';
+      .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
   const filtered = subscribers.filter(s =>
     !search ||
@@ -733,7 +733,7 @@ export function CreanceVentilationView({
   const fmt = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + " DA";
+      .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
   const fmtNum = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 0 })
@@ -1483,7 +1483,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
   const fmt = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + " DA";
+      .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
   const typeRows = Array.isArray(data?.by_type) ? data.by_type : [];
   const chartData = (typeSectionFilter === 'ALL'
@@ -2209,7 +2209,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
   const fmt = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + " DA";
+      .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
   const handlePrint = () => {
     if (!data || !data.by_commune || data.by_commune.length === 0) return;
@@ -2221,7 +2221,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
 
     const fmtP = (n: number) =>
       new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(n).replace(/[\u202F\u00A0]/g, '\u00a0') + ' DA';
+        .format(n).replace(/[\u202F\u00A0]/g, '\u00a0') + '\u00A0DA';
 
     const formatDateStr = (d: string) => {
       if (!d) return '';
@@ -4173,7 +4173,7 @@ export function Type7SubscriberReport({
     return `${match[3]}/${match[2]}/${match[1]}`;
   };
   const formatInvoiceAmount = (value: unknown) =>
-    `${Number(value || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA`;
+    `${Number(value || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0DA`;
   const isInvoicePaid = (invoice: any) => {
     const paymentDate = String(invoice.DATREG || '').trim();
     return paymentDate !== '' && paymentDate !== '00000000' && paymentDate !== '19000101';
@@ -4782,12 +4782,12 @@ export function Type7SubscriberReport({
                   />
                   <Tooltip
                     labelFormatter={(_label: unknown, payload: readonly any[]) =>
-                      `${payload?.[0]?.payload?.label || String(_label)} · Créances filtrées : ${formatAmount(chartReceivableTotal)} DA`
+                      `${payload?.[0]?.payload?.label || String(_label)} · Créances filtrées : ${formatAmount(chartReceivableTotal)}\u00A0DA`
                     }
                     formatter={(value: TooltipValueType | undefined, name: string | number | undefined) => [
                       name === 'Abonnés'
                         ? `${Number(value).toLocaleString('fr-FR')} abonné(s)`
-                        : `${formatAmount(Number(value))} DA`,
+                        : `${formatAmount(Number(value))}\u00A0DA`,
                       name ?? '',
                     ]}
                     contentStyle={{ borderRadius: 8, borderColor: '#D0D5DD', fontSize: 12 }}

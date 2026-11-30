@@ -276,7 +276,7 @@ export default function SuiviRecouvrementAbonne({
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">Créance Due</span>
             <div className="text-base font-black text-rose-600">
-              {formatAmount(montant_creance)} DA
+              {formatAmount(montant_creance)}\u00A0DA
             </div>
           </div>
           <div className="space-y-1">

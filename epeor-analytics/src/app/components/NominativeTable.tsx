@@ -479,7 +479,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       const formatPDFNumber = (num: number) => num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202F/g, ' ').replace(/\s/g, ' ');
 
       const totalTtc = filteredInvoices.reduce((acc: number, inv: any) => acc + (parseFloat(inv.MONTTC) || 0), 0);
-      doc.text(`Total : ${formatPDFNumber(totalTtc)} DA (${filteredInvoices.length} factures)`, pageWidth - 40, 205, { align: 'right' });
+      doc.text(`Total : ${formatPDFNumber(totalTtc)}\u00A0DA (${filteredInvoices.length} factures)`, pageWidth - 40, 205, { align: 'right' });
 
       // TABLE
       const tableColumn = ["Date", "Référence", "Type", "Montant (DA)", "Date Regl.", "Modalité", "Statut", "Reçu/Chèque"];
@@ -503,8 +503,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
         head: [tableColumn],
         body: tableRows,
         foot: [
-          ["Total Payé", "", "", `${formatPDFNumber(totals.paidAmount)} DA`, "", "", `${totals.paidCount} fact.`, ""],
-          ["Total Impayé", "", "", `${formatPDFNumber(totals.unpaidAmount)} DA`, "", "", `${totals.unpaidCount} fact.`, ""]
+          ["Total Payé", "", "", `${formatPDFNumber(totals.paidAmount)}\u00A0DA`, "", "", `${totals.paidCount} fact.`, ""],
+          ["Total Impayé", "", "", `${formatPDFNumber(totals.unpaidAmount)}\u00A0DA`, "", "", `${totals.unpaidCount} fact.`, ""]
         ],
         showFoot: 'lastPage',
         startY: 215,
@@ -656,7 +656,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                       <td className="px-6 py-4 font-bold text-[13px] text-[#101828]">{formatDatFact(inv.DATFACT, inv.PERIODE)}</td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#245A83] font-mono">{formatInvoiceRef(inv.DATFACT, inv.TYPE)}</td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#667085]">{inv.TYPE || '---'}</td>
-                      <td className="px-6 py-4 font-black text-[13px] text-[#101828] text-right">{inv.MONTTC.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA</td>
+                      <td className="px-6 py-4 font-black text-[13px] text-[#101828] text-right">{inv.MONTTC.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0DA</td>
                       <td className="px-6 py-4 font-bold text-[12px] text-right text-[#475467]">
                         {paymentDelay === null || paymentDelay === undefined
                           ? '—'
@@ -685,8 +685,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                 <tfoot>
                   <tr className="bg-emerald-50/40 font-bold border-t border-[#E4E7EC]">
                     <td colSpan={3} className="px-6 py-4 text-xs font-bold text-emerald-800 uppercase tracking-wider">Total Factures Payées</td>
-                    <td className="px-6 py-4 text-right text-[13px] font-black text-emerald-700 font-mono">
-                      {totals.paidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
+                    <td className="px-6 py-4 text-right text-[13px] font-black text-emerald-700 font-mono whitespace-nowrap">
+                      {totals.paidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{"\u00A0"}DA
                     </td>
                     <td colSpan={6} className="px-6 py-4 text-left text-xs text-emerald-600 font-medium">
                       ({totals.paidCount} facture{totals.paidCount > 1 ? 's' : ''})
@@ -694,8 +694,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                   </tr>
                   <tr className="bg-rose-50/40 font-bold border-t border-[#E4E7EC]">
                     <td colSpan={3} className="px-6 py-4 text-xs font-bold text-rose-800 uppercase tracking-wider">Total Factures Impayées</td>
-                    <td className="px-6 py-4 text-right text-[13px] font-black text-rose-700 font-mono">
-                      {totals.unpaidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
+                    <td className="px-6 py-4 text-right text-[13px] font-black text-rose-700 font-mono whitespace-nowrap">
+                      {totals.unpaidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{"\u00A0"}DA
                     </td>
                     <td colSpan={6} className="px-6 py-4 text-left text-xs text-rose-600 font-medium">
                       ({totals.unpaidCount} facture{totals.unpaidCount > 1 ? 's' : ''})

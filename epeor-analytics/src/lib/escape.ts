@@ -24,3 +24,20 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#x27;')
     .replace(/\//g, '&#x2F;');
 }
+
+const PRINT_AMOUNT_CSS = `
+  .amount-cell, .amount-val, .total-sum, .meta-value,
+  .numeric, td[style*="text-align:right"], td[style*="text-align: right"] {
+    white-space: nowrap;
+  }
+`;
+
+export function writePrintHtml(printWindow: Window, html: string): void {
+  const normalizedHtml = html.replace(/([0-9])\s+(DA|DZD)\b/g, '$1\u00A0$2');
+  const htmlWithAmountStyle = normalizedHtml.includes('</head>')
+    ? normalizedHtml.replace('</head>', `<style>${PRINT_AMOUNT_CSS}</style></head>`)
+    : `<style>${PRINT_AMOUNT_CSS}</style>${normalizedHtml}`;
+
+  printWindow.document.write(htmlWithAmountStyle);
+  printWindow.document.close();
+}

@@ -357,7 +357,7 @@ export function ServiceContentieuxView({
       maximumFractionDigits: 2,
     })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, " ") + " DA";
+      .replace(/[\u202F\u00A0]/g, " ") + "\u00A0DA";
 
   const summaryCards = useMemo(() => {
     if (activeTab === "dossiers") {
@@ -583,7 +583,7 @@ export function ServiceContentieuxView({
         maximumFractionDigits: 2,
       })
         .format(n)
-        .replace(/[\u202F\u00A0]/g, " ") + " DA";
+        .replace(/[\u202F\u00A0]/g, " ") + "\u00A0DA";
     // Utiliser escapeHtml centralisé (&, <, >, ", ', /) — pas de fonction locale incomplète
     const esc = escapeHtml;
 
@@ -2206,7 +2206,7 @@ export function BilanImpressionView({
       maximumFractionDigits: 2,
     })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, " ") + " DA";
+      .replace(/[\u202F\u00A0]/g, " ") + "\u00A0DA";
 
   const formatDateString = (str: string) => {
     try {

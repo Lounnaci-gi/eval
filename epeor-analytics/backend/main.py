@@ -3927,7 +3927,8 @@ def resolve_rue_adresse(abonne_rec) -> str:
 def get_stats(secteur: str = None, _user: dict = Depends(get_current_user)):
     global cached_dashboard_stats
     current_period = datetime.now().strftime("%Y%m")
-    if cached_dashboard_stats is not None and cached_dashboard_stats.get("revenue_period_key") != current_period:
+    cached_period = cached_dashboard_stats.get("revenue_period_key") if cached_dashboard_stats else None
+    if cached_period and cached_period != current_period:
         cached_dashboard_stats = compute_dashboard_stats()
         _secteur_stats_cache.clear()
 

@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next";
 import dynamic from "next/dynamic";
 import Swal from "sweetalert2";
 import {
-  Users, UserX, TimerOff, Ban, CreditCard, TrendingUp,
+  Users, UserX, TimerOff, Ban, CreditCard, Banknote, TrendingUp,
   Percent, User, Lock, Eye, EyeOff, LoaderCircle,
   CircleAlert, RefreshCw, FolderCog, Clock3,
 } from "lucide-react";
@@ -967,6 +967,13 @@ export default function Dashboard() {
                 value={`${stats?.recovery_rate !== undefined ? stats.recovery_rate : "..."}%`}
                 icon={<TrendingUp className="text-emerald-500" size={24} />}
                 trend={`${stats?.revenue_period || t('kpi.currentPeriod')} · ${t('kpi.recoveryTarget')}`}
+                color="emerald"
+              />
+              <StatsCard
+                title={t('kpi.currentMonthCollection')}
+                value={`${stats?.current_month_collections !== undefined ? Number(stats.current_month_collections).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : "..."}\u00A0DA`}
+                icon={<Banknote className="text-emerald-600" size={24} />}
+                trend={stats?.revenue_period || t('kpi.currentPeriod')}
                 color="emerald"
               />
             </div>

@@ -2234,6 +2234,7 @@ def compute_dashboard_stats(
         "no_meter_subscribers": 0,
         "invoice_stopped_subscribers": 0,
         "total_revenue": 0,
+        "current_month_collections": 0,
         "recovery_rate": 0,
         "recent_invoices_count": 0,
         "subscriber_types": [],
@@ -2728,6 +2729,7 @@ def compute_dashboard_stats(
     count = 0
     current_period_count = 0
     current_period_paid_count = 0
+    current_period_collections = 0.0
     period_revenue: dict[str, float] = {}
 
     def _facture_in_scope(r):
@@ -2744,6 +2746,15 @@ def compute_dashboard_stats(
             continue
         if not is_avoir:
             count += 1
+            payment_date = str(r.get('DATREG') or '').strip()
+            if payment_date not in EMPTY_DATE_VALUES and payment_date[:6] == current_ym:
+                try:
+                    payment_amount = float(r.get('MONTTC') or 0)
+                    stamp_amount = float(r.get('TIMBRE') or 0)
+                except (TypeError, ValueError):
+                    payment_amount = 0.0
+                    stamp_amount = 0.0
+                current_period_collections += payment_amount + stamp_amount
         # Primary date for CA is DATSAISIE (saisie date YYYYMMDD), fallback to DATFACT
         ds = str(r.get('DATSAISIE') or r.get('DATFACT') or '').strip()
         if len(ds) >= 6:
@@ -2766,6 +2777,7 @@ def compute_dashboard_stats(
 
     stats["total_revenue"] = round(total_rev, 2)
     stats["ca_eau"] = round(total_rev, 2)
+    stats["current_month_collections"] = round(current_period_collections, 2)
     stats["revenue_period"] = format_period(target_period) if target_period else "Juillet 2026"
     stats["revenue_period_key"] = target_period
     stats["recent_invoices_count"] = count

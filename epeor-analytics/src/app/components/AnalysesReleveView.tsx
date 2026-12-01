@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, ClipboardCheck, Copy, RefreshCw } from "lucide-react";
+import { ArrowUp, ArrowDown, ArrowUpDown, ClipboardCheck, Copy, RefreshCw } from "lucide-react";
 import { apiUrl } from "../lib/api";
+import { BackToDashboardButton } from "./ui";
 
 type TourneeStatus = 1 | 2 | 3 | 4 | 5;
 
@@ -219,13 +220,7 @@ export function AnalysesReleveView({ onBack }: { onBack: () => void }) {
   return (
     <section className="space-y-6 animate-in fade-in duration-300">
       <header className="border-b border-[#DDE5E8] pb-5 dark:border-slate-700">
-        <button
-          type="button"
-          onClick={onBack}
-          className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#56636D] hover:text-[#245A83] dark:text-slate-300"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> Retour
-        </button>
+        <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase text-[#245A83]">Analyse opérationnelle</p>

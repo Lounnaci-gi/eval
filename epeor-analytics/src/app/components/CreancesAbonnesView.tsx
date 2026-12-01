@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { apiUrlObject } from "../lib/api";
 import { appendSecteurParam, showAlert, showConfirm } from "./utils";
-import { SecteurDropdown } from "./ui";
+import { BackToDashboardButton, SecteurDropdown } from "./ui";
 import { escapeHtml } from "../../lib/escape";
 
 const NUMERIC_SORT_KEYS = new Set(["montant_creance", "nombre_creance"]);
@@ -1729,12 +1729,7 @@ export function CreancesAbonnesView({
 
       {/* ── Page Header ─────────────────────────────────────────────── */}
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 no-print">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-all active:scale-95 cursor-pointer"
-        >
-          <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-        </button>
+        <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <h2 className="page-title text-[#101828]">Créances Abonnés</h2>

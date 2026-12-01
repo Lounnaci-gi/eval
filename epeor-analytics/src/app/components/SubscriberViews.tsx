@@ -3,14 +3,14 @@
 import { useEffect, useState, useRef, useMemo, useId } from "react";
 import dynamic from "next/dynamic";
 import {
-  Building2, ChevronDown, ChevronRight, Hash, MapPin, Printer,
+  Building2, ChevronDown, Hash, MapPin, Printer,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { apiUrlObject } from "../lib/api";
 import { buildSubscribersUrl, appendSecteurParam } from "./utils";
-import { SecteurDropdown } from "./ui";
+import { BackButton, BackToDashboardButton, SecteurDropdown } from "./ui";
 import { NominativeTable } from "./NominativeTable";
 import { ScrollableTabs, ScrollableTab } from "./ScrollableTabs";
 import { SubscriberNetworkGraph } from "./SubscriberNetworkGraph";
@@ -563,12 +563,7 @@ export function GestionAbonnesShell({
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] page-card no-print">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-        >
-          <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-        </button>
+        <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
           <div className="min-w-0">
             <h2 className="page-title text-[#101828]">Gestion Abonnés</h2>
@@ -769,16 +764,15 @@ export function GestionAbonnesShell({
               ) : selectedInstitutionRow ? (
                 <section className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white">
                   <div className="border-b border-[#F2F4F7] px-5 py-4">
-                    <button
-                      type="button"
+                    <BackButton
                       onClick={() => {
                         setSelectedInstitutionRow(null);
                         setSelectedInstitutionNumabs([]);
                       }}
-                      className="mb-3 flex items-center gap-2 text-sm font-bold text-[#667085] transition-colors hover:text-[#101828]"
+                      className="mb-3"
                     >
-                      <ChevronRight className="rotate-180" size={16} /> Retour aux répartitions
-                    </button>
+                      Retour aux répartitions
+                    </BackButton>
                     <h3 className="text-sm font-black text-[#101828]">
                       Abonnés institutionnels — {selectedInstitutionRow.row.name}
                     </h3>
@@ -884,16 +878,15 @@ export function GestionAbonnesShell({
                 {selectedUnconnectedRow ? (
                   <section className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white">
                     <div className="border-b border-[#F2F4F7] px-5 py-4">
-                      <button
-                        type="button"
+                      <BackButton
                         onClick={() => {
                           setSelectedUnconnectedRow(null);
                           setSelectedUnconnectedNumabs([]);
                         }}
-                        className="mb-3 flex items-center gap-2 text-sm font-bold text-[#667085] transition-colors hover:text-[#101828]"
+                        className="mb-3"
                       >
-                        <ChevronRight className="rotate-180" size={16} /> Retour aux répartitions
-                      </button>
+                        Retour aux répartitions
+                      </BackButton>
                       <h3 className="text-sm font-black text-[#101828]">
                         Abonnés non branchés — {selectedUnconnectedRow.row.name}
                       </h3>
@@ -1961,12 +1954,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
         {!viewingInvoices && (
           <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
             <div>
-              <button
-                onClick={() => setSelectedQuartier(null)}
-                className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-              >
-                <ChevronRight className="rotate-180" size={16} /> Retour aux quartiers
-              </button>
+              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
               <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
                 {selectedType ? `${selectedType.name} — ` : ''}Tous les Abonnés - {selectedQuartier.name}
               </h3>
@@ -2006,13 +1994,9 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedCommune(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} />
+            <BackButton onClick={() => setSelectedCommune(null)}>
               {selectedType ? 'Retour aux communes du type' : 'Retour aux communes'}
-            </button>
+            </BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
               {selectedType ? `Quartiers de ${selectedCommune.name} — ${selectedType.name}` : `Quartiers de ${selectedCommune.name}`}
             </h3>
@@ -2091,12 +2075,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedType(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux types
-            </button>
+            <BackButton onClick={() => setSelectedType(null)}>Retour aux types</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Communes — {selectedType.name}</h3>
             <p className="text-sm text-[#667085] mt-1">Répartition géographique des abonnés de ce type par commune</p>
           </div>
@@ -3067,13 +3046,9 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
     return (
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
-          <button
-            type="button"
-            onClick={() => setSelectedType(null)}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-          >
-            <ChevronRight className="rotate-180" size={16} /> Retour à la répartition par type
-          </button>
+          <BackButton onClick={() => setSelectedType(null)}>
+            Retour à la répartition par type
+          </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
             Abonnés résiliés — {selectedType.name}
           </h3>
@@ -3109,12 +3084,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedQuartier(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux quartiers
-            </button>
+              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés Résiliés - {selectedQuartier.name}</h3>
             <p className="text-sm text-[#667085] mt-1">Liste nominative des compteurs résiliés (Code 40)</p>
           </div>
@@ -3138,12 +3108,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedCommune(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux communes
-            </button>
+              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (Résiliés)</h3>
             <p className="text-sm text-[#667085] mt-1">Détail des compteurs résiliés (Code 40) pour chaque quartier</p>
           </div>
@@ -3191,12 +3156,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={onBack}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-            </button>
+            <BackToDashboardButton onClick={onBack} />
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés Résiliés par Commune</h3>
             <p className="text-sm text-[#667085] mt-1">Analyse détaillée des compteurs résiliés (Code 40) par zone géographique</p>
           </div>
@@ -4070,13 +4030,9 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
     return (
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
-          <button
-            type="button"
-            onClick={() => setSelectedType(null)}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-          >
-            <ChevronRight className="rotate-180" size={16} /> Retour à la répartition par type
-          </button>
+          <BackButton onClick={() => setSelectedType(null)}>
+            Retour à la répartition par type
+          </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
             Abonnés à l’arrêt — {selectedType.name}
           </h3>
@@ -4113,12 +4069,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedQuartier(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux quartiers
-            </button>
+              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés À l'arrêt - {selectedQuartier.name}</h3>
             <p className="text-sm text-[#667085] mt-1">Liste nominative des compteurs à l'arrêt (Code 20)</p>
           </div>
@@ -4151,12 +4102,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedCommune(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux communes
-            </button>
+              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (À l'arrêt)</h3>
             <p className="text-sm text-[#667085] mt-1">Détail des compteurs à l'arrêt (Code 20) pour chaque quartier</p>
           </div>
@@ -4203,12 +4149,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={onBack}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-            </button>
+            <BackToDashboardButton onClick={onBack} />
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés À l'Arrêt par Commune</h3>
             <p className="text-sm text-[#667085] mt-1">Analyse détaillée des compteurs à l'arrêt (Code 20) par zone géographique</p>
           </div>
@@ -5071,13 +5012,9 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
     return (
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
-          <button
-            type="button"
-            onClick={() => setSelectedType(null)}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-          >
-            <ChevronRight className="rotate-180" size={16} /> Retour à la répartition par type
-          </button>
+          <BackButton onClick={() => setSelectedType(null)}>
+            Retour à la répartition par type
+          </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
             Abonnés sans compteur — {selectedType.name}
           </h3>
@@ -5114,12 +5051,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedQuartier(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux quartiers
-            </button>
+              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés Sans Compteur - {selectedQuartier.name}</h3>
             <p className="text-sm text-[#667085] mt-1">Liste nominative des abonnés sans compteur (Code 30)</p>
           </div>
@@ -5152,12 +5084,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={() => setSelectedCommune(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux communes
-            </button>
+              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (Sans Compteur)</h3>
             <p className="text-sm text-[#667085] mt-1">Détail des abonnés sans compteur (Code 30) pour chaque quartier</p>
           </div>
@@ -5204,12 +5131,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <button
-              onClick={onBack}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-            </button>
+            <BackToDashboardButton onClick={onBack} />
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition Détaillée des Abonnés sans Compteur par Commune</h3>
             <p className="text-sm text-[#667085] mt-1">Analyse détaillée des abonnés sans compteur (Code 30) par zone géographique</p>
           </div>

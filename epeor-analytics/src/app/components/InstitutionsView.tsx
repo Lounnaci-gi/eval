@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useRef, useMemo, useCallback, Fragment } from "react";
 import {
-  ChevronRight, ChevronDown, Search, Printer, MapPin, Building2, Ban, FileSpreadsheet,
+  ChevronDown, Search, Printer, MapPin, Building2, Ban, FileSpreadsheet,
 } from "lucide-react";
 import { apiUrlObject } from "../lib/api";
 import { appendSecteurParam } from "./utils";
-import { SecteurDropdown, MultiSelectDropdown } from "./ui";
+import { BackToDashboardButton, SecteurDropdown, MultiSelectDropdown } from "./ui";
 import { escapeHtml } from "../../lib/escape";
 
 function getQuarterFromMonth(monthStr: string): number {
@@ -2244,12 +2244,7 @@ export function CreancesInstitutionsView({
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-        >
-          <ChevronRight className="rotate-180" size={16} /> Retour au tableau de bord
-        </button>
+        <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <h2 className="page-title text-[#101828]">Créance institutions</h2>

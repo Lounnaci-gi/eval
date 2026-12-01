@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { ArrowLeft, Crosshair, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { Crosshair, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { BackButton } from "./ui";
 import { apiUrlObject } from "../lib/api";
 
 type SubscriberTerrainPoint = {
@@ -429,15 +430,14 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {drilldown && (
-            <button
-              type="button"
+            <BackButton
               onClick={returnToCommunes}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d7e4df] px-3 text-sm font-bold text-[#244d42] transition-colors hover:bg-[#eff6f2]"
+              className="mb-0 shrink-0"
               title="Retour aux communes"
-              aria-label="Retour aux communes"
+              ariaLabel="Retour aux communes"
             >
-              <ArrowLeft size={15} /> Communes
-            </button>
+              Communes
+            </BackButton>
           )}
           <button
             type="button"
@@ -504,9 +504,9 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
                 {drilldownLoading ? "Chargement des tournées…" : (
                   <>
                     <p role="alert" className="text-rose-700">{drilldownError}</p>
-                    <button type="button" onClick={returnToCommunes} className="mt-2 text-sm font-bold text-[#176b58] hover:underline">
+                    <BackButton onClick={returnToCommunes} className="mt-2 mb-0">
                       Retour aux communes
-                    </button>
+                    </BackButton>
                   </>
                 )}
               </div>

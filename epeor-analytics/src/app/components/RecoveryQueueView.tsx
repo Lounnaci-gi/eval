@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, FileText, Search, X } from "lucide-react";
+import { FileText, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiUrlObject } from "../lib/api";
 import { appendSecteurParam } from "./utils";
-import { SecteurDropdown } from "./ui";
+import { BackToDashboardButton, SecteurDropdown } from "./ui";
 
 type Sector = { code: string; libelle: string };
 
@@ -209,14 +209,7 @@ export function RecoveryQueueView({
       <header className="obat-card flex flex-col gap-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              className="rounded-xl border border-[#E4E7EC] p-2 text-[#475467] hover:bg-[#F9FAFB]"
-                aria-label={t("recoveryQueue.back")}
-            >
-              <ArrowLeft size={18} />
-            </button>
+            <BackToDashboardButton onClick={onBack} className="mb-0 shrink-0" />
             <div>
               <h1 className="page-title text-[#101828]">{t("recoveryQueue.title")}</h1>
               <p className="mt-1 text-sm text-[#667085]">

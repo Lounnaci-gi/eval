@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { apiUrlObject } from "../lib/api";
 import { formatPeriodLabel, appendSecteurParam, showAlert } from "./utils";
+import { BackButton } from "./ui";
 import { escapeHtml } from "../../lib/escape";
 
 export function CommuneDrillDownView({
@@ -289,12 +290,7 @@ export function CommuneDrillDownView({
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden animate-in fade-in duration-300">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
           <div>
-            <button
-              onClick={() => setSelectedCommune(null)}
-              className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-all active:scale-95 cursor-pointer"
-            >
-              <ChevronRight className="rotate-180" size={16} /> Retour aux communes
-            </button>
+            <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
                 {selectedCommune.name}
@@ -401,12 +397,7 @@ export function CommuneDrillDownView({
     <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden animate-in fade-in duration-300">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
         <div className="min-w-0">
-          <button
-            onClick={onClose}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-all active:scale-95 cursor-pointer"
-          >
-            <ChevronRight className="rotate-180" size={16} /> Retour à la ventilation
-          </button>
+          <BackButton onClick={onClose}>Retour à la ventilation</BackButton>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
               {targetName ? `${targetName} par commune` : 'Détail par commune'}
@@ -573,12 +564,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
         <div className="min-w-0">
-          <button
-            onClick={onClose}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-all active:scale-95 cursor-pointer"
-          >
-            <ChevronRight className="rotate-180" size={16} /> Retour à la répartition
-          </button>
+          <BackButton onClick={onClose}>Retour à la répartition</BackButton>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
               Détail Abonnés
@@ -4195,13 +4181,9 @@ export function Type7SubscriberReport({
               Tournée : {selectedSubscriber.tournee || '—'} · Créances impayées au {formatDate(selectedSubscriber.datfact)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setSelectedSubscriber(null)}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm font-bold text-[#344054] hover:bg-[#F9FAFB]"
-          >
-            <ChevronLeft size={16} /> Retour au bilan
-          </button>
+          <BackButton onClick={() => setSelectedSubscriber(null)} className="mb-0 shrink-0">
+            Retour au bilan
+          </BackButton>
         </header>
 
         {!subscriberInvoicesLoading && !subscriberInvoicesError && (

@@ -1,7 +1,40 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Calendar, MapPin } from "lucide-react";
+import { ArrowLeft, ChevronDown, Calendar, MapPin } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+export function BackButton({
+  onClick,
+  children,
+  className = "",
+  title,
+  ariaLabel,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+  title?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`mb-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-start text-sm font-bold leading-tight text-brand-700 shadow-sm transition-colors hover:border-brand-300 hover:bg-brand-100 active:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${className}`}
+      title={title}
+      aria-label={ariaLabel}
+    >
+      <ArrowLeft size={17} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
+      <span>{children}</span>
+    </button>
+  );
+}
+
+export function BackToDashboardButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return <BackButton onClick={onClick}>{t("dashboard.backToDashboard")}</BackButton>;
+}
 
 // ─── MultiSelectDropdown ──────────────────────────────────────────────────────
 

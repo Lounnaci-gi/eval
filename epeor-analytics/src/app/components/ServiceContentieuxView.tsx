@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import {
-  ChevronRight,
   Search,
   FileSpreadsheet,
   Printer,
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
 import { apiUrlObject } from "../lib/api";
 import { appendSecteurParam } from "./utils";
-import { SecteurDropdown } from "./ui";
+import { BackToDashboardButton, SecteurDropdown } from "./ui";
 import { DossierJuridiquePanel } from "./DossierJuridiquePanel";
 import { escapeHtml } from "../../lib/escape";
 
@@ -745,13 +744,7 @@ export function ServiceContentieuxView({
           boxShadow: "var(--glass-shadow)",
         }}
       >
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-        >
-          <ChevronRight className="rotate-180" size={16} /> Retour au tableau de
-          bord
-        </button>
+        <BackToDashboardButton onClick={onBack} />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="min-w-0">

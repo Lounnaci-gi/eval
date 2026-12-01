@@ -21,7 +21,7 @@ import dynamic from "next/dynamic";
 import Swal from "sweetalert2";
 import {
   Users, UserX, TimerOff, Ban, CreditCard, TrendingUp,
-  ChevronRight, Percent, User, Lock, Eye, EyeOff, LoaderCircle,
+  Percent, User, Lock, Eye, EyeOff, LoaderCircle,
   CircleAlert, RefreshCw, FolderCog, Clock3,
 } from "lucide-react";
 import {
@@ -36,7 +36,7 @@ import {
   ChartContainer,
   type DataPathInfo,
 } from "./utils";
-import { SecteurDropdown } from "./ui";
+import { BackToDashboardButton, SecteurDropdown } from "./ui";
 import Countdown from "./Countdown";
 import Logo from "./Logo";
 import { StatsCard } from "./dashboard-ui";
@@ -1178,12 +1178,7 @@ export default function Dashboard() {
           <div className="space-y-8 animate-in fade-in duration-300">
             {/* Unified Financial Suite Header */}
             <div className="obat-card page-card no-print no-print-charts-only">
-              <button
-                onClick={() => setCurrentView('dashboard')}
-                className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors animate-in fade-in duration-200"
-              >
-                <ChevronRight className="rotate-180" size={16} /> {t('dashboard.backToDashboard')}
-              </button>
+              <BackToDashboardButton onClick={() => setCurrentView('dashboard')} />
               
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
                 <div className="min-w-0">

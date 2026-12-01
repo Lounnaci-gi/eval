@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { apiUrl } from "../lib/api";
+import { BackButton } from "./ui";
 import { escapeHtml } from "../../lib/escape";
 
 function etatBadge(etatcpt: string, etatLabel?: string) {
@@ -534,9 +535,12 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
     return (
       <div className="bg-white flex flex-col animate-in fade-in duration-300">
         <div className="p-6 border-b border-[#F2F4F7] flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-[#F9FAFB]">
-          <button onClick={() => { setSelectedSubForInvoices(null); if (onInvoiceViewChange) onInvoiceViewChange(false); }} className="self-start flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rotate-180"><path d="m9 18 6-6-6-6" /></svg> Retour à la liste
-          </button>
+          <BackButton
+            onClick={() => { setSelectedSubForInvoices(null); if (onInvoiceViewChange) onInvoiceViewChange(false); }}
+            className="mb-0 self-start"
+          >
+            Retour à la liste
+          </BackButton>
 
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="invoice-filter" className="text-[11px] font-bold text-[#667085] uppercase tracking-wider">Filtrer :</label>

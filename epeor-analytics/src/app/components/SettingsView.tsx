@@ -3,9 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import "../../lib/i18n";
-import { ChevronRight, Database, RefreshCw, Search, Plus, Trash2, Edit2, Shield, User, Lock, X, Eye, EyeOff, AlertTriangle, Bot, Eye as VisitIcon } from "lucide-react";
+import { Database, RefreshCw, Search, Plus, Trash2, Edit2, Shield, User, Lock, X, Eye, EyeOff, AlertTriangle, Bot, Eye as VisitIcon } from "lucide-react";
 import { apiUrl } from "../lib/api";
 import { showAlert, showConfirm } from "./utils";
+import { BackButton, BackToDashboardButton } from "./ui";
 
 type VisitCounts = { total: number; humans: number; bots: number };
 type VisitorStatistics = {
@@ -215,12 +216,7 @@ export function SettingsView({
       {/* Header */}
       {!setupMode && (
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] page-card no-print">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 text-sm font-bold text-[#667085] hover:text-[#101828] mb-4 transition-colors"
-          >
-            <ChevronRight className="rotate-180" size={16} /> {t('dashboard.backToDashboard')}
-          </button>
+          <BackToDashboardButton onClick={onBack} />
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <h2 className="page-title text-[#101828]">{t('settings.title')}</h2>
@@ -229,15 +225,7 @@ export function SettingsView({
           </div>
         </div>
       )}
-      {setupMode && showBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm font-bold text-[#667085] hover:text-[#101828] flex items-center gap-2"
-        >
-          <ChevronRight className="rotate-180" size={16} /> {t('common.back')}
-        </button>
-      )}
+      {setupMode && showBack && <BackButton onClick={onBack}>{t('common.back')}</BackButton>}
 
       {/* Tab navigation — visible only in non-setup mode for admins */}
       {!setupMode && user?.is_admin && (

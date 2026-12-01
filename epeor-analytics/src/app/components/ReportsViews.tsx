@@ -82,6 +82,8 @@ export function CommuneDrillDownView({
             || (targetCommuneId && (value === targetCommuneId || value === targetCommuneId.padStart(2, '0')));
         });
       }));
+    } catch {
+      setQuartierSubscribers([]);
       setQuartierSubscribersError('Impossible de charger les abonnés de cette commune.');
     } finally {
       setQuartierSubscribersLoading(false);

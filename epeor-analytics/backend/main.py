@@ -57,7 +57,24 @@ async def lifespan(app: FastAPI):
     yield
     print("[INFO] Server is stopping. Cache is preserved for fast restart.")
 
-app = FastAPI(lifespan=lifespan)
+def _api_docs_urls() -> tuple[str | None, str | None, str | None]:
+    production_values = {"prod", "production"}
+    is_production = any(
+        os.environ.get(name, "").strip().lower() in production_values
+        for name in ("EPEOR_ENV", "APP_ENV", "ENVIRONMENT", "VERCEL_ENV", "NODE_ENV")
+    )
+    if is_production:
+        return None, None, None
+    return "/docs", "/redoc", "/openapi.json"
+
+
+_docs_url, _redoc_url, _openapi_url = _api_docs_urls()
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url=_docs_url,
+    redoc_url=_redoc_url,
+    openapi_url=_openapi_url,
+)
 
 # Compression gzip for all JSON responses
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -88,16 +105,21 @@ class SecuritySignalMiddleware(BaseHTTPMiddleware):
         except Exception:
             if path != "/api/visitors/track":
                 await run_in_threadpool(
-                    _record_scan_attempt, path, request.method, status_code
+                    _record_http_failure, path, request.method, status_code
                 )
             raise
 
         is_suspicious_path = _is_suspicious_request(path, request.url.query)
         is_failure_signal = status_code in {401, 403, 404, 405, 429}
-        if path != "/api/visitors/track" and (is_suspicious_path or is_failure_signal):
-            await run_in_threadpool(
-                _record_scan_attempt, path, request.method, status_code
-            )
+        if path != "/api/visitors/track":
+            if is_suspicious_path:
+                await run_in_threadpool(
+                    _record_scan_attempt, path, request.method, status_code
+                )
+            if is_failure_signal:
+                await run_in_threadpool(
+                    _record_http_failure, path, request.method, status_code
+                )
         return response
 
 
@@ -276,6 +298,16 @@ def _init_auth_db() -> None:
                 attempt_count INTEGER NOT NULL DEFAULT 0,
                 last_seen TEXT NOT NULL,
                 PRIMARY KEY (visit_date, path, method)
+            );
+            CREATE TABLE IF NOT EXISTS visitor_security_events (
+                visit_date TEXT NOT NULL,
+                path TEXT NOT NULL,
+                method TEXT NOT NULL,
+                response_status INTEGER NOT NULL DEFAULT 0,
+                event_type TEXT NOT NULL,
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                last_seen TEXT NOT NULL,
+                PRIMARY KEY (visit_date, path, method, response_status, event_type)
             );
             CREATE TABLE IF NOT EXISTS login_rate_limits (
                 ip_key TEXT PRIMARY KEY,
@@ -3422,18 +3454,22 @@ class VisitorTrackRequest(BaseModel):
     is_scan_attempt: bool = False
 
 
-def _record_scan_attempt(path: str, method: str, response_status: int = 0) -> None:
+def _record_security_event(
+    path: str,
+    method: str,
+    response_status: int,
+    event_type: str,
+) -> None:
     normalized_path = path[:256].lower()
     normalized_method = method[:12].upper()
     today = datetime.now(timezone.utc).date().isoformat()
     with _get_auth_conn() as conn:
         conn.execute(
             """
-            INSERT INTO visitor_scan_attempts
-                (visit_date, path, method, response_status, attempt_count, last_seen)
-            VALUES (?, ?, ?, ?, 1, ?)
-            ON CONFLICT(visit_date, path, method) DO UPDATE SET
-                response_status = excluded.response_status,
+            INSERT INTO visitor_security_events
+                (visit_date, path, method, response_status, event_type, attempt_count, last_seen)
+            VALUES (?, ?, ?, ?, ?, 1, ?)
+            ON CONFLICT(visit_date, path, method, response_status, event_type) DO UPDATE SET
                 attempt_count = attempt_count + 1,
                 last_seen = excluded.last_seen
             """,
@@ -3442,9 +3478,18 @@ def _record_scan_attempt(path: str, method: str, response_status: int = 0) -> No
                 normalized_path,
                 normalized_method,
                 response_status,
+                event_type,
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
+
+
+def _record_scan_attempt(path: str, method: str, response_status: int = 0) -> None:
+    _record_security_event(path, method, response_status, "scan")
+
+
+def _record_http_failure(path: str, method: str, response_status: int) -> None:
+    _record_security_event(path, method, response_status, "http_failure")
 
 
 @app.post("/api/visitors/track", status_code=204)
@@ -3530,25 +3575,65 @@ def visitor_stats(current_user: dict = Depends(get_current_user), days: int = 14
             (daily_start, today_key),
         ).fetchall()
         today_scans = conn.execute(
-            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_scan_attempts WHERE visit_date = ?",
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_security_events "
+            "WHERE event_type = 'scan' AND visit_date = ?",
             (today_key,),
         ).fetchone()[0]
         month_scans = conn.execute(
-            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_scan_attempts WHERE visit_date >= ?",
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_security_events "
+            "WHERE event_type = 'scan' AND visit_date >= ?",
+            (start_30_days,),
+        ).fetchone()[0]
+        today_failures = conn.execute(
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_security_events "
+            "WHERE event_type = 'http_failure' AND visit_date = ?",
+            (today_key,),
+        ).fetchone()[0]
+        month_failures = conn.execute(
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_security_events "
+            "WHERE event_type = 'http_failure' AND visit_date >= ?",
             (start_30_days,),
         ).fetchone()[0]
         recent_scans = conn.execute(
             """
             SELECT path, method, response_status AS status,
                    SUM(attempt_count) AS attempts, MAX(last_seen) AS last_seen
-            FROM visitor_scan_attempts
-            WHERE visit_date >= ?
-            GROUP BY path, method
+            FROM visitor_security_events
+            WHERE event_type = 'scan' AND visit_date >= ?
+            GROUP BY path, method, response_status
             ORDER BY last_seen DESC
             LIMIT 50
             """,
             (start_30_days,),
         ).fetchall()
+        recent_failures = conn.execute(
+            """
+            SELECT path, method, response_status AS status,
+                   SUM(attempt_count) AS attempts, MAX(last_seen) AS last_seen
+            FROM visitor_security_events
+            WHERE event_type = 'http_failure' AND visit_date >= ?
+            GROUP BY path, method, response_status
+            ORDER BY last_seen DESC
+            LIMIT 50
+            """,
+            (start_30_days,),
+        ).fetchall()
+        legacy_signals = conn.execute(
+            """
+            SELECT path, method, response_status AS status,
+                   SUM(attempt_count) AS attempts, MAX(last_seen) AS last_seen
+            FROM visitor_scan_attempts
+            WHERE visit_date >= ?
+            GROUP BY path, method, response_status
+            ORDER BY last_seen DESC
+            LIMIT 50
+            """,
+            (start_30_days,),
+        ).fetchall()
+        legacy_count = conn.execute(
+            "SELECT COALESCE(SUM(attempt_count), 0) FROM visitor_scan_attempts WHERE visit_date >= ?",
+            (start_30_days,),
+        ).fetchone()[0]
 
     return {
         "today": dict(today_counts) if today_counts else {"total": 0, "humans": 0, "bots": 0},
@@ -3559,6 +3644,15 @@ def visitor_stats(current_user: dict = Depends(get_current_user), days: int = 14
             "today": today_scans,
             "last_30_days": month_scans,
             "recent": [dict(row) for row in recent_scans],
+        },
+        "http_failures": {
+            "today": today_failures,
+            "last_30_days": month_failures,
+            "recent": [dict(row) for row in recent_failures],
+        },
+        "legacy_signals": {
+            "last_30_days": legacy_count,
+            "recent": [dict(row) for row in legacy_signals],
         },
     }
 
@@ -7988,7 +8082,7 @@ def get_creance_subscribers(_user: dict = Depends(get_current_user), start_date:
 
 if __name__ == "__main__":
     import uvicorn
-    host = os.environ.get("EPEOR_HOST", "0.0.0.0")
+    host = os.environ.get("EPEOR_HOST", "127.0.0.1")
     port = int(os.environ.get("EPEOR_PORT", "8000"))
     print(f"[INFO] EPEOR API listening on http://{host}:{port}")
     uvicorn.run("main:app", host=host, port=port, reload=False)

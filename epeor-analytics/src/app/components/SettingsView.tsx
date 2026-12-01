@@ -9,6 +9,8 @@ import { showAlert, showConfirm } from "./utils";
 import { BackButton, BackToDashboardButton } from "./ui";
 
 type VisitCounts = { total: number; humans: number; bots: number };
+type SecuritySignal = { path: string; method: string; status: number; attempts: number; last_seen: string };
+type SecuritySignalGroup = { today: number; last_30_days: number; recent: SecuritySignal[] };
 type VisitorStatistics = {
   today: VisitCounts;
   last_30_days: VisitCounts;
@@ -17,8 +19,10 @@ type VisitorStatistics = {
   scan_attempts: {
     today: number;
     last_30_days: number;
-    recent: Array<{ path: string; method: string; status: number; attempts: number; last_seen: string }>;
+    recent: SecuritySignal[];
   };
+  http_failures?: SecuritySignalGroup;
+  legacy_signals?: { last_30_days: number; recent: SecuritySignal[] };
 };
 
 export function SettingsView({
@@ -94,22 +98,27 @@ export function SettingsView({
     }
   }, [activeTab, fetchUsers]);
 
-  const fetchVisitorStats = useCallback(async () => {
-    setVisitorsLoading(true);
+  const fetchVisitorStats = useCallback(async (silent = false) => {
+    if (!silent) setVisitorsLoading(true);
     setVisitorsError(null);
     try {
-      const res = await fetch(apiUrl('/api/admin/visitor-stats?days=14'), { credentials: 'include' });
+      const res = await fetch(apiUrl('/api/admin/visitor-stats?days=14'), { credentials: 'include', cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setVisitorStats(await res.json());
     } catch {
       setVisitorsError(t('settings.visitorsLoadError', 'Impossible de charger les statistiques des visites.'));
     } finally {
-      setVisitorsLoading(false);
+      if (!silent) setVisitorsLoading(false);
     }
   }, [t]);
 
   useEffect(() => {
-    if (activeTab === 'visitors') void fetchVisitorStats();
+    if (activeTab !== 'visitors') return;
+    void fetchVisitorStats();
+    const refreshInterval = window.setInterval(() => {
+      void fetchVisitorStats(true);
+    }, 30_000);
+    return () => window.clearInterval(refreshInterval);
   }, [activeTab, fetchVisitorStats]);
 
   const fetchDataDir = async () => {
@@ -659,6 +668,13 @@ function VisitorsPanel({
     { label: t('settings.visitorsBotsMonth', 'Visites de robots · 30 jours'), value: stats.last_30_days.bots, icon: Bot, color: 'text-amber-700 bg-amber-50' },
     { label: t('settings.visitorsAllTime', 'Total des visites'), value: stats.all_time.total, icon: Database, color: 'text-violet-700 bg-violet-50' },
   ];
+  const httpFailures = stats.http_failures ?? { today: 0, last_30_days: 0, recent: [] };
+  const legacySignals = stats.legacy_signals ?? { last_30_days: 0, recent: [] };
+  const securitySignals = [
+    ...stats.scan_attempts.recent.map((signal) => ({ ...signal, kind: 'scan' as const })),
+    ...httpFailures.recent.map((signal) => ({ ...signal, kind: 'http_failure' as const })),
+    ...legacySignals.recent.map((signal) => ({ ...signal, kind: 'legacy' as const })),
+  ].sort((a, b) => b.last_seen.localeCompare(a.last_seen)).slice(0, 50);
 
   return (
     <div className="space-y-5">
@@ -729,28 +745,33 @@ function VisitorsPanel({
       <section className="rounded-[1.25rem] border border-amber-200 bg-amber-50/60 p-4 shadow-sm sm:rounded-[2rem] sm:p-6 lg:p-8">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h3 className="inline-flex items-center gap-2 text-base font-black text-[#101828]"><AlertTriangle size={18} className="text-amber-600" />{t('settings.scanAttemptsTitle', 'Tentatives de scan détectées')}</h3>
-            <p className="mt-1 text-sm text-[#667085]">{t('settings.scanAttemptsDescription', 'Requêtes vers des chemins souvent ciblés par les scanners. Les adresses IP ne sont pas enregistrées.')}</p>
+            <h3 className="inline-flex items-center gap-2 text-base font-black text-[#101828]"><AlertTriangle size={18} className="text-amber-600" />{t('settings.scanAttemptsTitle', 'Signaux de sécurité à vérifier')}</h3>
+            <p className="mt-1 text-sm text-[#667085]">{t('settings.scanAttemptsDescription', 'Les sondes de chemins et les erreurs HTTP sont classées séparément. Les anciennes données restent non classées; aucune IP n’est conservée.')}</p>
           </div>
-          <div className="flex gap-2 text-xs font-bold">
-            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsToday', "Aujourd'hui")}: {stats.scan_attempts.today.toLocaleString(i18n.language)}</span>
-            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsMonth', '30 jours')}: {stats.scan_attempts.last_30_days.toLocaleString(i18n.language)}</span>
+          <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsToday', 'Sondes aujourd’hui')}: {stats.scan_attempts.today.toLocaleString(i18n.language)}</span>
+            <span className="rounded-full bg-white px-3 py-1.5 text-amber-800">{t('settings.scanAttemptsMonth', 'Sondes · 30 jours')}: {stats.scan_attempts.last_30_days.toLocaleString(i18n.language)}</span>
+            <span className="rounded-full bg-white px-3 py-1.5 text-rose-800">{t('settings.httpFailuresToday', 'Échecs HTTP aujourd’hui')}: {httpFailures.today.toLocaleString(i18n.language)}</span>
+            <span className="rounded-full bg-white px-3 py-1.5 text-rose-800">{t('settings.httpFailuresMonth', 'Échecs HTTP · 30 jours')}: {httpFailures.last_30_days.toLocaleString(i18n.language)}</span>
+            <span className="rounded-full bg-white px-3 py-1.5 text-[#475467]">{t('settings.legacySignals', 'Ancien historique non classé · 30 jours')}: {legacySignals.last_30_days.toLocaleString(i18n.language)}</span>
           </div>
         </div>
-        {stats.scan_attempts.recent.length === 0 ? (
-          <p className="rounded-xl bg-white/80 px-4 py-6 text-center text-sm font-medium text-[#667085]">{t('settings.scanAttemptsNone', 'Aucune tentative correspondant aux chemins surveillés.')}</p>
+        {securitySignals.length === 0 ? (
+          <p className="rounded-xl bg-white/80 px-4 py-6 text-center text-sm font-medium text-[#667085]">{t('settings.scanAttemptsNone', 'Aucun signal enregistré.')}</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-amber-100 bg-white">
-            <table className="w-full min-w-[32rem] text-left text-sm">
+            <table className="w-full min-w-[38rem] text-left text-sm">
               <thead className="bg-amber-50 text-xs uppercase tracking-wide text-[#667085]"><tr>
+                <th className="px-4 py-3">{t('settings.securitySignalType', 'Catégorie')}</th>
                 <th className="px-4 py-3">{t('settings.scanPath', 'Chemin ciblé')}</th>
                 <th className="px-4 py-3">{t('settings.scanMethod', 'Méthode')}</th>
                 <th className="px-4 py-3 text-right">{t('settings.scanStatus', 'HTTP')}</th>
                 <th className="px-4 py-3 text-right">{t('settings.scanCount', 'Tentatives')}</th>
                 <th className="px-4 py-3 text-right">{t('settings.scanLastSeen', 'Dernière fois')}</th>
               </tr></thead>
-              <tbody className="divide-y divide-amber-100">{stats.scan_attempts.recent.map((scan) => (
-                <tr key={`${scan.path}-${scan.method}`}>
+              <tbody className="divide-y divide-amber-100">{securitySignals.map((scan) => (
+                <tr key={`${scan.kind}-${scan.path}-${scan.method}-${scan.status}`}>
+                  <td className="px-4 py-3 text-xs font-bold text-[#475467]">{t(`settings.securitySignalKinds.${scan.kind}`)}</td>
                   <td className="max-w-[28rem] truncate px-4 py-3 font-mono text-xs text-[#344054]" title={scan.path}>{scan.path}</td>
                   <td className="px-4 py-3 font-semibold text-[#344054]">{scan.method}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-[#667085]">{scan.status || '—'}</td>

@@ -8,6 +8,14 @@
     "cacheLabel": "Préparation des données",
     "messageLabel": "État du traitement",
     "progressLabel": "Progression du chargement des données",
+    "stepsLabel": "Étapes de préparation",
+    "steps": {
+      "tables": "Chargement des fichiers et des caches",
+      "indexes": "Construction des index du réseau",
+      "billing": "Indexation de l'historique de facturation",
+      "search": "Préparation de l'index de recherche",
+      "statistics": "Calcul des indicateurs du tableau de bord"
+    },
     "actionsLabel": "Actions disponibles",
     "loadingActionsHint": "Le tableau de bord sera accessible dès que le chargement sera terminé.",
     "errorActionsHint": "Vous pouvez relancer le chargement ou vérifier le dossier de données.",

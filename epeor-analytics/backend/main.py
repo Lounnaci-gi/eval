@@ -874,19 +874,30 @@ def _data_load_diagnostics_payload() -> dict[str, object]:
     total_tables = max(len(_DATASET_LABELS), 1)
     table_progress = min(85, round((loaded_tables / total_tables) * 85))
     status_text = str(db_loading_status or "").lower()
-    if "recherche" in status_text or "index" in status_text:
-        progress = max(table_progress, 92)
-    elif "statistique" in status_text or "calcul" in status_text:
-        progress = max(table_progress, 97)
-    elif is_db_ready:
+    if is_db_ready:
+        step_index = 5
         progress = 100
+    elif "statistique" in status_text or "calcul" in status_text:
+        step_index = 4
+        progress = max(table_progress, 97)
+    elif "recherche" in status_text:
+        step_index = 3
+        progress = max(table_progress, 94)
+    elif "indexation de l'historique" in status_text:
+        step_index = 2
+        progress = max(table_progress, 90)
+    elif "construction des index" in status_text:
+        step_index = 1
+        progress = max(table_progress, 87)
     else:
+        step_index = 0
         progress = table_progress
     return {
         "status": "partial" if issues else "complete",
         "loaded_tables": loaded_tables,
         "total_tables": total_tables,
         "progress": progress,
+        "step_index": step_index,
         "issue_count": len(issues),
         "issues": issues,
         "tables": entries,
@@ -1651,7 +1662,7 @@ def build_invoice_indexes():
         avoirs_by_numab[numab].sort(key=lambda x: str(x.get('DATFACT', '')).strip(), reverse=True)
 
     indexes_ready = True
-    _set_loading_status("Prêt")
+    _set_loading_status("Indexation de l'historique de facturation terminée.")
     print(f"[SUCCESS] Invoice indexes ready in {time.time()-t0:.2f}s")
 
 
@@ -2714,9 +2725,9 @@ def compute_dashboard_stats(
         month = period_str[4:6]
         return f"{months.get(month, month)} {year}"
 
-    latest_period = ''
     count = 0
-    paid_count = 0
+    current_period_count = 0
+    current_period_paid_count = 0
     period_revenue: dict[str, float] = {}
 
     def _facture_in_scope(r):
@@ -2733,31 +2744,32 @@ def compute_dashboard_stats(
             continue
         if not is_avoir:
             count += 1
-            if r.get('DATREG'):
-                paid_count += 1
         # Primary date for CA is DATSAISIE (saisie date YYYYMMDD), fallback to DATFACT
         ds = str(r.get('DATSAISIE') or r.get('DATFACT') or '').strip()
         if len(ds) >= 6:
             p = ds[:6]
+            if not is_avoir and p == current_ym:
+                current_period_count += 1
+                if r.get('DATREG'):
+                    current_period_paid_count += 1
             tp = str(r.get('TYPE') or '').strip()
             if tp in ('E', 'C', '6'):
                 if not is_avoir:
-                    if p > latest_period:
-                        latest_period = p
                     try:
                         monttc = float(r.get('MONTTC') or 0)
                     except (TypeError, ValueError):
                         monttc = 0.0
                     period_revenue[p] = period_revenue.get(p, 0.0) + monttc
 
-    target_period = current_ym if current_ym in period_revenue else (latest_period or current_ym)
+    target_period = current_ym
     total_rev = period_revenue.get(target_period, 0.0)
 
     stats["total_revenue"] = round(total_rev, 2)
     stats["ca_eau"] = round(total_rev, 2)
     stats["revenue_period"] = format_period(target_period) if target_period else "Juillet 2026"
+    stats["revenue_period_key"] = target_period
     stats["recent_invoices_count"] = count
-    stats["recovery_rate"] = round((paid_count / count) * 100, 2) if count > 0 else 0
+    stats["recovery_rate"] = round((current_period_paid_count / current_period_count) * 100, 2) if current_period_count > 0 else 0
     return stats
 
 
@@ -2851,6 +2863,7 @@ def load_all_data_to_memory():
 
         _load_retry_count = 0
         print("[INFO] Building indexes and hash mappings...")
+        _set_loading_status("Construction des index du réseau...")
 
         abonnes_by_numab = {}
         for r in MEM_ABONNES:
@@ -2936,14 +2949,17 @@ def load_all_data_to_memory():
         print(f"[INFO] Building invoice indexes...")
         build_invoice_indexes()
 
+        _set_loading_status("Préparation de l'index de recherche...")
         print(f"[INFO] Building search index list...")
         search_index_list = [_build_search_index_entry(record) for record in MEM_ABONNES]
         _clear_search_response_cache()
         print(f"[INFO] Search index list ready with {len(search_index_list)} entries.")
 
+        _set_loading_status("Calcul des statistiques du tableau de bord...")
         print(f"[INFO] Computing dashboard statistics...")
         cached_dashboard_stats = compute_dashboard_stats()
         is_db_ready = True
+        _set_loading_status("Prêt")
         print(f"[INFO] Dashboard stats ready.")
 
         print(
@@ -3897,6 +3913,12 @@ def resolve_rue_adresse(abonne_rec) -> str:
 # -------------------------------------------------------------
 @app.get("/stats")
 def get_stats(secteur: str = None, _user: dict = Depends(get_current_user)):
+    global cached_dashboard_stats
+    current_period = datetime.now().strftime("%Y%m")
+    if cached_dashboard_stats is not None and cached_dashboard_stats.get("revenue_period_key") != current_period:
+        cached_dashboard_stats = compute_dashboard_stats()
+        _secteur_stats_cache.clear()
+
     secteur = _enforce_sector(_user, secteur)
     data_quality = _data_load_diagnostics_payload()
     if not is_db_ready or cached_dashboard_stats is None:

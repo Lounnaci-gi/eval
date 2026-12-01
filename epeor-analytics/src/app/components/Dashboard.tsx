@@ -711,6 +711,14 @@ export default function Dashboard() {
     stats.status === 'loading' ||
     stats.ready === false;
   const loadingProgress = Math.max(0, Math.min(100, Number(stats?.progress ?? stats?.data_quality?.progress ?? 0)));
+  const loadingStepIndex = Math.max(0, Math.min(4, Number(stats?.data_quality?.step_index ?? 0)));
+  const loadingSteps = [
+    t('loading.steps.tables'),
+    t('loading.steps.indexes'),
+    t('loading.steps.billing'),
+    t('loading.steps.search'),
+    t('loading.steps.statistics'),
+  ];
 
   const isRestrictedEmptyData =
     stats?.ready === true &&
@@ -788,6 +796,27 @@ export default function Dashboard() {
                     <Clock3 size={14} />
                     {t('loading.cacheHint')}
                   </p>
+                  <ol className="mt-5 space-y-3" aria-label={t('loading.stepsLabel')}>
+                    {loadingSteps.map((step, index) => {
+                      const isComplete = loadingProgress >= 100 || index < loadingStepIndex;
+                      const isCurrent = !isComplete && index === loadingStepIndex;
+                      return (
+                        <li
+                          key={step}
+                          className={`flex items-center gap-3 text-xs ${
+                            isCurrent ? 'font-bold text-brand-700' : isComplete ? 'font-semibold text-emerald-700' : 'font-medium text-[#98A2B3]'
+                          }`}
+                          aria-current={isCurrent ? 'step' : undefined}
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
+                            {isComplete ? '✓' : index + 1}
+                          </span>
+                          <span>{step}</span>
+                          {isCurrent && <span className="ml-auto whitespace-nowrap">{loadingProgress}%</span>}
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
               )}
             </div>
@@ -935,9 +964,9 @@ export default function Dashboard() {
               />
               <StatsCard
                 title={t('kpi.recovery')}
-                value={`${stats?.recovery_rate || "..."}%`}
+                value={`${stats?.recovery_rate !== undefined ? stats.recovery_rate : "..."}%`}
                 icon={<TrendingUp className="text-emerald-500" size={24} />}
-                trend={t('kpi.recoveryTarget')}
+                trend={`${stats?.revenue_period || t('kpi.currentPeriod')} · ${t('kpi.recoveryTarget')}`}
                 color="emerald"
               />
             </div>

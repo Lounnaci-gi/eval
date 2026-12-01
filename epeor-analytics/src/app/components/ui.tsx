@@ -31,9 +31,19 @@ export function BackButton({
   );
 }
 
-export function BackToDashboardButton({ onClick }: { onClick: () => void }) {
+export function BackToDashboardButton({
+  onClick,
+  className = "",
+}: {
+  onClick: () => void;
+  className?: string;
+}) {
   const { t } = useTranslation();
-  return <BackButton onClick={onClick}>{t("dashboard.backToDashboard")}</BackButton>;
+  return (
+    <BackButton onClick={onClick} className={className}>
+      {t("dashboard.backToDashboard")}
+    </BackButton>
+  );
 }
 
 // ─── MultiSelectDropdown ──────────────────────────────────────────────────────

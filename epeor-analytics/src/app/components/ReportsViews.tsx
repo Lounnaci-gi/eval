@@ -721,7 +721,7 @@ export function CreanceVentilationView({
   const fmt = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
-      .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
+      .replace(/[\u202F\u00A0]/g, '\u00A0') + "\u00A0DA";
 
   const fmtNum = (n: number) =>
     new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 0 })
@@ -2492,12 +2492,12 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
                   <td className="px-6 py-5 text-right text-orange-400 font-mono">
                     {(data.total_sub_count > 0 ? (data.total_forfait_count / data.total_sub_count * 100) : 0).toFixed(2)}%
                   </td>
-                  <td className="px-6 py-5 text-right text-blue-400 font-mono">{fmt(data.total_ca_eau)}</td>
-                  <td className="px-6 py-5 text-right text-cyan-400 font-mono">{fmt(data.total_ca_prestation)}</td>
-                  <td className="px-6 py-5 text-right text-brand-400 font-mono">{fmt(data.total_ca)}</td>
-                  <td className="px-6 py-5 text-right text-teal-400 font-mono bg-white/5">{fmt(data.total_ca_recouvre || 0)}</td>
-                  <td className="px-6 py-5 text-right text-emerald-400 font-mono bg-white/5">{fmt(data.total_recouvre)}</td>
-                  <td className="px-6 py-5 text-right text-rose-400 bg-white/5 font-mono">{fmt(data.total_creance)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-blue-400 font-mono">{fmt(data.total_ca_eau)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-cyan-400 font-mono">{fmt(data.total_ca_prestation)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-brand-400 font-mono">{fmt(data.total_ca)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-teal-400 font-mono bg-white/5">{fmt(data.total_ca_recouvre || 0)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-emerald-400 font-mono bg-white/5">{fmt(data.total_recouvre)}</td>
+                  <td className="whitespace-nowrap px-3 py-5 text-right text-[11px] text-rose-400 bg-white/5 font-mono">{fmt(data.total_creance)}</td>
                   <td className="px-8 py-5 text-right text-slate-300 font-mono">{(data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100) : 0).toFixed(2)}%</td>
                 </tr>
               </tfoot>

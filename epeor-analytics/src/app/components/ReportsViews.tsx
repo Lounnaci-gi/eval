@@ -2633,11 +2633,6 @@ export function BilanActiviteView({
 
   const handlePrint = () => {
     if (!filteredCommunes.length) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      alert('Veuillez autoriser les fen\u00eatres pop-up pour pouvoir imprimer.');
-      return;
-    }
 
     const fmtP = (n: number) =>
       new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -2864,12 +2859,32 @@ export function BilanActiviteView({
             <span>HydroPilot \u2014 Bilan d'activit\u00e9 / Communes associ\u00e9es \u2014 ${filteredCommunes.length} commune${filteredCommunes.length > 1 ? 's' : ''}</span>
             <span>${printDate}</span>
           </div>
-          <script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>
         </body>
       </html>
     `;
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
+    const printFrame = document.createElement('iframe');
+    printFrame.setAttribute('aria-hidden', 'true');
+    printFrame.style.position = 'fixed';
+    printFrame.style.right = '0';
+    printFrame.style.bottom = '0';
+    printFrame.style.width = '1px';
+    printFrame.style.height = '1px';
+    printFrame.style.border = '0';
+    printFrame.style.opacity = '0';
+    printFrame.onload = () => {
+      const frameWindow = printFrame.contentWindow;
+      if (!frameWindow) {
+        printFrame.remove();
+        void showAlert("Impossible d'ouvrir l'aperçu d'impression.", { icon: 'error' });
+        return;
+      }
+
+      frameWindow.addEventListener('afterprint', () => printFrame.remove(), { once: true });
+      frameWindow.focus();
+      frameWindow.print();
+    };
+    printFrame.srcdoc = htmlContent;
+    document.body.appendChild(printFrame);
   };
 
   const formatPDFInt = (n: number) => {

@@ -13,6 +13,7 @@ import {
   ChartContainer, formatDate, appendSecteurParam, showAlert,
 } from "./utils";
 import { FrenchDateInput } from "./ui";
+import { useCurtainStep } from "../hooks/useCurtainStep";
 
 const FINANCIAL_CALC_STEPS = [
   "Indexation des factures",
@@ -49,7 +50,6 @@ export function CreanceDetailView({
   const [calcStep, setCalcStep] = useState("");
   const [calcStepIndex, setCalcStepIndex] = useState(0);
   const [calcSteps, setCalcSteps] = useState<string[]>(FINANCIAL_CALC_STEPS);
-  const [calcStatus, setCalcStatus] = useState("running");
   const [categoryCounts, setCategoryCounts] = useState<{ id: string; label: string; value: number }[]>([]);
   const [categoryCountsLoading, setCategoryCountsLoading] = useState(false);
   const [categoryCountsPeriod, setCategoryCountsPeriod] = useState('');
@@ -70,6 +70,11 @@ export function CreanceDetailView({
   });
   const [histEndDate, setHistEndDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const requestedCalcStepName =
+    calcStep || calcSteps[Math.min(calcStepIndex, calcSteps.length - 1)] || "Préparation du calcul...";
+  const { displayedStep: displayedCalcStep, phase: calcStepCurtain } =
+    useCurtainStep(calcStepIndex, requestedCalcStepName);
 
   const formatMonthFr = (m: string) => {
     const months: Record<string, string> = {
@@ -163,7 +168,6 @@ export function CreanceDetailView({
     setCalcProcessed(0);
     setCalcTotal(0);
     setCalcStepIndex(0);
-    setCalcStatus("running");
     setCalcSteps(FINANCIAL_CALC_STEPS);
     setCalcStep("Préparation du calcul...");
     loadCategoryCounts(start, end, controller.signal).catch(() => {});
@@ -212,7 +216,6 @@ export function CreanceDetailView({
           setCalcTotal(Number(state.total) || 0);
           setCalcStepIndex(Number(state.step_index) || 0);
           setCalcStep(String(state.step || ""));
-          setCalcStatus(String(state.status || "running"));
           if (state.status !== "running") return;
           await new Promise((resolve) => setTimeout(resolve, 300));
         }
@@ -284,7 +287,6 @@ export function CreanceDetailView({
           setError("Calcul annulé par l'utilisateur.");
         }
       } else {
-        setCalcStatus("failed");
         setError(error instanceof Error ? error.message : "Erreur de connexion au serveur.");
       }
     } finally {
@@ -817,9 +819,6 @@ export function CreanceDetailView({
           <div className="text-center w-full max-w-md space-y-6">
             <div>
               <p className="font-black text-[#101828] text-2xl tracking-tight">Analyse Financière en cours…</p>
-              <p className="text-sm text-[#667085] mt-2 font-medium" role="status" aria-live="polite">
-                Étape {Math.min(calcStepIndex + 1, calcSteps.length)} sur {calcSteps.length} : {calcStep}
-              </p>
             </div>
 
             <div className="space-y-2">
@@ -839,32 +838,28 @@ export function CreanceDetailView({
               </div>
             </div>
 
-            <ol className="space-y-2 text-left" aria-label="Étapes du calcul financier">
-              {calcSteps.map((step, index) => {
-                const isComplete = calcStatus === "complete" || index < calcStepIndex;
-                const isCurrent = calcStatus !== "complete" && index === calcStepIndex;
-                return (
-                  <li
-                    key={step}
-                    className={`flex items-center gap-3 text-xs ${
-                      isCurrent ? "font-bold text-brand-700" : isComplete ? "font-semibold text-emerald-700" : "font-medium text-[#98A2B3]"
-                    }`}
-                    aria-current={isCurrent ? "step" : undefined}
-                  >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
-                      {isComplete ? "✓" : index + 1}
-                    </span>
-                    <span>{step}</span>
-                    {isCurrent && (
-                      <span className="ml-auto whitespace-nowrap">
-                        {calcTotal > 0 && `${calcProcessed.toLocaleString("fr-FR")} / ${calcTotal.toLocaleString("fr-FR")} — `}
-                        {Math.round(calcProgress)}%
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <div
+              className="rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4 text-left"
+              role="group"
+              aria-label="Progression du calcul financier"
+            >
+              <div className="mb-2 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.18em] text-brand-600">
+                <span>Étape en cours</span>
+                <span>{Math.min(displayedCalcStep.index + 1, calcSteps.length)} / {calcSteps.length}</span>
+              </div>
+              <p
+                className={`financial-step-text-curtain financial-step-text-curtain--${calcStepCurtain} text-sm font-bold text-brand-700`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="sr-only">Étape {Math.min(displayedCalcStep.index + 1, calcSteps.length)} sur {calcSteps.length} : </span>
+                {displayedCalcStep.name}
+              </p>
+              <p className="mt-2 text-xs font-semibold tabular-nums text-[#667085]">
+                {calcTotal > 0 && `${calcProcessed.toLocaleString("fr-FR")} / ${calcTotal.toLocaleString("fr-FR")} — `}
+                {Math.round(calcProgress)}%
+              </p>
+            </div>
 
             <button
               type="button"

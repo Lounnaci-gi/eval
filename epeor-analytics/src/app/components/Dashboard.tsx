@@ -50,6 +50,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import { ScrollableTabs, ScrollableTab } from "./ScrollableTabs";
 import { ServiceContentieuxView } from "./ServiceContentieuxView";
 import { AnalysesReleveView } from "./AnalysesReleveView";
+import { useCurtainStep } from "../hooks/useCurtainStep";
 
 const viewLoader = (
   <div className="p-12 flex justify-center">
@@ -137,6 +138,16 @@ export default function Dashboard() {
   const [loginRetryAfter, setLoginRetryAfter] = useState<number | null>(null);
   const [loginCountdown, setLoginCountdown] = useState<number | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const loadingStepIndex = Math.max(0, Math.min(4, Number(stats?.data_quality?.step_index ?? 0)));
+  const loadingSteps = [
+    t('loading.steps.tables'),
+    t('loading.steps.indexes'),
+    t('loading.steps.billing'),
+    t('loading.steps.search'),
+    t('loading.steps.statistics'),
+  ];
+  const { displayedStep: displayedLoadingStep, phase: loadingStepCurtain } =
+    useCurtainStep(loadingStepIndex, loadingSteps[loadingStepIndex]);
 
   const loadCommercialReport = async (start = calcDateRange.start, end = calcDateRange.end) => {
     if (start && end && start > end) {
@@ -711,14 +722,6 @@ export default function Dashboard() {
     stats.status === 'loading' ||
     stats.ready === false;
   const loadingProgress = Math.max(0, Math.min(100, Number(stats?.progress ?? stats?.data_quality?.progress ?? 0)));
-  const loadingStepIndex = Math.max(0, Math.min(4, Number(stats?.data_quality?.step_index ?? 0)));
-  const loadingSteps = [
-    t('loading.steps.tables'),
-    t('loading.steps.indexes'),
-    t('loading.steps.billing'),
-    t('loading.steps.search'),
-    t('loading.steps.statistics'),
-  ];
 
   const isRestrictedEmptyData =
     stats?.ready === true &&
@@ -796,27 +799,23 @@ export default function Dashboard() {
                     <Clock3 size={14} />
                     {t('loading.cacheHint')}
                   </p>
-                  <ol className="mt-5 space-y-3" aria-label={t('loading.stepsLabel')}>
-                    {loadingSteps.map((step, index) => {
-                      const isComplete = loadingProgress >= 100 || index < loadingStepIndex;
-                      const isCurrent = !isComplete && index === loadingStepIndex;
-                      return (
-                        <li
-                          key={step}
-                          className={`flex items-center gap-3 text-xs ${
-                            isCurrent ? 'font-bold text-brand-700' : isComplete ? 'font-semibold text-emerald-700' : 'font-medium text-[#98A2B3]'
-                          }`}
-                          aria-current={isCurrent ? 'step' : undefined}
-                        >
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
-                            {isComplete ? '✓' : index + 1}
-                          </span>
-                          <span>{step}</span>
-                          {isCurrent && <span className="ml-auto whitespace-nowrap">{loadingProgress}%</span>}
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <div
+                    className="mt-5 rounded-xl border border-brand-100 bg-white px-4 py-3"
+                    role="group"
+                    aria-label={t('loading.stepsLabel')}
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.18em] text-brand-600">
+                      <span>{displayedLoadingStep.index + 1} / {loadingSteps.length}</span>
+                      <span>{loadingProgress}%</span>
+                    </div>
+                    <p
+                      className={`financial-step-text-curtain financial-step-text-curtain--${loadingStepCurtain} text-sm font-bold text-brand-700`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {displayedLoadingStep.name}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>

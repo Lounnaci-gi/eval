@@ -28,17 +28,26 @@ from typing import Callable
 try:
     from .security import (
         build_safe_user_update_assignments,
+        hash_password,
+        needs_rehash,
         validate_password,
         validate_username,
+        verify_password,
     )
     from .payer_classification import _classify_payment_history, _parse_payment_date
 except ImportError:  # pragma: no cover - support when running the file directly
     from security import (
         build_safe_user_update_assignments,
+        hash_password,
+        needs_rehash,
         validate_password,
         validate_username,
+        verify_password,
     )
     from payer_classification import _classify_payment_history, _parse_payment_date
+
+_hash_password = hash_password
+_verify_password = verify_password
 
 from contextlib import asynccontextmanager
 
@@ -466,27 +475,9 @@ def _init_auth_db() -> None:
 # AUTH HELPERS — hachage PBKDF2, sessions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
-    """Renvoie (salt_hex, hash_hex) — PBKDF2-HMAC-SHA256, 200 000 itérations."""
-    if salt is None:
-        salt = secrets.token_hex(16)
-    key = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        200_000,
-    )
-    return salt, key.hex()
-
-
 def _hash_username(username: str) -> str:
     normalized = username.strip().lower()
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-
-def _verify_password(password: str, salt: str, stored_hash: str) -> bool:
-    _, computed = _hash_password(password, salt)
-    return secrets.compare_digest(computed, stored_hash)
 
 
 def _normalize_allowed_sectors(sectors: list[str] | None) -> list[str] | None:
@@ -3107,6 +3098,13 @@ def auth_login(body: LoginRequest, request: Request, response: Response):
             status_code=401,
             detail=detail_msg,
         )
+    if needs_rehash(row["password"]):
+        new_salt, new_hash = hash_password(body.password)
+        with _get_auth_conn() as conn:
+            conn.execute(
+                "UPDATE users SET salt = ?, password = ? WHERE id = ?",
+                (new_salt, new_hash, row["id"]),
+            )
     if status_info["remaining_attempts"] < _MAX_FAILED_ATTEMPTS:
         _clear_login_attempts(ip)
     _purge_expired_sessions_if_due()

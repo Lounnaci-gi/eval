@@ -13,10 +13,11 @@ Usage:
 import argparse
 import hashlib
 import os
-import secrets
 import sqlite3
 import sys
 from getpass import getpass
+
+from security import hash_password as _hash_password, validate_password
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 AUTH_DB_PATH = os.path.join(BASE_DIR, "users.db")
@@ -26,18 +27,6 @@ def _get_auth_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(AUTH_DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
-
-
-def _hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
-    if salt is None:
-        salt = secrets.token_hex(16)
-    key = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        200_000,
-    )
-    return salt, key.hex()
 
 
 def _hash_username(username: str) -> str:
@@ -126,6 +115,7 @@ def _count_admins(conn: sqlite3.Connection, exclude_username: str | None = None)
 
 
 def _create_user(username: str, display_name: str, password: str, is_admin: bool) -> None:
+    password = validate_password(password)
     username = username.strip().lower()
     username_hash = _hash_username(username)
     display_name = display_name.strip() or username
@@ -141,6 +131,7 @@ def _create_user(username: str, display_name: str, password: str, is_admin: bool
 
 
 def _update_password(username: str, password: str) -> None:
+    password = validate_password(password)
     username = username.strip().lower()
     salt, hashed = _hash_password(password)
     with _get_auth_conn() as conn:

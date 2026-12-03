@@ -30,6 +30,7 @@ Set-Location .\epeor-analytics
 ```
 
 Le script lance le backend, le frontend et ouvre http://localhost:3000. Si `ngrok` est installé et configuré dans le `PATH`, il lance également un tunnel vers le backend (port 8000) dans une fenêtre séparée.
+Dans ce mode de lancement, le backend utilise `EPEOR_ENV=production` et désactive `/docs`, `/redoc` et `/openapi.json`, y compris via le tunnel ngrok.
 
 Pour choisir le mot de passe dès l'installation, créez le compte administrateur avant le premier démarrage du backend, avec une invite sécurisée (depuis la racine du dépôt) :
 

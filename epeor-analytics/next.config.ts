@@ -49,9 +49,20 @@ const nextConfig: NextConfig = {
 };
 
 // Security headers to apply globally
+let apiOrigin = "";
+try {
+  const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (publicApiUrl) {
+    const origin = new URL(publicApiUrl).origin;
+    apiOrigin = origin === "null" ? "" : origin;
+  }
+} catch {
+  apiOrigin = "";
+}
+
 const cspValue = process.env.NODE_ENV === 'development'
   ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline' fonts.googleapis.com; font-src 'self' fonts.gstatic.com; frame-ancestors 'none';"
-  : "default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https:; img-src 'self' data:; style-src 'self' 'unsafe-inline' fonts.googleapis.com; font-src 'self' fonts.gstatic.com; frame-ancestors 'none';";
+  : `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}; img-src 'self' data:; style-src 'self' 'unsafe-inline' fonts.googleapis.com; font-src 'self' fonts.gstatic.com; frame-ancestors 'none';`;
 
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -59,8 +70,9 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'geolocation=(), microphone=(), camera=()' },
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
-  // HSTS: only in production with HTTPS
-  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+  ...(process.env.NODE_ENV === 'production'
+    ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
+    : []),
   {
     key: 'Content-Security-Policy',
     value: cspValue,

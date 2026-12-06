@@ -442,7 +442,7 @@ export default function Dashboard() {
   const targetSubs = (stats?.invoice_stopped_subscribers || stats?.stopped_subscribers || 0) + (stats?.invoice_no_meter_subscribers || stats?.no_meter_subscribers || 0);
   const pctCpt2030 = totalSubs > 0 ? (targetSubs / totalSubs) * 100 : 0;
 
-  if (stats?.error && isBackendConnectionError(stats)) {
+  if (authChecked && user !== null && stats?.error && isBackendConnectionError(stats)) {
     return (
       <div className="status-screen flex min-h-screen flex-col items-center justify-center p-4 sm:p-8">
         <div className="status-card flex w-full max-w-md flex-col items-center gap-6 p-6 text-center sm:p-10">
@@ -455,7 +455,7 @@ export default function Dashboard() {
     );
   }
 
-  if (authChecked && user === null && backendReachable) {
+  if (!authChecked || user === null) {
     return (
       <div className="login-shell relative flex min-h-screen items-center justify-center overflow-hidden p-4 pt-20 sm:p-8">
         <div className="login-toolbar absolute end-4 top-4 z-10 flex items-center gap-2 rounded-xl border p-1.5 sm:end-8 sm:top-8">
@@ -809,7 +809,7 @@ export default function Dashboard() {
                       <span>{loadingProgress}%</span>
                     </div>
                     <p
-                      className={`financial-step-text-curtain financial-step-text-curtain--${loadingStepCurtain} text-sm font-bold text-brand-700`}
+                      className={`financial-step-text-curtain financial-step-text-shimmer financial-step-text-curtain--${loadingStepCurtain} text-sm font-bold text-brand-700`}
                       role="status"
                       aria-live="polite"
                     >

@@ -848,7 +848,7 @@ export function CreanceDetailView({
                 <span>{Math.min(displayedCalcStep.index + 1, calcSteps.length)} / {calcSteps.length}</span>
               </div>
               <p
-                className={`financial-step-text-curtain financial-step-text-curtain--${calcStepCurtain} text-sm font-bold text-brand-700`}
+                className={`financial-step-text-curtain financial-step-text-shimmer financial-step-text-curtain--${calcStepCurtain} text-sm font-bold text-brand-700`}
                 role="status"
                 aria-live="polite"
               >

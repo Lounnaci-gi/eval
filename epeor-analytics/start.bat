@@ -17,10 +17,10 @@ if not exist "%VENV%" (
 
 echo [1/3] Lancement du Backend FastAPI (port 8000)...
 if "%EPEOR_DATA_DIR%"=="" (
-    start "HydroPilot - Backend" cmd /k "cd /d "%ROOT%backend" && "%VENV%" main.py"
+    start "HydroPilot - Backend" cmd /k "cd /d "%ROOT%backend" && set "EPEOR_ENV=production" && "%VENV%" main.py"
 ) else (
     echo [INFO] Utilisation de la variable d'environnement existante EPEOR_DATA_DIR: %EPEOR_DATA_DIR%
-    start "HydroPilot - Backend" cmd /k "cd /d "%ROOT%backend" && set "EPEOR_DATA_DIR=%EPEOR_DATA_DIR%" && "%VENV%" main.py"
+    start "HydroPilot - Backend" cmd /k "cd /d "%ROOT%backend" && set "EPEOR_ENV=production" && set "EPEOR_DATA_DIR=%EPEOR_DATA_DIR%" && "%VENV%" main.py"
 )
 
 echo [2/3] Lancement du Frontend Next.js (port 3000)...

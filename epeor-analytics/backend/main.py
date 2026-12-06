@@ -28,17 +28,26 @@ from typing import Callable
 try:
     from .security import (
         build_safe_user_update_assignments,
+        hash_password,
+        needs_rehash,
         validate_password,
         validate_username,
+        verify_password,
     )
     from .payer_classification import _classify_payment_history, _parse_payment_date
 except ImportError:  # pragma: no cover - support when running the file directly
     from security import (
         build_safe_user_update_assignments,
+        hash_password,
+        needs_rehash,
         validate_password,
         validate_username,
+        verify_password,
     )
     from payer_classification import _classify_payment_history, _parse_payment_date
+
+_hash_password = hash_password
+_verify_password = verify_password
 
 from contextlib import asynccontextmanager
 
@@ -466,27 +475,9 @@ def _init_auth_db() -> None:
 # AUTH HELPERS — hachage PBKDF2, sessions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
-    """Renvoie (salt_hex, hash_hex) — PBKDF2-HMAC-SHA256, 200 000 itérations."""
-    if salt is None:
-        salt = secrets.token_hex(16)
-    key = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        200_000,
-    )
-    return salt, key.hex()
-
-
 def _hash_username(username: str) -> str:
     normalized = username.strip().lower()
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-
-def _verify_password(password: str, salt: str, stored_hash: str) -> bool:
-    _, computed = _hash_password(password, salt)
-    return secrets.compare_digest(computed, stored_hash)
 
 
 def _normalize_allowed_sectors(sectors: list[str] | None) -> list[str] | None:
@@ -3107,6 +3098,13 @@ def auth_login(body: LoginRequest, request: Request, response: Response):
             status_code=401,
             detail=detail_msg,
         )
+    if needs_rehash(row["password"]):
+        new_salt, new_hash = hash_password(body.password)
+        with _get_auth_conn() as conn:
+            conn.execute(
+                "UPDATE users SET salt = ?, password = ? WHERE id = ?",
+                (new_salt, new_hash, row["id"]),
+            )
     if status_info["remaining_attempts"] < _MAX_FAILED_ATTEMPTS:
         _clear_login_attempts(ip)
     _purge_expired_sessions_if_due()
@@ -5171,6 +5169,16 @@ def get_creance_progress(progress_id: str, _user: dict = Depends(get_current_use
     return payload
 
 
+def _commune_items_for_period_invoices(
+    commune_map: dict[str, str], invoice_commune_codes: set[str]
+) -> list[tuple[str, str]]:
+    return [
+        (code, label)
+        for code, label in commune_map.items()
+        if code in invoice_commune_codes
+    ]
+
+
 @app.get("/creance")
 def get_creance(_user: dict = Depends(get_current_user), 
     start_date: str = None,
@@ -5212,6 +5220,7 @@ def get_creance(_user: dict = Depends(get_current_user),
         type_ca             = {}   # typabon -> {label, ca_eau, ca_prestation, creance, recouvre, ca_recouvre}
         commune_type_ca     = {}   # codcom -> {cat_key -> {section, ordre, type_code, label, ca_eau, ca_prestation, creance, recouvre, ca_recouvre}}
         raw_type_ca         = {}   # type -> {creance, count}
+        invoice_commune_codes = set()
 
         EMPTY_DATE_VALUES = {'', '        ', '19000101', '00000000', None}
         target_date = end_date if end_date else '99991231'
@@ -5623,6 +5632,9 @@ def get_creance(_user: dict = Depends(get_current_user),
             typabon = str(r.get('TYPABON', '') or '').strip()
             codcom  = _abonne_codcom(numab)
 
+            if not is_avoir and is_in_saisie and len(datsaisie) == 8 and datsaisie.isdigit():
+                invoice_commune_codes.add(codcom)
+
             # Category determination
             section = None
             ordre = 0
@@ -5762,7 +5774,10 @@ def get_creance(_user: dict = Depends(get_current_user),
                         commune_type_ca[codcom][cat_key]["creance_resilie"] += monttc
 
         # Format communes
-        format_work_total = len(commune_map) + len(type_ca) + len(raw_type_ca)
+        commune_items = _commune_items_for_period_invoices(
+            commune_map, invoice_commune_codes
+        )
+        format_work_total = len(commune_items) + len(type_ca) + len(raw_type_ca)
         format_work_processed = 0
         _update_creance_progress(
             progress_id,
@@ -5775,7 +5790,7 @@ def get_creance(_user: dict = Depends(get_current_user),
             progress_id, progress_user_id, 7, 0, format_work_total
         )
         communes_list = []
-        for codcom, label in commune_map.items():
+        for codcom, label in commune_items:
             format_work_processed += 1
             _report_creance_loop_progress(
                 progress_id,

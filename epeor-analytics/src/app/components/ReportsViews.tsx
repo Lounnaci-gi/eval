@@ -175,12 +175,13 @@ export function CommuneDrillDownView({
     c.name?.toLowerCase().includes(search.toLowerCase()) ||
     c.id?.toLowerCase().includes(search.toLowerCase())
   );
-  const communeTotals = filtered.reduce((totals: { ca: number; recouvre: number; creance: number; subscribers: number }, commune: any) => ({
-    ca: totals.ca + (Number(commune.ca) || 0),
+  const communeTotals = filtered.reduce((totals: { ca_eau: number; ca_prestation: number; recouvre: number; creance: number; subscribers: number }, commune: any) => ({
+    ca_eau: totals.ca_eau + (Number(commune.ca_eau) || 0),
+    ca_prestation: totals.ca_prestation + (Number(commune.ca_prestation) || 0),
     recouvre: totals.recouvre + (Number(commune.recouvre) || 0),
     creance: totals.creance + (Number(commune.creance) || 0),
     subscribers: totals.subscribers + (Number(commune.sub_count) || 0),
-  }), { ca: 0, recouvre: 0, creance: 0, subscribers: 0 });
+  }), { ca_eau: 0, ca_prestation: 0, recouvre: 0, creance: 0, subscribers: 0 });
 
   const handlePrintCommunes = () => {
     const printWindow = window.open('', '_blank');
@@ -192,7 +193,8 @@ export function CommuneDrillDownView({
     const rows = filtered.map((commune: any) => `
       <tr>
         <td>${escapeHtml(commune.name || '')}</td>
-        <td class="numeric">${escapeHtml(fmt(Number(commune.ca) || 0))}</td>
+        <td class="numeric">${escapeHtml(fmt(Number(commune.ca_eau) || 0))}</td>
+        <td class="numeric">${escapeHtml(fmt(Number(commune.ca_prestation) || 0))}</td>
         <td class="numeric">${escapeHtml(fmt(Number(commune.recouvre) || 0))}</td>
         <td class="numeric">${escapeHtml(fmt(Number(commune.creance) || 0))}</td>
         <td class="numeric">${escapeHtml(Number(commune.sub_count) || 0)}</td>
@@ -220,9 +222,9 @@ export function CommuneDrillDownView({
           <h1>${escapeHtml(targetName ? `${targetName} par commune` : 'Détail par commune')}</h1>
           <p>${filtered.length} commune${filtered.length !== 1 ? 's' : ''} · Imprimé le ${new Date().toLocaleDateString('fr-FR')}</p>
           <table>
-            <thead><tr><th>Commune</th><th>CA</th><th>Recouvrement</th><th>Créance</th><th>Abonnés</th></tr></thead>
+            <thead><tr><th>Commune</th><th>CA Eau</th><th>CA Prestation</th><th>Recouvrement</th><th>Créance</th><th>Abonnés</th></tr></thead>
             <tbody>${rows}</tbody>
-            <tfoot><tr><td>TOTAL</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.recouvre))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.creance))}</td><td class="numeric">${communeTotals.subscribers}</td></tr></tfoot>
+            <tfoot><tr><td>TOTAL</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_eau))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_prestation))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.recouvre))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.creance))}</td><td class="numeric">${communeTotals.subscribers}</td></tr></tfoot>
           </table>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -238,11 +240,15 @@ export function CommuneDrillDownView({
     }
 
     const totalAmount = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.amount) || 0), 0);
+    const totalCaEau = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.ca_eau) || 0), 0);
+    const totalCaPrestation = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.ca_prestation) || 0), 0);
     const rows = quartierSubscribers.map((subscriber: any) => `
       <tr>
         <td>${escapeHtml(subscriber.numab || '')}</td>
         <td>${escapeHtml(subscriber.name || '')}</td>
         <td>${escapeHtml(subscriber.type_abonne || '—')}</td>
+        <td class="numeric">${escapeHtml(fmt(Number(subscriber.ca_eau) || 0))}</td>
+        <td class="numeric">${escapeHtml(fmt(Number(subscriber.ca_prestation) || 0))}</td>
         <td class="numeric">${escapeHtml(fmt(Number(subscriber.amount) || 0))}</td>
         <td class="numeric">${escapeHtml(Number(subscriber.count) || 0)}</td>
       </tr>
@@ -269,9 +275,9 @@ export function CommuneDrillDownView({
           <h1>Abonnés concernés — ${escapeHtml(selectedCommune?.name || '')}</h1>
           <p>${quartierSubscribers.length} abonné${quartierSubscribers.length !== 1 ? 's' : ''} · Imprimé le ${new Date().toLocaleDateString('fr-FR')}</p>
           <table>
-            <thead><tr><th>Code Abonné</th><th>Nom / Raison sociale</th><th>Type</th><th>Créance</th><th>Opérations</th></tr></thead>
+            <thead><tr><th>Code Abonné</th><th>Nom / Raison sociale</th><th>Type</th><th>CA Eau</th><th>CA Prestation</th><th>Créance</th><th>Opérations</th></tr></thead>
             <tbody>${rows}</tbody>
-            <tfoot><tr><td colspan="3">Total créance</td><td class="numeric">${escapeHtml(fmt(totalAmount))}</td><td class="numeric">${quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.count) || 0), 0)}</td></tr></tfoot>
+            <tfoot><tr><td colspan="3">TOTAL</td><td class="numeric">${escapeHtml(fmt(totalCaEau))}</td><td class="numeric">${escapeHtml(fmt(totalCaPrestation))}</td><td class="numeric">${escapeHtml(fmt(totalAmount))}</td><td class="numeric">${quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.count) || 0), 0)}</td></tr></tfoot>
           </table>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -285,6 +291,8 @@ export function CommuneDrillDownView({
       (quartierPage - 1) * QUARTIER_PAGE_SIZE,
       quartierPage * QUARTIER_PAGE_SIZE
     );
+    const totalCaEau = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.ca_eau) || 0), 0);
+    const totalCaPrestation = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.ca_prestation) || 0), 0);
     const totalSubscriberAmount = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.amount) || 0), 0);
     const totalOperations = quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.count) || 0), 0);
 
@@ -336,6 +344,8 @@ export function CommuneDrillDownView({
                     <th className="px-6 py-4">Code Abonné</th>
                     <th className="px-4 py-4">Nom / Raison sociale</th>
                     <th className="px-4 py-4">Type</th>
+                    <th className="px-4 py-4 text-right">CA Eau</th>
+                    <th className="px-4 py-4 text-right">CA Prestation</th>
                     <th className="px-4 py-4 text-right">Créance</th>
                     <th className="px-4 py-4 text-right">Opérations</th>
                   </tr>
@@ -346,6 +356,8 @@ export function CommuneDrillDownView({
                       <td className="px-6 py-3.5 text-sm font-semibold text-[#101828]">{subscriber.numab}</td>
                       <td className="px-4 py-3.5 text-sm font-medium text-[#101828]">{subscriber.name}</td>
                       <td className="px-4 py-3.5 text-xs font-bold text-[#475467]">{subscriber.type_abonne || '—'}</td>
+                      <td className="px-4 py-3.5 text-right text-sm font-black text-blue-600 whitespace-nowrap">{fmt(subscriber.ca_eau || 0)}</td>
+                      <td className="px-4 py-3.5 text-right text-sm font-black text-cyan-600 whitespace-nowrap">{fmt(subscriber.ca_prestation || 0)}</td>
                       <td className="px-4 py-3.5 text-right text-sm font-black text-rose-600 whitespace-nowrap">{fmt(subscriber.amount || 0)}</td>
                       <td className="px-4 py-3.5 text-right text-xs font-bold text-[#475467]">{subscriber.count || 0}</td>
                     </tr>
@@ -354,6 +366,8 @@ export function CommuneDrillDownView({
                 <tfoot>
                   <tr className="bg-blue-50/70 border-t-2 border-blue-100">
                     <td colSpan={3} className="px-6 py-4 text-sm font-black text-[#101828]">TOTAL</td>
+                    <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(totalCaEau)}</td>
+                    <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(totalCaPrestation)}</td>
                     <td className="px-4 py-4 text-right text-sm font-black text-rose-700 whitespace-nowrap">{fmt(totalSubscriberAmount)}</td>
                     <td className="px-4 py-4 text-right text-xs font-black text-[#475467]">{totalOperations}</td>
                   </tr>
@@ -460,10 +474,11 @@ export function CommuneDrillDownView({
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
                 <th className="px-6 py-4">Commune</th>
-                <th className="px-4 py-4 text-right">CA</th>
+                <th className="px-4 py-4 text-right">Abonnés</th>
+                <th className="px-4 py-4 text-right">CA Eau</th>
+                <th className="px-4 py-4 text-right">CA Prestation</th>
                 <th className="px-4 py-4 text-right">Recouvrement</th>
                 <th className="px-4 py-4 text-right">Créance</th>
-                <th className="px-4 py-4 text-right">Abonnés</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -474,20 +489,22 @@ export function CommuneDrillDownView({
                   onClick={() => handleCommuneClick(commune)}
                 >
                   <td className="px-6 py-3.5 text-sm font-semibold text-[#101828]">{commune.name}</td>
-                  <td className="px-4 py-3.5 text-right text-sm font-black text-brand-600 whitespace-nowrap">{fmt(commune.ca || 0)}</td>
+                  <td className="px-4 py-3.5 text-right text-xs font-bold text-[#475467]">{commune.sub_count || 0}</td>
+                  <td className="px-4 py-3.5 text-right text-sm font-black text-blue-600 whitespace-nowrap">{fmt(commune.ca_eau || 0)}</td>
+                  <td className="px-4 py-3.5 text-right text-sm font-black text-cyan-600 whitespace-nowrap">{fmt(commune.ca_prestation || 0)}</td>
                   <td className="px-4 py-3.5 text-right text-sm font-medium text-emerald-600 whitespace-nowrap">{fmt(commune.recouvre || 0)}</td>
                   <td className="px-4 py-3.5 text-right text-sm font-black text-rose-600 whitespace-nowrap">{fmt(commune.creance || 0)}</td>
-                  <td className="px-4 py-3.5 text-right text-xs font-bold text-[#475467]">{commune.sub_count || 0}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="bg-blue-50/70 border-t-2 border-blue-100">
                 <td className="px-6 py-4 text-sm font-black text-[#101828]">TOTAL</td>
-                <td className="px-4 py-4 text-right text-sm font-black text-brand-700 whitespace-nowrap">{fmt(communeTotals.ca)}</td>
+                <td className="px-4 py-4 text-right text-xs font-black text-[#475467]">{communeTotals.subscribers}</td>
+                <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(communeTotals.ca_eau)}</td>
+                <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(communeTotals.ca_prestation)}</td>
                 <td className="px-4 py-4 text-right text-sm font-black text-emerald-700 whitespace-nowrap">{fmt(communeTotals.recouvre)}</td>
                 <td className="px-4 py-4 text-right text-sm font-black text-rose-700 whitespace-nowrap">{fmt(communeTotals.creance)}</td>
-                <td className="px-4 py-4 text-right text-xs font-black text-[#475467]">{communeTotals.subscribers}</td>
               </tr>
             </tfoot>
           </table>
@@ -548,10 +565,28 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const columnLabel = COLUMN_LABELS[column] || column;
+  const subscriberTotals = filtered.reduce(
+    (totals: { ca_eau: number; ca_prestation: number; amount: number; count: number }, subscriber: any) => ({
+      ca_eau: totals.ca_eau + (Number(subscriber.ca_eau) || 0),
+      ca_prestation: totals.ca_prestation + (Number(subscriber.ca_prestation) || 0),
+      amount: totals.amount + (Number(subscriber.amount) || 0),
+      count: totals.count + (Number(subscriber.count) || 0),
+    }),
+    { ca_eau: 0, ca_prestation: 0, amount: 0, count: 0 }
+  );
 
   const exportCSV = () => {
-    const header = ['Code Abonné', 'Nom / Raison Sociale', 'Commune', 'Type Abonné', columnLabel, 'Nb Opérations'];
-    const rows = filtered.map((s: any) => [s.numab, s.name, s.commune, s.type_abonne, s.amount, s.count]);
+    const header = ['Code Abonné', 'Nom / Raison Sociale', 'Commune', 'Type Abonné', 'CA Eau', 'CA Prestation', columnLabel, 'Nb Opérations'];
+    const rows = filtered.map((s: any) => [
+      s.numab,
+      s.name,
+      s.commune,
+      s.type_abonne,
+      s.ca_eau,
+      s.ca_prestation,
+      s.amount,
+      s.count,
+    ]);
     const csv = [header, ...rows].map(r => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -638,6 +673,8 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
                 <th className="px-4 py-4">Nom / Raison Sociale</th>
                 <th className="px-4 py-4">Commune</th>
                 <th className="px-4 py-4">Type</th>
+                <th className="px-4 py-4 text-right text-blue-600">CA Eau</th>
+                <th className="px-4 py-4 text-right text-cyan-600">CA Prestation</th>
                 <th className="px-4 py-4 text-right text-brand-600">{columnLabel}</th>
                 <th className="px-6 py-4 text-right">Opérations</th>
               </tr>
@@ -652,11 +689,24 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
                   <td className="px-4 py-3.5 text-sm font-semibold text-[#101828]">{s.name}</td>
                   <td className="px-4 py-3.5 text-xs text-[#475467] font-medium">{s.commune}</td>
                   <td className="px-4 py-3.5 text-[11px] text-[#667085]">{s.type_abonne}</td>
+                  <td className="px-4 py-3.5 text-right font-black text-sm text-blue-600 whitespace-nowrap">{fmt(s.ca_eau || 0)}</td>
+                  <td className="px-4 py-3.5 text-right font-black text-sm text-cyan-600 whitespace-nowrap">{fmt(s.ca_prestation || 0)}</td>
                   <td className="px-4 py-3.5 text-right font-black text-sm text-brand-600 whitespace-nowrap">{fmt(s.amount)}</td>
                   <td className="px-6 py-3.5 text-right text-xs font-bold text-[#475467]">{s.count}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="bg-blue-50/70 border-t-2 border-blue-100">
+                <td colSpan={5} className="px-6 py-4 text-sm font-black text-[#101828]">
+                  TOTAL — {filtered.length} abonné{filtered.length !== 1 ? 's' : ''}
+                </td>
+                <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(subscriberTotals.ca_eau)}</td>
+                <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(subscriberTotals.ca_prestation)}</td>
+                <td className="px-4 py-4 text-right text-sm font-black text-brand-700 whitespace-nowrap">{fmt(subscriberTotals.amount)}</td>
+                <td className="px-6 py-4 text-right text-xs font-black text-[#475467]">{subscriberTotals.count}</td>
+              </tr>
+            </tfoot>
           </table>
         )}
       </div>

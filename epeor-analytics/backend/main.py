@@ -7920,6 +7920,7 @@ def get_creance_subscribers(_user: dict = Depends(get_current_user), start_date:
             return text
 
         subscribers_data = {} # numab -> {numab, name, type_abonne, commune, amount, count}
+        subscriber_ca_data: dict[str, dict[str, float]] = {}
 
         for r, is_avoir in records:
             numab_r = str(r.get('NUMAB', '') or '').strip().upper()
@@ -8013,6 +8014,16 @@ def get_creance_subscribers(_user: dict = Depends(get_current_user), start_date:
                     if category_norm != target_norm and category_baseless != target_baseless:
                         continue
 
+            if is_in_saisie and not is_avoir:
+                ca_data = subscriber_ca_data.setdefault(
+                    numab,
+                    {"ca_eau": 0.0, "ca_prestation": 0.0},
+                )
+                if section == "EAU":
+                    ca_data["ca_eau"] += monttc
+                elif section == "PRESTATIONS":
+                    ca_data["ca_prestation"] += monttc
+
             # Determine matching amount based on selected column
             amount = 0.0
             matched = False
@@ -8070,6 +8081,9 @@ def get_creance_subscribers(_user: dict = Depends(get_current_user), start_date:
         result_list = list(subscribers_data.values())
         for x in result_list:
             x["amount"] = round(x["amount"], 2)
+            ca_data = subscriber_ca_data.get(x["numab"], {})
+            x["ca_eau"] = round(ca_data.get("ca_eau", 0.0), 2)
+            x["ca_prestation"] = round(ca_data.get("ca_prestation", 0.0), 2)
         result_list.sort(key=lambda x: abs(x["amount"]), reverse=True)
 
         return {"subscribers": result_list}

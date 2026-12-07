@@ -14,6 +14,7 @@ import {
 } from "./utils";
 import { FrenchDateInput } from "./ui";
 import { useCurtainStep } from "../hooks/useCurtainStep";
+import { printHtmlInIframe } from "../../lib/escape";
 
 const FINANCIAL_CALC_STEPS = [
   "Indexation des factures",
@@ -670,10 +671,7 @@ export function CreanceDetailView({
         </div>
       </div>`;
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) { void showAlert("Veuillez autoriser les fenêtres pop-up pour imprimer.", { icon: "warning" }); return; }
-
-    printWindow.document.write(`<!DOCTYPE html>
+    const printHtml = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
@@ -706,10 +704,9 @@ export function CreanceDetailView({
     ${mkHeader('Tableau Détaillé des Indicateurs')}
     ${tableHtml}
   </div>
-  <script>window.onload=function(){setTimeout(function(){window.print();},800);};<\/script>
 </body>
-</html>`);
-    printWindow.document.close();
+</html>`;
+    printHtmlInIframe(printHtml);
   };
 
   return (

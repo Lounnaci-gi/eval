@@ -129,7 +129,7 @@ export function SettingsView({
       setDataDir(data.data_dir || '');
       setDataDirInfo(data);
     } catch {
-      setDataDirMessage({ type: 'err', text: 'Impossible de lire la configuration du dossier données.' });
+      setDataDirMessage({ type: 'err', text: t("settings.dataPathReadError") });
     } finally {
       setDataDirLoading(false);
     }
@@ -138,10 +138,10 @@ export function SettingsView({
   const handleSaveDataDir = async () => {
     const trimmed = dataDir.trim();
     if (!trimmed) {
-      setDataDirMessage({ type: 'err', text: 'Indiquez le chemin du dossier contenant les fichiers DBF.' });
+      setDataDirMessage({ type: 'err', text: t("settings.dataPathRequired") });
       return;
     }
-    const result = await showConfirm(`Utiliser ce dossier pour les données ?\n\n${trimmed}\n\nLes données seront rechargées (quelques minutes).`, { title: "Confirmer le changement de dossier", icon: "question" });
+    const result = await showConfirm(t("settings.confirmDataPathChange", { path: trimmed }), { title: t("settings.confirmDataPathChangeTitle"), icon: "question" });
     if (!result.isConfirmed) {
       return;
     }
@@ -155,12 +155,12 @@ export function SettingsView({
       });
       const data = await res.json();
       if (data.status === 'error') {
-        setDataDirMessage({ type: 'err', text: data.message || 'Chemin invalide.' });
+        setDataDirMessage({ type: 'err', text: t("settings.dataPathInvalid") });
         setSavingDataDir(false);
         return;
       }
       setDataDir(data.data_dir || trimmed);
-      setDataDirMessage({ type: 'ok', text: data.message || 'Dossier enregistré.' });
+      setDataDirMessage({ type: 'ok', text: t("settings.dataPathSaved") });
       await fetchDataDir();
       if (onConfigured) {
         setTimeout(() => onConfigured(), 3000);
@@ -168,7 +168,7 @@ export function SettingsView({
         setTimeout(() => window.location.reload(), 5000);
       }
     } catch {
-      setDataDirMessage({ type: 'err', text: 'Erreur de communication avec le serveur backend.' });
+      setDataDirMessage({ type: 'err', text: t("settings.serverCommunicationError") });
       setSavingDataDir(false);
     }
   };
@@ -185,7 +185,7 @@ export function SettingsView({
         setUnites(data);
       }
     } catch {
-      setError("Impossible de charger les paramètres depuis le serveur backend.");
+      setError(t("settings.settingsLoadError"));
     } finally {
       setLoading(false);
     }
@@ -201,21 +201,20 @@ export function SettingsView({
   }, [setupMode]);
 
   const handleClearCache = async () => {
-    const result = await showConfirm("Êtes-vous sûr de vouloir vider le cache et recharger toutes les tables DBF ? Cette opération peut prendre quelques minutes.", { title: "Vider le cache", icon: "warning" });
+    const result = await showConfirm(t("settings.cacheConfirm"), { title: t("settings.cacheConfirmTitle"), icon: "warning" });
     if (!result.isConfirmed) {
       return;
     }
     setClearingCache(true);
-    setCacheMessage("Vidage du cache et rechargement en cours. Veuillez patienter...");
+    setCacheMessage(t("settings.cacheClearing"));
     try {
-      const res = await fetch(apiUrl("/api/clear_cache"), { method: "POST" });
-      const data = await res.json();
-      setCacheMessage(data.message || "Rechargement lancé avec succès !");
+      await fetch(apiUrl("/api/clear_cache"), { method: "POST" });
+      setCacheMessage(t("settings.cacheCleared"));
       setTimeout(() => {
         window.location.reload();
       }, 5000);
     } catch {
-      setCacheMessage("Erreur lors de la communication avec le serveur.");
+      setCacheMessage(t("settings.serverCommunicationError"));
       setClearingCache(false);
     }
   };
@@ -910,11 +909,11 @@ function UsersManagementPanel({
     try {
       if (!editingUser) {
         if (formData.password !== formData.password_confirm) {
-          setFormMessage({ type: 'err', text: 'Les mots de passe ne correspondent pas.' });
+          setFormMessage({ type: 'err', text: t("settings.passwordMismatch") });
           return;
         }
         if (!isPasswordValid(formData.password)) {
-          setFormMessage({ type: 'err', text: 'Le mot de passe doit faire au moins 8 caractères, avec une minuscule, une majuscule et un chiffre.' });
+          setFormMessage({ type: 'err', text: t("settings.passwordPolicyError") });
           return;
         }
       }
@@ -972,7 +971,7 @@ function UsersManagementPanel({
   };
 
   const handleDelete = async (userId: number, username: string) => {
-    const result = await showConfirm(t('settings.confirmDelete', 'Supprimer l\'utilisateur') + ` "${username}" ? ` + t('settings.irréversible', 'Cette action est irréversible.'), { title: "Supprimer l'utilisateur", icon: "warning" });
+    const result = await showConfirm(t("settings.confirmDelete") + ` "${username}" ? ` + t("settings.irreversible"), { title: t("settings.confirmDelete"), icon: "warning" });
     if (!result.isConfirmed) return;
     setDeletingId(userId);
     try {
@@ -1129,7 +1128,7 @@ function UsersManagementPanel({
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF8FF] text-[#245A83]">
                           <User size={15} />
                         </div>
-                        <h4 className="text-sm font-black text-[#344054]">Informations du compte</h4>
+                        <h4 className="text-sm font-black text-[#344054]">{t("settings.accountInformation")}</h4>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <label className="block">
@@ -1142,15 +1141,15 @@ function UsersManagementPanel({
                             value={formData.username}
                             onChange={e => setFormData(p => ({ ...p, username: e.target.value }))}
                             className={`h-12 w-full rounded-xl border bg-white px-3.5 text-sm font-semibold text-[#101828] shadow-sm focus:outline-none focus:ring-4 focus:ring-[#245A83]/10 focus:border-[#245A83] transition ${formData.username && !isUsernameValid ? 'border-red-300' : 'border-[#D0D5DD]'}`}
-                            placeholder="ex: agent01"
+                            placeholder={t("settings.usernameExample")}
                             autoComplete="username"
                             aria-invalid={formData.username !== '' && !isUsernameValid}
                           />
                           <p className="mt-1.5 text-[11px] leading-4 text-[#667085]">
-                            {t('settings.usernameHint', '3–32 caractères : lettres minuscules, chiffres et underscore.')}
+                            {t("settings.usernameHint")}
                           </p>
                           {formData.username && !isUsernameValid && (
-                            <p className="mt-1 text-[11px] font-bold text-red-600">{t('settings.usernameInvalid', "Nom d'utilisateur invalide.")}</p>
+                            <p className="mt-1 text-[11px] font-bold text-red-600">{t("settings.invalidUsername")}</p>
                           )}
                         </label>
 
@@ -1164,7 +1163,7 @@ function UsersManagementPanel({
                             value={formData.display_name}
                             onChange={e => setFormData(p => ({ ...p, display_name: e.target.value }))}
                             className="h-12 w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 text-sm font-semibold text-[#101828] shadow-sm focus:outline-none focus:ring-4 focus:ring-[#245A83]/10 focus:border-[#245A83] transition"
-                            placeholder="ex: Agent Secteur 01"
+                            placeholder={t("settings.displayNameExample")}
                           />
                         </label>
                       </div>
@@ -1176,7 +1175,7 @@ function UsersManagementPanel({
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#067647]">
                             <Lock size={15} />
                           </div>
-                          <h4 className="text-sm font-black text-[#344054]">Sécurité</h4>
+                          <h4 className="text-sm font-black text-[#344054]">{t("settings.security")}</h4>
                         </div>
                         <button
                           type="button"
@@ -1444,7 +1443,7 @@ function UserProfilePanel({
       }
 
       if (Object.keys(body).length <= 1) {
-        setFormMessage({ type: 'err', text: 'Aucune modification détectée.' });
+        setFormMessage({ type: 'err', text: t("settings.noChangesDetected") });
         setFormLoading(false);
         return;
       }
@@ -1458,17 +1457,17 @@ function UserProfilePanel({
 
       const data = await res.json();
       if (!res.ok) {
-        setFormMessage({ type: 'err', text: data.detail || 'Erreur lors de la mise à jour.' });
+        setFormMessage({ type: 'err', text: data.detail || t("settings.profileUpdateError") });
         return;
       }
 
-      setFormMessage({ type: 'ok', text: 'Profil mis à jour avec succès ! Rechargement de la session...' });
+      setFormMessage({ type: 'ok', text: t("settings.profileUpdated") });
       setTimeout(() => {
         window.location.reload();
       }, 1500);
 
     } catch {
-      setFormMessage({ type: 'err', text: 'Erreur de communication avec le serveur.' });
+      setFormMessage({ type: 'err', text: t("settings.serverCommunicationError") });
     } finally {
       setFormLoading(false);
     }
@@ -1493,7 +1492,7 @@ function UserProfilePanel({
         <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
           <label className="block">
             <span className="text-xs font-black text-[#344054] uppercase tracking-widest flex items-center gap-1.5 mb-1.5">
-              <User size={12} /> Nom d'utilisateur
+              <User size={12} /> {t("settings.username")}
             </span>
             <input
               type="text"
@@ -1504,12 +1503,12 @@ function UserProfilePanel({
               autoComplete="username"
             />
             {formData.username && !isUsernameValid && (
-              <p className="mt-1 text-[11px] font-semibold text-red-600">Nom d'utilisateur invalide (3-32 caractères, minuscules/chiffres/_).</p>
+              <p className="mt-1 text-[11px] font-semibold text-red-600">{t("settings.invalidUsername")}</p>
             )}
           </label>
 
           <label className="block">
-            <span className="text-xs font-black text-[#344054] uppercase tracking-widest mb-1.5 block">Nom d'affichage</span>
+            <span className="text-xs font-black text-[#344054] uppercase tracking-widest mb-1.5 block">{t("settings.displayName")}</span>
             <input
               type="text"
               required
@@ -1520,12 +1519,12 @@ function UserProfilePanel({
           </label>
 
           <div className="border-t border-slate-100 pt-4 mt-6">
-            <p className="text-xs font-black text-slate-800 uppercase tracking-widest mb-4">Modifier le mot de passe (laisser vide si inchangé)</p>
+            <p className="text-xs font-black text-slate-800 uppercase tracking-widest mb-4">{t("settings.changePasswordOptional")}</p>
             
             <div className="space-y-4">
               <label className="block">
                 <span className="text-xs font-black text-[#344054] uppercase tracking-widest flex items-center gap-1.5 mb-1.5">
-                  <Lock size={12} /> Nouveau mot de passe
+                  <Lock size={12} /> {t("settings.newPassword")}
                 </span>
                 <div className="relative">
                   <input
@@ -1533,7 +1532,7 @@ function UserProfilePanel({
                     value={formData.new_password}
                     onChange={e => setFormData(p => ({ ...p, new_password: e.target.value }))}
                     className={`w-full border rounded-2xl px-4 py-3 pr-11 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#245A83]/30 focus:border-[#245A83] transition ${formData.new_password && !passwordValid ? 'border-red-300 focus:border-red-400' : 'border-[#D0D5DD]'}`}
-                    placeholder="8 caractères minimum"
+                    placeholder={t("settings.passwordMinimum")}
                     autoComplete="new-password"
                   />
                   <button
@@ -1548,14 +1547,14 @@ function UserProfilePanel({
                 {formData.new_password && (
                   <div className="mt-2 flex flex-col gap-1 text-[11px]">
                     <div className="grid grid-cols-2 gap-2">
-                      <span className={`rounded-full px-2 py-1 ${formData.new_password.length >= 8 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>8 caractères</span>
-                      <span className={`rounded-full px-2 py-1 ${/[a-z]/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>minuscule</span>
-                      <span className={`rounded-full px-2 py-1 ${/[A-Z]/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>majuscule</span>
-                      <span className={`rounded-full px-2 py-1 ${/\d/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>chiffre</span>
+                      <span className={`rounded-full px-2 py-1 ${formData.new_password.length >= 8 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t("settings.passwordLengthRequirement")}</span>
+                      <span className={`rounded-full px-2 py-1 ${/[a-z]/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t("settings.lowercaseRequirement")}</span>
+                      <span className={`rounded-full px-2 py-1 ${/[A-Z]/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t("settings.uppercaseRequirement")}</span>
+                      <span className={`rounded-full px-2 py-1 ${/\d/.test(formData.new_password) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t("settings.digitRequirement")}</span>
                     </div>
                     <div className="mt-3 space-y-2">
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Force</span>
+                        <span>{t("settings.passwordStrength")}</span>
                         <span className={`font-black ${passwordStrength.textColor}`}>{passwordStrength.label}</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -1569,7 +1568,7 @@ function UserProfilePanel({
               {formData.new_password && (
                 <label className="block">
                   <span className="text-xs font-black text-[#344054] uppercase tracking-widest flex items-center gap-1.5 mb-1.5">
-                    <Lock size={12} /> Confirmer le nouveau mot de passe
+                    <Lock size={12} /> {t("settings.confirmPassword")}
                   </span>
                   <div className="relative">
                     <input
@@ -1578,7 +1577,7 @@ function UserProfilePanel({
                       value={formData.new_password_confirm}
                       onChange={e => setFormData(p => ({ ...p, new_password_confirm: e.target.value }))}
                       className={`w-full border rounded-2xl px-4 py-3 pr-11 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#245A83]/30 focus:border-[#245A83] transition ${formData.new_password_confirm && !passwordMatch ? 'border-red-300 focus:border-red-400' : 'border-[#D0D5DD]'}`}
-                      placeholder="Confirmez le mot de passe"
+                      placeholder={t("settings.confirmPassword")}
                       autoComplete="new-password"
                     />
                     <button
@@ -1591,7 +1590,7 @@ function UserProfilePanel({
                     </button>
                   </div>
                   {formData.new_password_confirm && !passwordMatch && (
-                    <p className="mt-2 text-[11px] text-red-600">Les mots de passe ne correspondent pas.</p>
+                    <p className="mt-2 text-[11px] text-red-600">{t("settings.passwordMismatch")}</p>
                   )}
                 </label>
               )}
@@ -1601,9 +1600,9 @@ function UserProfilePanel({
           <div className="border-t border-slate-100 pt-6 mt-6 bg-slate-50/50 p-5 rounded-2xl border border-slate-100">
             <label className="block">
               <span className="text-xs font-black text-rose-900 dark:text-rose-400 uppercase tracking-widest flex items-center gap-1.5 mb-1.5">
-                <Shield size={14} className="text-rose-500" /> Confirmation de Sécurité Recommandée
+                <Shield size={14} className="text-rose-500" /> {t("settings.securityConfirmation")}
               </span>
-              <p className="text-xs text-[#667085] mb-3 font-medium">Saisissez votre mot de passe actuel pour valider et appliquer les modifications.</p>
+              <p className="text-xs text-[#667085] mb-3 font-medium">{t("settings.securityConfirmationDescription")}</p>
               <div className="relative">
                 <input
                   type={showCurrentPassword ? 'text' : 'password'}
@@ -1611,7 +1610,7 @@ function UserProfilePanel({
                   value={formData.current_password}
                   onChange={e => setFormData(p => ({ ...p, current_password: e.target.value }))}
                   className="w-full border border-[#D0D5DD] bg-white rounded-2xl px-4 py-3 pr-11 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#245A83]/30 focus:border-[#245A83] transition"
-                  placeholder="Mot de passe actuel"
+                  placeholder={t("settings.currentPassword")}
                   autoComplete="current-password"
                 />
                 <button
@@ -1641,7 +1640,7 @@ function UserProfilePanel({
               {formLoading ? (
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
               ) : (
-                'Enregistrer les modifications'
+                t("settings.saveChanges")
               )}
             </button>
           </div>
@@ -1651,37 +1650,37 @@ function UserProfilePanel({
       {/* Rôle et Affectations géographiques (Secteurs) Card */}
       <div className="lg:col-span-1 space-y-6">
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 page-card">
-          <h3 className="text-lg font-black text-[#101828] mb-4">Statut &amp; Rôle</h3>
+          <h3 className="text-lg font-black text-[#101828] mb-4">{t("settings.roleStatus")}</h3>
           <div className="space-y-4">
             <div>
-              <span className="block text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">Type de Compte</span>
+              <span className="block text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("settings.accountType")}</span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 mt-1.5 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-xs font-black">
-                <Shield size={12} /> {user.is_admin ? 'Administrateur' : 'Utilisateur Ordinaire'}
+                <Shield size={12} /> {user.is_admin ? t("settings.isAdmin") : t("settings.standardUser")}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">Accès API</span>
+              <span className="block text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("settings.apiAccess")}</span>
               <p className="text-xs text-[#667085] mt-1.5 font-medium leading-relaxed">
                 {user.is_admin 
-                  ? 'Accès complet en lecture et écriture à tous les paramètres système et de gestion d\'utilisateurs.'
-                  : 'Accès restreint. Seules les modifications de profil personnelles et la lecture du tableau de bord sont autorisées.'}
+                  ? t("settings.adminApiAccess")
+                  : t("settings.standardApiAccess")}
               </p>
             </div>
           </div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 page-card">
-          <h3 className="text-lg font-black text-[#101828] mb-1">Affectations géographiques</h3>
-          <p className="text-xs text-[#667085] font-medium mb-4">Secteurs associés à votre compte (visualisation seule).</p>
+          <h3 className="text-lg font-black text-[#101828] mb-1">{t("settings.geographicAssignments")}</h3>
+          <p className="text-xs text-[#667085] font-medium mb-4">{t("settings.geographicAssignmentsDescription")}</p>
           
           <div className="border-t border-[#F2F4F7] pt-4">
             {user.is_admin ? (
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-100 text-amber-800 text-xs font-bold leading-relaxed">
-                Accès administrateur complet. La restriction par secteurs géographiques ne s\'applique pas à ce compte.
+                {t("settings.adminNoSectorRestriction")}
               </div>
             ) : assignedSectors.length === 0 ? (
               <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-slate-500 text-xs font-bold leading-relaxed">
-                Accès complet. Aucun secteur spécifique n\'est restreint sur votre compte.
+                {t("settings.noSectorRestriction")}
               </div>
             ) : (
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -1692,7 +1691,7 @@ function UserProfilePanel({
 }                    </div>
                     <div className="min-w-0">
                       <p className="text-xs font-black truncate text-slate-800">{s.libelle}</p>
-                      <p className="text-[10px] text-slate-400 font-bold">Rattachement principal</p>
+                      <p className="text-[10px] text-slate-400 font-bold">{t("settings.primaryAssignment")}</p>
                     </div>
                   </div>
                 ))}

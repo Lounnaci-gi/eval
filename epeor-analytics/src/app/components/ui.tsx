@@ -61,6 +61,7 @@ export function MultiSelectDropdown({
   onChange: (next: string[]) => void;
   placeholder?: string;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -105,10 +106,10 @@ export function MultiSelectDropdown({
   };
 
   const labelText = selected.length === 0
-    ? (placeholder || 'Toutes')
+    ? (placeholder || t("common.allOptions"))
     : selected.length === 1
       ? selected[0]
-      : `${selected.length} sélectionnés`;
+      : t("common.selectedCount", { count: selected.length });
 
   const menu = pos ? (
     <div
@@ -128,8 +129,8 @@ export function MultiSelectDropdown({
           </label>
         ))}
         <div className="mt-2 flex gap-2 justify-end">
-          <button onClick={() => { onChange([]); }} className="text-[10px] font-bold text-brand-600 hover:text-brand-800" type="button">Effacer</button>
-          <button onClick={() => setOpen(false)} className="text-[10px] text-[#475467]" type="button">Fermer</button>
+          <button onClick={() => { onChange([]); }} className="text-[10px] font-bold text-brand-600 hover:text-brand-800" type="button">{t("common.clear")}</button>
+          <button onClick={() => setOpen(false)} className="text-[10px] text-[#475467]" type="button">{t("common.close")}</button>
         </div>
       </div>
     </div>
@@ -173,6 +174,7 @@ export function FrenchDateInput({
   onChange: (v: string) => void;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const defaultClass = 'block w-full min-w-0 sm:w-32 bg-white border border-[#E4E7EC] rounded-lg px-3 py-2.5 text-sm sm:text-xs font-semibold text-[#101828] outline-none focus:ring-2 focus:ring-brand-500';
   const formatDisplay = (raw: string) => {
@@ -238,7 +240,7 @@ export function FrenchDateInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="absolute inset-0 opacity-0 pointer-events-none w-0 h-0 z-0"
-          aria-label={label ? `Sélectionner la date ${label}` : 'Sélectionner une date'}
+          aria-label={label ? t("common.selectDate", { label }) : t("common.selectDateGeneric")}
           tabIndex={-1}
         />
         <input
@@ -248,7 +250,7 @@ export function FrenchDateInput({
           placeholder="dd/mm/yyyy"
           inputMode="numeric"
           className={`${cleanedClass} relative z-20 cursor-text pe-8`}
-          aria-label={label ? `Saisir la date ${label}` : 'Saisir une date'}
+          aria-label={label ? t("common.enterDate", { label }) : t("common.enterDateGeneric")}
         />
         <button
           type="button"
@@ -258,7 +260,7 @@ export function FrenchDateInput({
             } catch {}
           }}
           className="absolute end-1 top-1/2 z-30 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-[#98A2B3] hover:text-[#475467] transition-colors"
-          aria-label={label ? `Choisir la date ${label}` : 'Choisir une date'}
+          aria-label={label ? t("common.chooseDate", { label }) : t("common.chooseDateGeneric")}
         >
           <Calendar size={16} />
         </button>
@@ -284,6 +286,7 @@ export function SecteurDropdown({
   loading?: boolean;
   allowAll?: boolean;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -297,10 +300,10 @@ export function SecteurDropdown({
   }, [open]);
 
   const currentLabel = loading
-    ? 'Chargement des centres…'
+    ? t("common.loadingCenters")
     : selectedSecteur
       ? (sectors.find(s => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
-      : (allowAll ? `Tous les centres${uniteLabel ? ` — ${uniteLabel}` : ''}` : 'Sélectionner un centre');
+      : (allowAll ? `${t("common.allCenters")}${uniteLabel ? ` — ${uniteLabel}` : ''}` : t("common.selectCenter"));
 
   return (
     <div ref={ref} className="relative w-full sm:w-auto max-w-full">
@@ -333,14 +336,14 @@ export function SecteurDropdown({
                 <span className="w-5 h-5 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-[9px] font-black shrink-0">
                   ✦
                 </span>
-                Tous les centres{uniteLabel ? ` — ${uniteLabel}` : ''}
+                {t("common.allCenters")}{uniteLabel ? ` — ${uniteLabel}` : ''}
               </button>
               <div className="border-t border-[#F2F4F7]" />
             </>
           )}
           {sectors.length === 0 && !loading && (
             <p className="px-4 py-3 text-xs text-[#667085] font-medium">
-              Aucun centre chargé. Attendez la fin du chargement des données ou ouvrez Paramètres.
+              {t("common.noCentersLoaded")}
             </p>
           )}
           {sectors.map(s => (

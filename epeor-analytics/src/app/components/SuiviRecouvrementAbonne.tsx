@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 import {
   FileText,
   Landmark,
@@ -43,8 +45,8 @@ interface SuiviRecouvrementAbonneProps {
 
 interface StepDefinition {
   id: number;
-  title: string;
-  description: string;
+  titleKey: string;
+  descriptionKey: string;
   actor: "Huissier" | "Tribunal" | "Régie" | "Avocat";
   fieldName: string; // Nom du champ dans DossierState
   icon: React.ComponentType<any>;
@@ -54,6 +56,7 @@ export default function SuiviRecouvrementAbonne({
   abonne,
   onStepClick,
 }: SuiviRecouvrementAbonneProps) {
+  const { t, i18n } = useTranslation();
   const {
     id_abonnement,
     nom_abonne,
@@ -73,69 +76,75 @@ export default function SuiviRecouvrementAbonne({
   const steps: StepDefinition[] = [
     {
       id: 1,
-      title: "Mise en demeure",
-      description: "Dernière mise en demeure avant poursuites judiciaires",
+      titleKey: "step1Title",
+      descriptionKey: "step1Description",
       actor: "Régie",
       fieldName: "has_mise_en_demeure",
       icon: FileText,
     },
     {
       id: 2,
-      title: "Enregistrement au tribunal",
-      description: "Dossier enregistré et transmis pour délibéré",
+      titleKey: "step2Title",
+      descriptionKey: "step2Description",
       actor: "Avocat",
       fieldName: "transmis_cours",
       icon: Landmark,
     },
     {
       id: 3,
-      title: "Dossier en délibéré",
-      description: "Affaire mise en délibéré par le tribunal",
+      titleKey: "step3Title",
+      descriptionKey: "step3Description",
       actor: "Tribunal",
       fieldName: "dossier_en_delibere",
       icon: Landmark,
     },
     {
       id: 4,
-      title: "Jugement rendu",
-      description: "Prononcé du jugement de première instance",
+      titleKey: "step4Title",
+      descriptionKey: "step4Description",
       actor: "Tribunal",
       fieldName: "prononce_jugement",
       icon: Scale,
     },
     {
       id: 5,
-      title: "Signification du jugement",
-      description: "Notification du jugement à l'abonné",
+      titleKey: "step5Title",
+      descriptionKey: "step5Description",
       actor: "Huissier",
       fieldName: "notification_jugement",
       icon: Mail,
     },
     {
       id: 6,
-      title: "Délibéré d'appel",
-      description: "(Si Appel) Dossier en délibéré devant la Cour",
+      titleKey: "step6Title",
+      descriptionKey: "step6Description",
       actor: "Tribunal",
       fieldName: "dossier_en_delibere_appel",
       icon: Gavel,
     },
     {
       id: 7,
-      title: "Arrêt rendu",
-      description: "Notification de l'arrêt de la Cour par l'huissier",
+      titleKey: "step7Title",
+      descriptionKey: "step7Description",
       actor: "Huissier",
       fieldName: "notification_arret",
       icon: FileCheck,
     },
     {
       id: 8,
-      title: "Exécution forcée",
-      description: "Saisies, coupure réglementaire ou recouvrement forcé",
+      titleKey: "step8Title",
+      descriptionKey: "step8Description",
       actor: "Huissier",
       fieldName: "execution_jugement",
       icon: ShieldAlert,
     },
   ];
+  const actorKeys: Record<StepDefinition["actor"], string> = {
+    Huissier: "bailiff",
+    Tribunal: "court",
+    Régie: "agency",
+    Avocat: "lawyer",
+  };
 
   /**
    * Calcule le statut spécifique d'une étape donnée.
@@ -184,7 +193,7 @@ export default function SuiviRecouvrementAbonne({
         badge: "bg-slate-100 text-slate-400 border-slate-200",
         icon: "text-slate-300",
         text: "text-slate-400",
-        statusText: "Non applicable",
+        statusKey: "notApplicable",
       };
     }
 
@@ -194,7 +203,7 @@ export default function SuiviRecouvrementAbonne({
         badge: "bg-emerald-100 text-emerald-700 border-emerald-200",
         icon: "text-emerald-600",
         text: "text-[#0F172A]",
-        statusText: "Validé",
+        statusKey: "validated",
       };
     }
 
@@ -206,7 +215,7 @@ export default function SuiviRecouvrementAbonne({
           badge: "bg-amber-100 text-amber-800 border-amber-300 font-extrabold",
           icon: "text-amber-600",
           text: "text-[#0F172A] font-semibold",
-          statusText: "En cours (Huissier)",
+          statusKey: "inProgressBailiff",
         };
       } else {
         // Avocat / Tribunal -> Bleu
@@ -215,7 +224,7 @@ export default function SuiviRecouvrementAbonne({
           badge: "bg-blue-100 text-blue-700 border-blue-200 font-extrabold",
           icon: "text-blue-600",
           text: "text-[#0F172A] font-semibold",
-          statusText: "En cours (Tribunal/Avocat)",
+          statusKey: "inProgressCourt",
         };
       }
     }
@@ -226,7 +235,7 @@ export default function SuiviRecouvrementAbonne({
       badge: "bg-slate-100 text-slate-400 border-slate-200",
       icon: "text-slate-400",
       text: "text-slate-500",
-      statusText: "En attente",
+      statusKey: "pending",
     };
   };
 
@@ -244,7 +253,7 @@ export default function SuiviRecouvrementAbonne({
   };
 
   const formatAmount = (value: number) =>
-    value.toLocaleString("fr-FR", {
+    value.toLocaleString(i18n.language, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -255,50 +264,50 @@ export default function SuiviRecouvrementAbonne({
       <div className="rounded-[24px] border border-[#E4E7EC] bg-white p-5 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-start">
           <div className="space-y-1 sm:col-span-2 lg:col-span-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">Abonné</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">{t("legalTracking.subscriber")}</span>
             <div className="text-sm font-black text-[#0F172A] truncate">
               {nom_abonne}
             </div>
-            <div className="text-xs text-[#667085] font-medium">Réf: {id_abonnement}</div>
+            <div className="text-xs text-[#667085] font-medium">{t("legalTracking.reference")}: {id_abonnement}</div>
             {adresse && (
               <div className="text-xs text-[#667085] font-medium mt-1">
                 <div className="truncate" title={adresse}>{adresse}</div>
                 {(bloc || ndom) && (
                   <div className="text-[10px] text-[#98A2B3] mt-0.5">
-                    {bloc && <span>Bloc: {bloc}</span>}
+                    {bloc && <span>{t("legalTracking.block")}: {bloc}</span>}
                     {bloc && ndom && <span> • </span>}
-                    {ndom && <span>NDom: {ndom}</span>}
+                    {ndom && <span>{t("legalTracking.homeNumber")}: {ndom}</span>}
                   </div>
                 )}
               </div>
             )}
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">Créance Due</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">{t("legalTracking.dueDebt")}</span>
             <div className="text-base font-black text-rose-600">
               {formatAmount(montant_creance)}\u00A0DA
             </div>
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">Dossier Justice</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">{t("legalTracking.courtFile")}</span>
             <div className="text-sm font-bold text-[#334155]">
-              {ref_dossier_justice || "Non enregistré"}
+              {ref_dossier_justice || t("legalTracking.notRegistered")}
             </div>
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">État Général</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8]">{t("legalTracking.generalStatus")}</span>
             <div>
               {reglement_conciliation ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  <CheckCircle2 size={12} /> Litige Résolu (Accord)
+                  <CheckCircle2 size={12} /> {t("legalTracking.disputeResolved")}
                 </span>
               ) : current_step === 8 && step_status === "valide" ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  <CheckCircle2 size={12} /> Exécution Terminée
+                  <CheckCircle2 size={12} /> {t("legalTracking.executionCompleted")}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-800 border border-amber-200">
-                  <AlertCircle size={12} className="animate-spin-slow" /> Procédure Judiciaire
+                  <AlertCircle size={12} className="animate-spin-slow" /> {t("legalTracking.judicialProcedure")}
                 </span>
               )}
             </div>
@@ -310,7 +319,7 @@ export default function SuiviRecouvrementAbonne({
       <div className="rounded-[30px] border border-[#E4E7EC] bg-[#F8FAFC] p-6 lg:p-8 overflow-hidden relative">
         <h3 className="text-xs font-black uppercase tracking-widest text-[#667085] mb-6 flex items-center gap-2">
           <TrendingUp size={16} className="text-brand-500" />
-          Parcours Légal et Branchements Judiciaires
+          {t("legalTracking.title")}
         </h3>
 
         {/* Layout responsive: Grid vertical sur mobile, Grid structuré sur Desktop */}
@@ -329,7 +338,7 @@ export default function SuiviRecouvrementAbonne({
                 {/* Badge Acteur */}
                 <div className="flex justify-between items-center mb-3">
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${styles.badge}`}>
-                    {step.actor}
+                    {t(`legalTracking.actor.${actorKeys[step.actor]}`)}
                   </span>
                   <span className="text-xs font-black text-slate-300 group-hover:text-slate-400">
                     N°{step.id}
@@ -343,10 +352,10 @@ export default function SuiviRecouvrementAbonne({
                   </div>
                   <div className="min-w-0">
                     <h4 className={`text-xs font-bold truncate ${styles.text}`}>
-                      {step.title}
+                      {t(`legalTracking.${step.titleKey}`)}
                     </h4>
                     <p className="text-[10px] text-slate-500 mt-0.5 leading-tight line-clamp-2">
-                      {step.description}
+                      {t(`legalTracking.${step.descriptionKey}`)}
                     </p>
                   </div>
                 </div>
@@ -354,7 +363,7 @@ export default function SuiviRecouvrementAbonne({
                 {/* Statut au bas */}
                 <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    {styles.statusText}
+                    {t(`legalTracking.${styles.statusKey}`)}
                   </span>
                   {getStepStatus(step.id) === "valide" && (
                     <CheckCircle2 size={12} className="text-emerald-500" />
@@ -379,7 +388,7 @@ export default function SuiviRecouvrementAbonne({
                       }`}
                     >
                       <Handshake size={12} />
-                      {reglement_conciliation ? "Échéancier Actif" : "Option: Échéancier"}
+                      {reglement_conciliation ? t("legalTracking.scheduleActive") : t("legalTracking.scheduleOption")}
                     </button>
                   </div>
                 )}
@@ -406,7 +415,7 @@ export default function SuiviRecouvrementAbonne({
               >
                 <div className="flex justify-between items-center mb-3">
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${styles.badge}`}>
-                    {step.actor}
+                    {t(`legalTracking.actor.${actorKeys[step.actor]}`)}
                   </span>
                   <span className="text-xs font-black text-slate-300 group-hover:text-slate-400">
                     N°{step.id}
@@ -419,17 +428,17 @@ export default function SuiviRecouvrementAbonne({
                   </div>
                   <div className="min-w-0">
                     <h4 className={`text-xs font-bold truncate ${styles.text}`}>
-                      {step.title}
+                      {t(`legalTracking.${step.titleKey}`)}
                     </h4>
                     <p className="text-[10px] text-slate-500 mt-0.5 leading-tight line-clamp-2">
-                      {step.description}
+                      {t(`legalTracking.${step.descriptionKey}`)}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    {styles.statusText}
+                    {t(`legalTracking.${styles.statusKey}`)}
                   </span>
                   {getStepStatus(step.id) === "valide" && (
                     <CheckCircle2 size={12} className="text-emerald-500" />
@@ -442,7 +451,7 @@ export default function SuiviRecouvrementAbonne({
           {/* Panneau de Contrôle des Branchements à l'Étape 5 */}
           <div className="md:col-span-3 rounded-[22px] border border-[#E4E7EC] bg-white p-5 flex flex-col justify-center gap-3">
             <h5 className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8] mb-1">
-              Signification de l'Huissier : Branchements de l'Étape 5
+              {t("legalTracking.branchHeading")}
             </h5>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               
@@ -461,7 +470,7 @@ export default function SuiviRecouvrementAbonne({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs">Branche A : Jugement Définitif</div>
+                  <div className="font-bold text-xs">{t("legalTracking.branchAFinalJudgment")}</div>
                   <input
                     type="checkbox"
                     checked={!!jugement_definitif}
@@ -470,7 +479,7 @@ export default function SuiviRecouvrementAbonne({
                   />
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1 leading-tight">
-                  Aucun appel déposé. Le jugement devient exécutoire de droit. Saute directement à l'exécution (Étape 8).
+                  {t("legalTracking.branchAFinalDescription")}
                 </p>
                 {jugement_definitif && (
                   <div className="mt-2 flex gap-2">
@@ -486,7 +495,7 @@ export default function SuiviRecouvrementAbonne({
                           : "bg-white text-slate-600 border-slate-200"
                       }`}
                     >
-                      Par défaut
+                      {t("legalTracking.defaultJudgment")}
                     </button>
                     <button
                       type="button"
@@ -500,7 +509,7 @@ export default function SuiviRecouvrementAbonne({
                           : "bg-white text-slate-600 border-slate-200"
                       }`}
                     >
-                      Contradictoire
+                      {t("legalTracking.contradictoryJudgment")}
                     </button>
                   </div>
                 )}
@@ -520,7 +529,7 @@ export default function SuiviRecouvrementAbonne({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs">Branche B : Appel du Jugement</div>
+                  <div className="font-bold text-xs">{t("legalTracking.branchBAppeal")}</div>
                   <input
                     type="checkbox"
                     checked={appel}
@@ -529,7 +538,7 @@ export default function SuiviRecouvrementAbonne({
                   />
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1 leading-tight">
-                  L'une des deux parties dépose un appel. Le dossier passe en Cour d'appel (Étapes 6 & 7).
+                  {t("legalTracking.branchBDescription")}
                 </p>
               </div>
             </div>
@@ -554,7 +563,7 @@ export default function SuiviRecouvrementAbonne({
               >
                 <div className="flex justify-between items-center mb-3">
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${styles.badge}`}>
-                    {step.actor}
+                    {t(`legalTracking.actor.${actorKeys[step.actor]}`)}
                   </span>
                   <span className="text-xs font-black text-slate-300 group-hover:text-slate-400">
                     N°{step.id}
@@ -567,17 +576,17 @@ export default function SuiviRecouvrementAbonne({
                   </div>
                   <div className="min-w-0">
                     <h4 className={`text-xs font-bold truncate ${styles.text}`}>
-                      {step.title}
+                      {t(`legalTracking.${step.titleKey}`)}
                     </h4>
                     <p className="text-[10px] text-slate-500 mt-0.5 leading-tight line-clamp-2">
-                      {step.description}
+                      {t(`legalTracking.${step.descriptionKey}`)}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    {styles.statusText}
+                    {t(`legalTracking.${styles.statusKey}`)}
                   </span>
                   {getStepStatus(step.id) === "valide" && (
                     <CheckCircle2 size={12} className="text-emerald-500" />
@@ -599,7 +608,7 @@ export default function SuiviRecouvrementAbonne({
               >
                 <div className="flex justify-between items-center mb-3">
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${styles.badge}`}>
-                    {step.actor}
+                    {t(`legalTracking.actor.${actorKeys[step.actor]}`)}
                   </span>
                   <span className="text-xs font-black text-slate-300 group-hover:text-slate-400">
                     N°{step.id}
@@ -612,17 +621,17 @@ export default function SuiviRecouvrementAbonne({
                   </div>
                   <div className="min-w-0">
                     <h4 className={`text-xs font-bold truncate ${styles.text}`}>
-                      {step.title}
+                      {t(`legalTracking.${step.titleKey}`)}
                     </h4>
                     <p className="text-[10px] text-slate-500 mt-0.5 leading-tight line-clamp-2">
-                      {step.description}
+                      {t(`legalTracking.${step.descriptionKey}`)}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    {styles.statusText}
+                    {t(`legalTracking.${styles.statusKey}`)}
                   </span>
                   {getStepStatus(step.id) === "valide" && (
                     <CheckCircle2 size={12} className="text-emerald-500" />
@@ -647,7 +656,7 @@ export default function SuiviRecouvrementAbonne({
               >
                 <div className="flex justify-between items-center mb-3">
                   <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${styles.badge}`}>
-                    {step.actor}
+                    {t(`legalTracking.actor.${actorKeys[step.actor]}`)}
                   </span>
                   <span className="text-xs font-black text-slate-300 group-hover:text-slate-400">
                     N°{step.id}
@@ -660,17 +669,17 @@ export default function SuiviRecouvrementAbonne({
                   </div>
                   <div className="min-w-0">
                     <h4 className={`text-xs font-bold truncate ${styles.text}`}>
-                      {step.title}
+                      {t(`legalTracking.${step.titleKey}`)}
                     </h4>
                     <p className="text-[10px] text-slate-500 mt-0.5 leading-tight line-clamp-2">
-                      {step.description}
+                      {t(`legalTracking.${step.descriptionKey}`)}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex justify-between items-center">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                    {styles.statusText}
+                    {t(`legalTracking.${styles.statusKey}`)}
                   </span>
                   {getStepStatus(step.id) === "valide" && (
                     <CheckCircle2 size={12} className="text-emerald-500" />

@@ -490,11 +490,11 @@ export function SubscribersEvolutionView({ stats, selectedSecteur }: any) {
                       if (event.key === "Enter") handleCalculatePeriod();
                     }}
                     aria-invalid={Boolean(dateSelectionError)}
-                    placeholder="Entrez une année ou choisissez"
+                    placeholder={t("common.year")}
                     className="block w-full rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] px-4 py-2.5 text-xs font-bold text-[#101828] outline-none transition-all hover:border-[#D0D5DD] focus:border-[#245A83] focus:ring-4 focus:ring-[#245A83]/10 md:w-48"
                 />
                   <datalist id="subscriber-simulator-years">
-                    <option value="all">Toutes</option>
+                    <option value="all">{t("meterReading.all")}</option>
                     {availableYears.map(year => <option key={year} value={year} />)}
                   </datalist>
                   <button
@@ -506,7 +506,7 @@ export function SubscribersEvolutionView({ stats, selectedSecteur }: any) {
                     }}
                     className="hidden rounded-xl border border-[#E4E7EC] bg-white px-3 py-2.5 text-[10px] font-black text-[#245A83] transition hover:bg-[#F9FAFB] md:inline-block"
                   >
-                    Toutes
+                    {t("meterReading.all")}
                   </button>
                 </div>
                 {dateSelectionError && <p role="alert" className="px-1 text-[11px] font-semibold text-red-600">{dateSelectionError}</p>}
@@ -514,7 +514,7 @@ export function SubscribersEvolutionView({ stats, selectedSecteur }: any) {
 
               <div className="space-y-2">
                 <label htmlFor="subscriber-simulator-period" className="px-1 text-[10px] font-bold uppercase text-[#98A2B3]">
-                  Période
+                  {t("meterReading.period")}
                 </label>
                 <select
                   id="subscriber-simulator-period"
@@ -526,14 +526,14 @@ export function SubscribersEvolutionView({ stats, selectedSecteur }: any) {
                   }}
                   className="block w-full rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] px-4 py-2.5 text-xs font-bold text-[#101828] outline-none transition-all hover:border-[#D0D5DD] focus:border-[#245A83] focus:ring-4 focus:ring-[#245A83]/10 md:w-56"
                 >
-                  <option value="all">Année {filterYear === "all" ? "complète" : filterYear}</option>
-                  <optgroup label="Trimestres">
-                    <option value="q1">1er Trim {filterYear !== "all" ? filterYear : ""}</option>
-                    <option value="q2">2ème Trim {filterYear !== "all" ? filterYear : ""}</option>
-                    <option value="q3">3ème Trim {filterYear !== "all" ? filterYear : ""}</option>
-                    <option value="q4">4ème Trim {filterYear !== "all" ? filterYear : ""}</option>
+                  <option value="all">{filterYear === "all" ? t("meterReading.fullYear") : `${t("meterReading.year")} ${filterYear}`}</option>
+                  <optgroup label={t("meterReading.quarters")}>
+                    <option value="q1">{t("meterReading.quarter", { ordinal: 1 })} {filterYear !== "all" ? filterYear : ""}</option>
+                    <option value="q2">{t("meterReading.quarter", { ordinal: 2 })} {filterYear !== "all" ? filterYear : ""}</option>
+                    <option value="q3">{t("meterReading.quarter", { ordinal: 3 })} {filterYear !== "all" ? filterYear : ""}</option>
+                    <option value="q4">{t("meterReading.quarter", { ordinal: 4 })} {filterYear !== "all" ? filterYear : ""}</option>
                   </optgroup>
-                  <optgroup label="Mois">
+                  <optgroup label={t("meterReading.months")}>
                     {Array.from({ length: 12 }, (_, index) => {
                       const month = String(index + 1).padStart(2, "0");
                       return (

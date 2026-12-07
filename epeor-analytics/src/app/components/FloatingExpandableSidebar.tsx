@@ -10,6 +10,7 @@ import {
 import type { AppView } from './app-view';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
+import LanguageSwitcher from './LanguageSwitcher';
 
 interface NavItem {
   id: string;
@@ -82,56 +83,56 @@ export function FloatingExpandableSidebar({
       id: 'dashboard',
       icon: <LayoutDashboard size={24} />,
       label: t('nav.dashboard'),
-      description: 'Vue d\'ensemble',
+      description: t('sidebar.overview'),
       views: ['dashboard'],
     },
     {
       id: 'subscribers',
       icon: <Users size={24} />,
       label: t('nav.subscribers'),
-      description: 'Gestion abonnés',
+      description: t('sidebar.subscriberManagement'),
       views: ['details', 'evolution', 'resigned', 'stopped', 'no_meter', 'unconnected', 'terrain', 'institutions'],
     },
     {
       id: 'financials',
       icon: <TrendingUp size={24} />,
       label: t('nav.financials'),
-      description: 'Analyses financières',
+      description: t('sidebar.financialAnalysis'),
       views: ['creance', 'repartition', 'commune', 'ventilation', 'bilan_activite', 'bilan_activite_commercial'],
     },
     {
       id: 'subscriberDebts',
       icon: <CreditCard size={24} />,
       label: t('nav.subscriberDebts'),
-      description: 'Créances abonnés',
+      description: t('sidebar.subscriberDebts'),
       views: ['creances_abonnes'],
     },
     {
       id: 'recoveryQueue',
       icon: <ListChecks size={24} />,
       label: t('nav.recoveryQueue'),
-      description: 'Priorités de recouvrement',
+      description: t('sidebar.recoveryPriorities'),
       views: ['recovery_queue'],
     },
     {
       id: 'institutionDebts',
       icon: <Building2 size={24} />,
       label: t('nav.institutionDebts'),
-      description: 'Créances institutions',
+      description: t('sidebar.institutionDebts'),
       views: ['creances_institutions'],
     },
     {
       id: 'billingPeriods',
       icon: <Calendar size={24} />,
       label: t('nav.billingPeriods'),
-      description: 'Service contentieux',
+      description: t('sidebar.litigationService'),
       views: ['service_contentieux'],
     },
     {
       id: 'releveAnalysis',
       icon: <ClipboardCheck size={24} />,
       label: t('nav.releveAnalysis'),
-      description: 'Suivi des étapes de relève',
+      description: t('sidebar.meterReadingTracking'),
       views: ['analyses_releve'],
     },
     {
@@ -185,7 +186,7 @@ export function FloatingExpandableSidebar({
               <Logo variant="sidebar" alt="Logo de l'Algérienne des Eaux" />
               <div className="mt-2">
                 <p className="truncate text-sm font-bold text-[#26313A] dark:text-slate-100">HydroPilot</p>
-                <p className="text-xs text-[#66757C] dark:text-slate-400">Lecture de données</p>
+                <p className="text-xs text-[#66757C] dark:text-slate-400">{t('sidebar.dataReading')}</p>
               </div>
             </div>
 
@@ -236,6 +237,7 @@ export function FloatingExpandableSidebar({
             </nav>
 
             <div className="space-y-2 border-t border-[#E4E7EC] px-3 py-3 dark:border-slate-700">
+              <LanguageSwitcher />
               <ThemeToggle />
               <button
                 type="button"

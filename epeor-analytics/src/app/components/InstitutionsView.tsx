@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef, useMemo, useCallback, Fragment } from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 import {
   ChevronDown, Search, Printer, MapPin, Building2, Ban, FileSpreadsheet,
 } from "lucide-react";
@@ -75,9 +77,14 @@ function buildQuarterSearchOrder(refYear: number, yearsBack = 20): { year: numbe
   return order;
 }
 
-function formatQuarterLabel(year: number, q: number): string {
-  const ordinals = ['', '1er', '2ème', '3ème', '4ème'];
-  return `${ordinals[q]} trimestre ${year}`;
+type Translate = (key: string, fallback: string, options?: any) => any;
+
+function formatQuarterLabel(year: number, q: number, translate: Translate): string {
+  return translate("institutions.quarterLabel", "{{ordinal}} trimestre {{year}}", {
+    quarter: q,
+    year,
+    ordinal: q === 1 ? "1er" : `${q}ème`,
+  });
 }
 
 function parseAmountInput(input: string): number | null {
@@ -105,28 +112,36 @@ type CombinationPriority = 1 | 2 | 3 | 4;
 
 const PRIORITY_SECTIONS: Record<
   CombinationPriority,
-  { title: string; description: string; headerClass: string; borderClass: string }
+  { titleKey: string; title: string; descriptionKey: string; description: string; headerClass: string; borderClass: string }
 > = {
   1: {
+    titleKey: "institutions.priority1Title",
     title: 'Priorité 1 — Même trimestre (même année)',
+    descriptionKey: "institutions.priority1Description",
     description: 'Combinaisons limitées à un seul trimestre d\'une même année (ex. uniquement T1 2025).',
     headerClass: 'bg-brand-50 text-brand-900 border-brand-200',
     borderClass: 'border-brand-200',
   },
   2: {
+    titleKey: "institutions.priority2Title",
     title: 'Priorité 2 — Multi-trimestres (même année)',
+    descriptionKey: "institutions.priority2Description",
     description: 'Plusieurs trimestres d\'une même année (ex. T1 + T2 + T3 2025).',
     headerClass: 'bg-violet-50 text-violet-900 border-violet-200',
     borderClass: 'border-violet-200',
   },
   3: {
+    titleKey: "institutions.priority3Title",
     title: 'Priorité 3 — Recherche mixte et inter-années progressive par nombre d\'années',
+    descriptionKey: "institutions.priority3Description",
     description: 'Recherche progressive par nombre d\'années explorant ordonnément : Cas A (Même trimestre sur années distinctes), Cas C (Blocs complets de trimestres), Cas B (Mélange libre), et Cas D (Grand mix éloigné).',
     headerClass: 'bg-amber-50 text-amber-900 border-amber-200',
     borderClass: 'border-amber-200',
   },
   4: {
+    titleKey: "institutions.priority4Title",
     title: 'Priorité 4 — Recherche élargie (purement aléatoire)',
+    descriptionKey: "institutions.priority4Description",
     description: 'Recherche élargie sans contrainte de structure annuelle comme fallback final.',
     headerClass: 'bg-rose-50 text-rose-900 border-rose-200',
     borderClass: 'border-rose-200',
@@ -381,7 +396,7 @@ function buildInvoiceItemsFromRows(
   return items;
 }
 
-function picksToLines(picks: QuarterPick[]) {
+function picksToLines(picks: QuarterPick[], translate: Translate) {
   return picks
     .map(p => ({
       numab: p.numab,
@@ -390,7 +405,7 @@ function picksToLines(picks: QuarterPick[]) {
       lib_instit: p.row?.lib_instit || '—',
       year: p.year,
       quarter: p.quarter,
-      periodLabel: p.year ? formatQuarterLabel(p.year, p.quarter) : '—',
+      periodLabel: p.year ? formatQuarterLabel(p.year, p.quarter, translate) : '—',
       amount: p.amount,
     }))
     .sort((a, b) => {
@@ -439,9 +454,10 @@ function classifyP3SubCase(picks: QuarterPick[]): 'A' | 'B' | 'C' | 'D' | undefi
 function buildCombinationResult(
   picks: QuarterPick[],
   id: number,
-  priority: CombinationPriority
+  priority: CombinationPriority,
+  translate: Translate
 ): QuarterCombinationResult {
-  const lines = picksToLines(picks);
+  const lines = picksToLines(picks, translate);
   const numabs = [...new Set(picks.map(p => p.numab))];
   const sum = Math.round(lines.reduce((a, l) => a + l.amount, 0) * 100) / 100;
   const quarterKeys = [...new Set(picks.map(p => p.quarterKey))];
@@ -451,21 +467,29 @@ function buildCombinationResult(
   let p3SubCase: 'A' | 'B' | 'C' | 'D' | undefined;
 
   if (priority === 1) {
-    label = formatQuarterLabel(picks[0].year, picks[0].quarter);
+    label = formatQuarterLabel(picks[0].year, picks[0].quarter, translate);
   } else if (priority === 2) {
-    label = `Année ${years[0]} (${quarterKeys.length} trimestre${quarterKeys.length !== 1 ? 's' : ''})`;
+    label = translate("institutions.yearQuarterCount", `Année ${years[0]} (${quarterKeys.length} trimestre${quarterKeys.length !== 1 ? 's' : ''})`, {
+      year: years[0],
+      count: quarterKeys.length,
+    });
   } else if (priority === 3) {
     p3SubCase = classifyP3SubCase(picks);
     const subLabels: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: 'Même trimestre / années distinctes',
-      B: 'Mélange libre de trimestres et d\'années',
-      C: 'Blocs complets de trimestres',
-      D: 'Grand mix multi-années éloignées',
+      A: translate("institutions.caseSameQuarter", 'Même trimestre / années distinctes'),
+      B: translate("institutions.caseFreeMix", 'Mélange libre de trimestres et d\'années'),
+      C: translate("institutions.caseCompleteBlocks", 'Blocs complets de trimestres'),
+      D: translate("institutions.caseDistantMix", 'Grand mix multi-années éloignées'),
     };
-    const subText = p3SubCase ? ` [Cas ${p3SubCase} — ${subLabels[p3SubCase]}]` : '';
-    label = `${years.join(' · ')} (${years.length} ans)${subText}`;
+    const subText = p3SubCase ? ` [${translate("institutions.caseLabel", `Cas ${p3SubCase}`, { case: p3SubCase })} — ${subLabels[p3SubCase]}]` : '';
+    label = translate("institutions.yearsLabel", `${years.join(' · ')} (${years.length} ans)`, {
+      years: years.join(' · '),
+      count: years.length,
+    }) + subText;
   } else {
-    label = `${years.join(' · ')} (Recherche aléatoire)`;
+    label = translate("institutions.randomSearchLabel", `${years.join(' · ')} (Recherche aléatoire)`, {
+      years: years.join(' · '),
+    });
   }
 
   const mode =
@@ -541,6 +565,11 @@ export function CreancesInstitutionsView({
   sectorsLoading = false,
   allowAll = false,
 }: any) {
+  const { t, i18n } = useTranslation();
+  const tr: Translate = useCallback(
+    (key, fallback, options = {}) => t(key, { ...options, defaultValue: fallback }),
+    [t],
+  );
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: { code: string; libelle: string }) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
     : null;
@@ -583,8 +612,8 @@ export function CreancesInstitutionsView({
   const PAGE_SIZE = 15;
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
+    new Intl.NumberFormat(i18n.language || 'fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      .format(n).replace(/[\u202F\u00A0]/g, ' ') + `\u00A0${tr("institutions.currency", "DA")}`;
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
@@ -600,14 +629,14 @@ export function CreancesInstitutionsView({
       const res = await fetch(url.toString());
       if (res.status === 404) {
         setError(
-          'Route API introuvable (404). Fermez la fenêtre du serveur et relancez start.bat pour charger la dernière version.'
+          tr("institutions.apiRouteNotFound", 'Route API introuvable (404). Fermez la fenêtre du serveur et relancez start.bat pour charger la dernière version.')
         );
         setRows([]);
         return;
       }
       const data = await res.json();
       if (data.status === 'loading') {
-        setError(data.message || 'Chargement des données en cours… Réessayez dans quelques secondes.');
+        setError(data.message || tr("institutions.loadingRetry", 'Chargement des données en cours… Réessayez dans quelques secondes.'));
         setRows([]);
       } else if (data.error) {
         setError(data.error);
@@ -616,12 +645,12 @@ export function CreancesInstitutionsView({
         setRows(data.rows || []);
       }
     } catch {
-      setError('Impossible de contacter le serveur backend. Vérifiez qu\'il tourne sur le port 8000.');
+      setError(tr("institutions.backendUnavailable", 'Impossible de contacter le serveur backend. Vérifiez qu\'il tourne sur le port 8000.'));
       setRows([]);
     } finally {
       setDataLoading(false);
     }
-  }, [selectedSecteur]);
+  }, [selectedSecteur, tr]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -726,12 +755,12 @@ export function CreancesInstitutionsView({
     setCombinationCurrentPriority(null);
     setExpandedComboIds({});
     if (selectedCountInst === 0) {
-      setCombinationMessage('Sélectionnez au moins un abonné dans le tableau.');
+      setCombinationMessage(tr("institutions.selectAtLeastOneSubscriber", 'Sélectionnez au moins un abonné dans le tableau.'));
       return;
     }
     const target = parseAmountInput(targetMontantSearch);
     if (target === null) {
-      setCombinationMessage('Saisissez un montant cible valide (ex. 225105,63).');
+      setCombinationMessage(tr("institutions.enterValidTargetAmount", 'Saisissez un montant cible valide (ex. 225105,63).'));
       return;
     }
     const targetCents = Math.round(target * 100);
@@ -748,7 +777,7 @@ export function CreancesInstitutionsView({
     try {
       const allItems = buildInvoiceItemsFromRows(rowQuarterMaps, refYear);
       if (allItems.length === 0) {
-        setCombinationMessage('Aucune facture impayée trouvée pour les abonnés sélectionnés.');
+        setCombinationMessage(tr("institutions.noUnpaidInvoicesForSelection", 'Aucune facture impayée trouvée pour les abonnés sélectionnés.'));
         return;
       }
 
@@ -757,7 +786,10 @@ export function CreancesInstitutionsView({
       if (filteredAllItems.length === 0) {
         const availableTotal = allItems.reduce((a, it) => a + it.amountCents, 0) / 100;
         setCombinationMessage(
-          `Aucune facture impayée n'est inférieure ou égale au montant cible (${fmt(target)}). Toutes les factures dépassent individuellement cette cible (total disponible : ${fmt(availableTotal)}).`
+          tr("institutions.noInvoiceWithinTarget", `Aucune facture impayée n'est inférieure ou égale au montant cible (${fmt(target)}). Toutes les factures dépassent individuellement cette cible (total disponible : ${fmt(availableTotal)}).`, {
+            target: fmt(target),
+            available: fmt(availableTotal),
+          })
         );
         return;
       }
@@ -770,7 +802,7 @@ export function CreancesInstitutionsView({
       let totalFound = 0;
 
       const emitFound = async (picks: QuarterPick[], priority: CombinationPriority) => {
-        const combo = buildCombinationResult(picks, nextComboId++, priority);
+        const combo = buildCombinationResult(picks, nextComboId++, priority, tr);
         setCombinationResults(prev => [...prev, combo]);
         setCombinationCurrentPriority(priority);
       };
@@ -1012,7 +1044,9 @@ export function CreancesInstitutionsView({
 
       if (searchAbortedRef.current) {
         setCombinationMessage(
-          `Recherche arrêtée par l'utilisateur. ${nextComboId - 1} combinaison(s) gelée(s) à l'écran.`
+          tr("institutions.searchStopped", `Recherche arrêtée par l'utilisateur. ${nextComboId - 1} combinaison(s) gelée(s) à l'écran.`, {
+            count: nextComboId - 1,
+          })
         );
         return;
       }
@@ -1020,7 +1054,12 @@ export function CreancesInstitutionsView({
       if (effectiveTarget === null || totalFound === 0) {
         const availableTotal = allItems.reduce((a, it) => a + it.amountCents, 0) / 100;
         setCombinationMessage(
-          `Aucune combinaison trouvée pour ${fmt(target)} parmi ${selectedCountInst} abonné(s) et ${allItems.length} facture(s) (total disponible : ${fmt(availableTotal)}).`
+          tr("institutions.noCombinationFound", `Aucune combinaison trouvée pour ${fmt(target)} parmi ${selectedCountInst} abonné(s) et ${allItems.length} facture(s) (total disponible : ${fmt(availableTotal)}).`, {
+            target: fmt(target),
+            subscribers: selectedCountInst,
+            invoices: allItems.length,
+            available: fmt(availableTotal),
+          })
         );
         return;
       }
@@ -1028,11 +1067,15 @@ export function CreancesInstitutionsView({
       setCombinationTruncated(truncated);
       if (truncated) {
         setCombinationMessage(
-          `${MAX_COMBINATIONS} combinaisons affichées — d'autres solutions peuvent exister.`
+          tr("institutions.moreCombinationsMayExist", `${MAX_COMBINATIONS} combinaisons affichées — d'autres solutions peuvent exister.`, {
+            count: MAX_COMBINATIONS,
+          })
         );
       } else if (effectiveTarget !== targetCents) {
         setCombinationMessage(
-          `Tolérance de 0,01 DA appliquée (montant effectif : ${fmt(effectiveTarget / 100)}).`
+          tr("institutions.targetToleranceApplied", `Tolérance de 0,01 DA appliquée (montant effectif : ${fmt(effectiveTarget / 100)}).`, {
+            amount: fmt(effectiveTarget / 100),
+          })
         );
       } else {
         setCombinationMessage(null);
@@ -1064,9 +1107,20 @@ export function CreancesInstitutionsView({
 
   const exportCSV = () => {
     const headers = [
-      'Code Institution', 'Libellé Institution', 'Code Abonné', 'Raison sociale',
-      'Adresse', 'Bloc', 'N° Dom', 'Type', 'État Cpt', 'N° Série', 'Tournée',
-      'Factures impayées', 'Montant créance', 'Dernier paiement',
+      tr("institutions.csvInstitutionCode", 'Code Institution'),
+      tr("institutions.csvInstitutionName", 'Libellé Institution'),
+      tr("institutions.subscriberCode", 'Code Abonné'),
+      tr("institutions.companyName", 'Raison sociale'),
+      tr("institutions.address", 'Adresse'),
+      tr("institutions.block", 'Bloc'),
+      tr("institutions.doorNumber", 'N° Dom'),
+      tr("institutions.type", 'Type'),
+      tr("institutions.accountStatus", 'État Cpt'),
+      tr("institutions.serialNumber", 'N° Série'),
+      tr("institutions.tour", 'Tournée'),
+      tr("institutions.unpaidInvoices", 'Factures impayées'),
+      tr("institutions.claimAmount", 'Montant créance'),
+      tr("institutions.lastPayment", 'Dernier paiement'),
     ];
     const lines = selectedRowsInst.flatMap((r: any) =>
       [
@@ -1089,17 +1143,17 @@ export function CreancesInstitutionsView({
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(tr("institutions.allowPopupsToPrint", "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer."));
       return;
     }
 
     const filterTexts = [];
-    if (filterCodInstit.length > 0) filterTexts.push(`Code inst. : ${filterCodInstit.join(', ')}`);
-    if (filterInstitution.length > 0) filterTexts.push(`Institution : ${filterInstitution.join(', ')}`);
-    if (filterTypeAbonInst.length > 0) filterTexts.push(`Type : ${filterTypeAbonInst.join(', ')}`);
-    if (filterEtatCptInst.length > 0) filterTexts.push(`État Cpt : ${filterEtatCptInst.join(', ')}`);
-    if (filterTourneeInst.length > 0) filterTexts.push(`Tournée : ${filterTourneeInst.join(', ')}`);
-    if (search.trim()) filterTexts.push(`Recherche : ${search}`);
+    if (filterCodInstit.length > 0) filterTexts.push(`${tr("institutions.institutionCode", "Code inst.")} : ${filterCodInstit.join(', ')}`);
+    if (filterInstitution.length > 0) filterTexts.push(`${tr("institutions.institution", "Institution")} : ${filterInstitution.join(', ')}`);
+    if (filterTypeAbonInst.length > 0) filterTexts.push(`${tr("institutions.type", "Type")} : ${filterTypeAbonInst.join(', ')}`);
+    if (filterEtatCptInst.length > 0) filterTexts.push(`${tr("institutions.accountStatus", "État Cpt")} : ${filterEtatCptInst.join(', ')}`);
+    if (filterTourneeInst.length > 0) filterTexts.push(`${tr("institutions.tour", "Tournée")} : ${filterTourneeInst.join(', ')}`);
+    if (search.trim()) filterTexts.push(`${tr("institutions.searchLabel", "Recherche")} : ${search}`);
 
     const sourceRows = selectedRowsInst.length > 0 ? selectedRowsInst : flatRows;
 
@@ -1112,9 +1166,9 @@ export function CreancesInstitutionsView({
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
-          <title>Créance Institutions</title>
+          <title>${tr("institutions.printTitle", "Créance Institutions")}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -1263,31 +1317,31 @@ export function CreancesInstitutionsView({
         <body>
           <div class="header">
             <div class="logo-section">
-              <img src="${window.location.origin}/ade.png" alt="ADE Logo" style="height: 40px; width: auto;" />
+              <img src="${window.location.origin}/ade.png" alt="${tr("institutions.logoAlt", "ADE Logo")}" style="height: 40px; width: auto;" />
               <div style="display: flex; flex-direction: column;">
                 <span class="logo-text">HydroPilot</span>
                 <span class="company-name">Algérienne Des Eaux</span>
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Créance Institutions</h1>
-              <p class="subtitle">Créances des organismes payeurs — liens institutionnels</p>
+              <h1 class="title">${tr("institutions.printTitle", "Créance Institutions")}</h1>
+              <p class="subtitle">${tr("institutions.printSubtitle", "Créances des organismes payeurs — liens institutionnels")}</p>
             </div>
           </div>
 
-          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(t => `<div class="filter-item"><span class="filter-label">Filtres appliqués :</span> ${escapeHtml(t)}</div>`).join('')}</div>` : ''}
+          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(t => `<div class="filter-item"><span class="filter-label">${tr("institutions.appliedFilters", "Filtres appliqués")} :</span> ${escapeHtml(t)}</div>`).join('')}</div>` : ''}
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Total Institutions</span>
+              <span class="meta-label">${tr("institutions.totalInstitutions", "Total Institutions")}</span>
               <span class="meta-value">${printTotals.institutions}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Total Abonnés</span>
+              <span class="meta-label">${tr("institutions.totalSubscribers", "Total Abonnés")}</span>
               <span class="meta-value">${printTotals.count}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Montant Total</span>
+              <span class="meta-label">${tr("institutions.totalAmount", "Montant Total")}</span>
               <span class="meta-value">${fmt(printTotals.montant)}</span>
             </div>
           </div>
@@ -1295,15 +1349,15 @@ export function CreancesInstitutionsView({
           <table>
             <thead>
               <tr>
-                <th style="width: 8%">Code Inst.</th>
-                <th style="width: 15%">Institution</th>
-                <th style="width: 10%">Code Abonn.</th>
-                <th style="width: 15%">Raison Sociale</th>
-                <th style="width: 12%">Type</th>
-                <th style="width: 8%">État Cpt</th>
-                <th style="width: 8%">Tournée</th>
-                <th style="width: 6%; text-align: center;">Fact.</th>
-                <th style="width: 12%; text-align: right;">Montant Créance</th>
+                <th style="width: 8%">${tr("institutions.institutionCode", "Code inst.")}</th>
+                <th style="width: 15%">${tr("institutions.institution", "Institution")}</th>
+                <th style="width: 10%">${tr("institutions.subscriberCode", "Code Abonné")}</th>
+                <th style="width: 15%">${tr("institutions.companyName", "Raison Sociale")}</th>
+                <th style="width: 12%">${tr("institutions.type", "Type")}</th>
+                <th style="width: 8%">${tr("institutions.accountStatus", "État Cpt")}</th>
+                <th style="width: 8%">${tr("institutions.tour", "Tournée")}</th>
+                <th style="width: 6%; text-align: center;">${tr("institutions.invoiceShort", "Fact.")}</th>
+                <th style="width: 12%; text-align: right;">${tr("institutions.claimAmount", "Montant Créance")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1344,7 +1398,7 @@ export function CreancesInstitutionsView({
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(tr("institutions.allowPopupsToPrint", "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer."));
       return;
     }
 
@@ -1404,12 +1458,12 @@ export function CreancesInstitutionsView({
 
     // 4. Prepare filters text
     const filterTexts = [];
-    if (filterCodInstit.length > 0) filterTexts.push(`Code inst. : ${filterCodInstit.join(', ')}`);
-    if (filterInstitution.length > 0) filterTexts.push(`Institution : ${filterInstitution.join(', ')}`);
-    if (filterTypeAbonInst.length > 0) filterTexts.push(`Type : ${filterTypeAbonInst.join(', ')}`);
-    if (filterEtatCptInst.length > 0) filterTexts.push(`État Cpt : ${filterEtatCptInst.join(', ')}`);
-    if (filterTourneeInst.length > 0) filterTexts.push(`Tournée : ${filterTourneeInst.join(', ')}`);
-    if (search.trim()) filterTexts.push(`Recherche : ${search}`);
+    if (filterCodInstit.length > 0) filterTexts.push(`${tr("institutions.institutionCode", "Code inst.")} : ${filterCodInstit.join(', ')}`);
+    if (filterInstitution.length > 0) filterTexts.push(`${tr("institutions.institution", "Institution")} : ${filterInstitution.join(', ')}`);
+    if (filterTypeAbonInst.length > 0) filterTexts.push(`${tr("institutions.type", "Type")} : ${filterTypeAbonInst.join(', ')}`);
+    if (filterEtatCptInst.length > 0) filterTexts.push(`${tr("institutions.accountStatus", "État Cpt")} : ${filterEtatCptInst.join(', ')}`);
+    if (filterTourneeInst.length > 0) filterTexts.push(`${tr("institutions.tour", "Tournée")} : ${filterTourneeInst.join(', ')}`);
+    if (search.trim()) filterTexts.push(`${tr("institutions.searchLabel", "Recherche")} : ${search}`);
 
     // Helpers
     const getQuarter = (monthStr: string): number => {
@@ -1536,21 +1590,21 @@ export function CreancesInstitutionsView({
 
     const fmtClean = (n: number) => {
       if (n === 0) return "—";
-      return new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
+      return new Intl.NumberFormat(i18n.language || 'fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        .format(n).replace(/[\u202F\u00A0]/g, ' ') + `\u00A0${tr("institutions.currency", "DA")}`;
     };
 
     const fmtCleanTotal = (n: number) => {
-      return new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(n).replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
+      return new Intl.NumberFormat(i18n.language || 'fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        .format(n).replace(/[\u202F\u00A0]/g, ' ') + `\u00A0${tr("institutions.currency", "DA")}`;
     };
 
     // Construct print html content
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
-          <title>Détails des Créances par Facture et Trimestre (10 ans)</title>
+          <title>${tr("institutions.quarterlyPrintTitle", "Détails des Créances par Facture et Trimestre (10 ans)")}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             @page {
@@ -1788,31 +1842,31 @@ export function CreancesInstitutionsView({
         <body>
           <div class="header">
             <div class="logo-section">
-              <img src="${window.location.origin}/ade.png" alt="ADE Logo" style="height: 25px; width: auto;" />
+              <img src="${window.location.origin}/ade.png" alt="${tr("institutions.logoAlt", "ADE Logo")}" style="height: 25px; width: auto;" />
               <div style="display: flex; flex-direction: column;">
                 <span class="logo-text">HydroPilot</span>
                 <span class="company-name">Algérienne Des Eaux</span>
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Créance Institutions — Impression par Facture</h1>
-              <p class="subtitle">Détails des factures impayées (mensuelles et/ou trimestrielles) sur 10 ans (${startYear} - ${endYear})</p>
+              <h1 class="title">${tr("institutions.invoicePrintTitle", "Créance Institutions — Impression par Facture")}</h1>
+              <p class="subtitle">${tr("institutions.invoicePrintSubtitle", "Détails des factures impayées (mensuelles et/ou trimestrielles) sur 10 ans ({{startYear}} - {{endYear}})", { startYear, endYear })}</p>
             </div>
           </div>
 
-          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(t => `<div class="filter-item"><span class="filter-label">Filtres appliqués :</span> ${t}</div>`).join('')}</div>` : ''}
+          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(t => `<div class="filter-item"><span class="filter-label">${tr("institutions.appliedFilters", "Filtres appliqués")} :</span> ${t}</div>`).join('')}</div>` : ''}
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Total Abonnés</span>
+              <span class="meta-label">${tr("institutions.totalSubscribers", "Total Abonnés")}</span>
               <span class="meta-value">${tableTotals.count}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Période d'Analyse</span>
-              <span class="meta-value">10 ans (${startYear} à ${endYear})</span>
+              <span class="meta-label">${tr("institutions.analysisPeriod", "Période d'Analyse")}</span>
+              <span class="meta-value">${tr("institutions.periodTenYears", "10 ans ({{startYear}} à {{endYear}})", { startYear, endYear })}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Montant Total Créance Table</span>
+              <span class="meta-label">${tr("institutions.tableTotalClaimAmount", "Montant Total Créance Table")}</span>
               <span class="meta-value">${fmtCleanTotal(grandTotal)}</span>
             </div>
           </div>
@@ -1820,17 +1874,20 @@ export function CreancesInstitutionsView({
           <table>
             <thead>
               <tr>
-                <th style="width: 4%">N° Ordre</th>
-                <th style="width: 14%; text-align: left;">Informations</th>
-                <th style="width: 8%; text-align: left;">Période</th>
-                ${hasAntecedents ? `<th class="year-col" style="background-color: #FEE2E2; color: #991B1B;">Ant. ${antecedentYear}</th>` : ''}
+                <th style="width: 4%">${tr("institutions.orderNumber", "N° Ordre")}</th>
+                <th style="width: 14%; text-align: left;">${tr("institutions.information", "Informations")}</th>
+                <th style="width: 8%; text-align: left;">${tr("institutions.period", "Période")}</th>
+                ${hasAntecedents ? `<th class="year-col" style="background-color: #FEE2E2; color: #991B1B;">${tr("institutions.previousYear", "Ant.")} ${antecedentYear}</th>` : ''}
                 ${years.map(y => `<th class="year-col">${y}</th>`).join('')}
-                <th style="width: 10%; background-color: #E5E7EB; color: #111827;">Total Créance</th>
+                <th style="width: 10%; background-color: #E5E7EB; color: #111827;">${tr("institutions.totalClaim", "Total Créance")}</th>
               </tr>
             </thead>
             <tbody>
               ${matrixRows.map((mr, mi) => {
-                const monthLabels = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+                const monthLabels = Array.from({ length: 12 }, (_, index) =>
+                  new Intl.DateTimeFormat(i18n.language, { month: "long", timeZone: "UTC" })
+                    .format(new Date(Date.UTC(2020, index, 1)))
+                );
                 const resilieClass = mr.etat_cpt === 'RESILIE' ? 'resilie-row' : '';
                 const infoCellClass = mr.etat_cpt === 'RESILIE' ? 'info-cell resilie' : 'info-cell';
                 const orderNumber = String(mi + 1).padStart(2, '0');
@@ -1848,10 +1905,10 @@ export function CreancesInstitutionsView({
                 } else {
                   // Show 4 quarters
                   periodsToShow = [
-                    { label: "1° Trim", keys: ["01", "02", "03"] },
-                    { label: "2° Trim", keys: ["04", "05", "06"] },
-                    { label: "3° Trim", keys: ["07", "08", "09"] },
-                    { label: "4° Trim", keys: ["10", "11", "12"] }
+                    { label: tr("institutions.quarterShort", "1° Trim", { quarter: 1 }), keys: ["01", "02", "03"] },
+                    { label: tr("institutions.quarterShort", "2° Trim", { quarter: 2 }), keys: ["04", "05", "06"] },
+                    { label: tr("institutions.quarterShort", "3° Trim", { quarter: 3 }), keys: ["07", "08", "09"] },
+                    { label: tr("institutions.quarterShort", "4° Trim", { quarter: 4 }), keys: ["10", "11", "12"] }
                   ];
                   rowSpan = 5;
                 }
@@ -1863,11 +1920,11 @@ export function CreancesInstitutionsView({
 
                   const infoCellHtml = idx === 0 ? `
                     <td rowspan="${rowSpan}" class="${infoCellClass}">
-                      <strong>Code:</strong> ${mr.numab || '—'}<br/>
-                      <strong>Nom:</strong> ${mr.raisoc || '—'}<br/>
-                      <strong>Adresse:</strong> ${mr.adresse || '—'}<br/>
-                      <strong>N° Série:</strong> ${mr.numser || '—'}<br/>
-                      <strong>État:</strong> ${mr.etat_cpt || '—'}
+                      <strong>${tr("institutions.code", "Code")}:</strong> ${mr.numab || '—'}<br/>
+                      <strong>${tr("institutions.name", "Nom")}:</strong> ${mr.raisoc || '—'}<br/>
+                      <strong>${tr("institutions.address", "Adresse")}:</strong> ${mr.adresse || '—'}<br/>
+                      <strong>${tr("institutions.serialNumber", "N° Série")}:</strong> ${mr.numser || '—'}<br/>
+                      <strong>${tr("institutions.status", "État")}:</strong> ${mr.etat_cpt || '—'}
                     </td>
                   ` : '';
 
@@ -1959,7 +2016,7 @@ export function CreancesInstitutionsView({
 
                 const totalRowHtml = `
                   <tr class="subtotal-row ${resilieClass}">
-                    <td class="q-label-cell" style="background-color: #EAECF0;">TOTAL</td>
+                    <td class="q-label-cell" style="background-color: #EAECF0;">${tr("institutions.total", "TOTAL")}</td>
                     ${antTotalCellHtml}
                     ${subTotalYearCellsHtml}
                   </tr>
@@ -1969,7 +2026,7 @@ export function CreancesInstitutionsView({
               }).join('')}
 
               <tr class="footer-row">
-                <td colspan="3" style="text-align: left;">TOTAL GÉNÉRAL</td>
+                <td colspan="3" style="text-align: left;">${tr("institutions.grandTotal", "TOTAL GÉNÉRAL")}</td>
                 ${hasAntecedents ? `<td class="total-sum" style="background-color: #E5E7EB !important; color: #111827 !important; text-align: right;">${fmtCleanTotal(antecedentColumnTotal)}</td>` : ''}
                 ${years.map(y => `<td class="total-sum">${fmtCleanTotal(columnTotals[y] || 0)}</td>`).join('')}
                 <td class="total-sum" style="background-color: #E5E7EB !important; color: #111827 !important;">${fmtCleanTotal(grandTotal)}</td>
@@ -1996,17 +2053,18 @@ export function CreancesInstitutionsView({
   const handlePrintCombination = (combo: QuarterCombinationResult) => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(tr("institutions.allowPopupsToPrint", "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer."));
       return;
     }
 
-    const priorityText = PRIORITY_SECTIONS[combo.priority].title;
+    const prioritySection = PRIORITY_SECTIONS[combo.priority];
+    const priorityText = tr(prioritySection.titleKey, prioritySection.title);
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
-          <title>Impression Combinaison - ${escapeHtml(combo.label)}</title>
+          <title>${tr("institutions.combinationPrintTitle", "Impression Combinaison")} - ${escapeHtml(combo.label)}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -2158,34 +2216,34 @@ export function CreancesInstitutionsView({
         <body>
           <div class="header">
             <div class="logo-section">
-              <img src="${window.location.origin}/ade.png" alt="ADE Logo" style="height: 40px; width: auto;" />
+              <img src="${window.location.origin}/ade.png" alt="${tr("institutions.logoAlt", "ADE Logo")}" style="height: 40px; width: auto;" />
               <div style="display: flex; flex-direction: column;">
                 <span class="logo-text">HydroPilot</span>
                 <span class="company-name">Algérienne Des Eaux</span>
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Détails de la combinaison</h1>
-              <p class="subtitle">Recherche de combinaison par trimestre</p>
+              <h1 class="title">${tr("institutions.combinationDetails", "Détails de la combinaison")}</h1>
+              <p class="subtitle">${tr("institutions.combinationSearchByQuarter", "Recherche de combinaison par trimestre")}</p>
             </div>
           </div>
 
           <div class="comb-banner">
-            <div class="comb-banner-title">Priorité de la combinaison : ${escapeHtml(priorityText)}</div>
-            <div class="comb-banner-desc">${escapeHtml(PRIORITY_SECTIONS[combo.priority].description)}</div>
+            <div class="comb-banner-title">${tr("institutions.combinationPriority", "Priorité de la combinaison")} : ${escapeHtml(priorityText)}</div>
+            <div class="comb-banner-desc">${escapeHtml(tr(prioritySection.descriptionKey, prioritySection.description))}</div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Label Période</span>
+              <span class="meta-label">${tr("institutions.periodLabel", "Label Période")}</span>
               <span class="meta-value">${escapeHtml(combo.label)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Abonnés uniques</span>
+              <span class="meta-label">${tr("institutions.uniqueSubscribers", "Abonnés uniques")}</span>
               <span class="meta-value">${combo.numabs.length}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Montant Total</span>
+              <span class="meta-label">${tr("institutions.totalAmount", "Montant Total")}</span>
               <span class="meta-value">${fmt(combo.sum)}</span>
             </div>
           </div>
@@ -2194,11 +2252,11 @@ export function CreancesInstitutionsView({
             <thead>
               <tr>
                 <th style="width: 5%">N°</th>
-                <th style="width: 15%">Code Abonné</th>
-                <th style="width: 25%">Raison Sociale</th>
-                <th style="width: 25%">Institution</th>
-                <th style="width: 15%">Période</th>
-                <th style="width: 15%; text-align: right;">Montant</th>
+                <th style="width: 15%">${tr("institutions.subscriberCode", "Code Abonné")}</th>
+                <th style="width: 25%">${tr("institutions.companyName", "Raison Sociale")}</th>
+                <th style="width: 25%">${tr("institutions.institution", "Institution")}</th>
+                <th style="width: 15%">${tr("institutions.period", "Période")}</th>
+                <th style="width: 15%; text-align: right;">${tr("institutions.amount", "Montant")}</th>
               </tr>
             </thead>
             <tbody>
@@ -2216,7 +2274,7 @@ export function CreancesInstitutionsView({
                 </tr>
               `).join('')}
               <tr class="total-row">
-                <td colspan="5" style="text-align: right; text-transform: uppercase; font-size: 8px; letter-spacing: 0.5px; padding: 10px;">Total combinaison</td>
+                <td colspan="5" style="text-align: right; text-transform: uppercase; font-size: 8px; letter-spacing: 0.5px; padding: 10px;">${tr("institutions.combinationTotal", "Total combinaison")}</td>
                 <td class="amount-right" style="color: #E11D48; font-size: 11px; padding: 10px;">${fmt(combo.sum)}</td>
               </tr>
             </tbody>
@@ -2247,11 +2305,11 @@ export function CreancesInstitutionsView({
         <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
-            <h2 className="page-title text-[#101828]">Créance institutions</h2>
+            <h2 className="page-title text-[#101828]">{tr("institutions.pageTitle", "Créance institutions")}</h2>
             <p className="text-sm text-[#667085] mt-1 font-medium">
               {secteurLabel
-                ? `Créances institutionnelles du centre ${secteurLabel}`
-                : 'Créances des organismes payeurs — toute l\'unité (factures impayées)'}
+                ? tr("institutions.sectorSubtitle", `Créances institutionnelles du centre ${secteurLabel}`, { sector: secteurLabel })
+                : tr("institutions.unitSubtitle", 'Créances des organismes payeurs — toute l\'unité (factures impayées)')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -2265,12 +2323,12 @@ export function CreancesInstitutionsView({
             />
             {!dataLoading && rows.length > 0 && (
               <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-full border border-emerald-100">
-                {rows.length} lien{rows.length !== 1 ? 's' : ''} institutionnel{rows.length !== 1 ? 's' : ''}
+                {tr("institutions.institutionalLinksCount", `${rows.length} lien${rows.length !== 1 ? 's' : ''} institutionnel${rows.length !== 1 ? 's' : ''}`, { count: rows.length })}
               </span>
             )}
             {dataLoading && (
               <span className="text-xs font-bold text-[#667085] bg-[#F9FAFB] px-3 py-2 rounded-full border border-[#E4E7EC]">
-                Chargement…
+                {tr("institutions.loading", "Chargement…")}
               </span>
             )}
           </div>
@@ -2280,30 +2338,29 @@ export function CreancesInstitutionsView({
           <div className="flex items-center gap-3 mt-6 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-[#245A83]">
             <MapPin size={16} className="shrink-0" />
             <span>
-              Données limitées au centre <strong className="font-black">{secteurLabel}</strong>
-              {uniteLabel ? ` (${uniteLabel})` : ''}. Changez de centre pour recharger le tableau.
+              {tr("institutions.dataLimitedToSector", "Données limitées au centre")}
+              <strong className="font-black">{secteurLabel}</strong>
+              {uniteLabel ? ` (${uniteLabel})` : ""}{tr("institutions.changeSectorToReload", ". Changez de centre pour recharger le tableau.")}
             </span>
           </div>
         )}
 
         <div className="mt-6 p-5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-2xl">
           <p className="text-xs font-black text-[#344054] uppercase tracking-wide mb-1">
-            Recherche de combinaison par trimestre
+            {tr("institutions.combinationSearchByQuarter", "Recherche de combinaison par trimestre")}
           </p>
           <p className="text-xs text-[#667085] font-medium mb-4">
-            Sélectionnez des abonnés, saisissez un montant cible, puis lancez la recherche.
-            Les combinaisons s&apos;affichent au fur et à mesure, classées par priorité :
-            (1) même trimestre, (2) multi-trimestres d&apos;une même année, (3) mixte inter-années.
+            {tr("institutions.combinationSearchInstructions", "Sélectionnez des abonnés, saisissez un montant cible, puis lancez la recherche. Les combinaisons s'affichent au fur et à mesure, classées par priorité : (1) même trimestre, (2) multi-trimestres d'une même année, (3) mixte inter-années.")}
           </p>
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
             <div>
               <label className="block text-[10px] font-bold text-[#667085] uppercase mb-1.5">
-                Montant cible (DA)
+                {tr("institutions.targetAmount", "Montant cible")} ({tr("institutions.currency", "DA")})
               </label>
               <input
                 type="text"
                 inputMode="decimal"
-                placeholder="225105,63"
+                placeholder={tr("institutions.targetAmountPlaceholder", "225105,63")}
                 value={targetMontantSearch}
                 onChange={e => { setTargetMontantSearch(e.target.value); setCombinationResults([]); setCombinationTruncated(false); setCombinationMessage(null); setCombinationCurrentPriority(null); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !combinationSearching) searchQuarterCombination(); }}
@@ -2319,11 +2376,11 @@ export function CreancesInstitutionsView({
               {combinationSearching ? (
                 <>
                   <span className="spinner-premium" style={{ width: 14, height: 14 }} />
-                  Recherche… {Math.round(combinationProgress * 100)}%
+                  {tr("institutions.searchingProgress", "Recherche… {{progress}}%", { progress: Math.round(combinationProgress * 100) })}
                 </>
               ) : (
                 <>
-                  <Search size={13} /> Rechercher
+                  <Search size={13} /> {tr("institutions.searchAction", "Rechercher")}
                 </>
               )}
             </button>
@@ -2332,7 +2389,7 @@ export function CreancesInstitutionsView({
                 onClick={abortSearchQuarterCombination}
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-600 text-white rounded-xl text-xs font-black hover:bg-rose-700 transition-all active:scale-95 animate-pulse"
               >
-                <Ban size={13} /> Arrêter la recherche
+                <Ban size={13} /> {tr("institutions.stopSearch", "Arrêter la recherche")}
               </button>
             )}
             {combinationResults.length > 0 && (
@@ -2340,12 +2397,12 @@ export function CreancesInstitutionsView({
                 onClick={() => { setCombinationResults([]); setCombinationTruncated(false); setCombinationMessage(null); setCombinationCurrentPriority(null); setExpandedComboIds({}); }}
                 className="px-4 py-2.5 bg-white border border-[#E4E7EC] rounded-xl text-xs font-black text-[#475467] hover:bg-[#F9FAFB]"
               >
-                Effacer
+                {tr("institutions.clear", "Effacer")}
               </button>
             )}
             {selectedCountInst > 0 && (
               <span className="text-xs font-bold text-[#667085] sm:ml-auto">
-                {selectedCountInst} abonné{selectedCountInst !== 1 ? 's' : ''} sélectionné{selectedCountInst !== 1 ? 's' : ''}
+                {tr("institutions.selectedSubscribers", "{{count}} abonné(s) sélectionné(s)", { count: selectedCountInst })}
               </span>
             )}
           </div>
@@ -2354,15 +2411,15 @@ export function CreancesInstitutionsView({
             <div className="mt-4 space-y-4">
               <div className="flex items-center gap-3 flex-wrap">
                 <p className="text-sm font-black text-emerald-800">
-                  {combinationResults.length} combinaison{combinationResults.length !== 1 ? 's' : ''} trouvée{combinationResults.length !== 1 ? 's' : ''}
-                  {combinationTruncated ? ` (limite : ${MAX_COMBINATIONS} affichées)` : ''}
+                  {tr("institutions.combinationsFound", "{{count}} combinaison(s) trouvée(s)", { count: combinationResults.length })}
+                  {combinationTruncated ? ` (${tr("institutions.displayLimit", "limite : {{count}} affichées", { count: MAX_COMBINATIONS })})` : ""}
                 </p>
                 {combinationSearching && (
                   <span className="inline-flex items-center gap-2 text-xs font-bold text-brand-700">
                     <span className="spinner-premium" style={{ width: 12, height: 12 }} />
                     {combinationCurrentPriority
-                      ? `${PRIORITY_SECTIONS[combinationCurrentPriority].title}…`
-                      : 'Recherche en cours…'}{' '}
+                      ? `${tr(PRIORITY_SECTIONS[combinationCurrentPriority].titleKey, PRIORITY_SECTIONS[combinationCurrentPriority].title)}…`
+                      : tr("institutions.searchInProgress", "Recherche en cours…")}{" "}
                     {Math.round(combinationProgress * 100)}%
                   </span>
                 )}
@@ -2370,7 +2427,7 @@ export function CreancesInstitutionsView({
 
               {combinationSearching && combinationResults.length === 0 && (
                 <p className="text-xs text-[#667085] font-medium">
-                  Priorité 1 en cours — puis priorité 2, puis priorité 3 (progressive), et enfin priorité 4 si nécessaire.
+                  {tr("institutions.priorityProgression", "Priorité 1 en cours — puis priorité 2, puis priorité 3 (progressive), et enfin priorité 4 si nécessaire.")}
                 </p>
               )}
 
@@ -2387,25 +2444,25 @@ export function CreancesInstitutionsView({
                     <div className={`px-4 py-3 border-b ${section.headerClass}`}>
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <div>
-                          <p className="text-xs font-black">{section.title}</p>
-                          <p className="text-[10px] font-medium mt-0.5 opacity-90">{section.description}</p>
+                          <p className="text-xs font-black">{tr(section.titleKey, section.title)}</p>
+                          <p className="text-[10px] font-medium mt-0.5 opacity-90">{tr(section.descriptionKey, section.description)}</p>
                         </div>
                         <div className="text-right text-[10px] font-bold">
                           {isActive && (
                             <span className="inline-flex items-center gap-1.5">
                               <span className="spinner-premium" style={{ width: 10, height: 10 }} />
-                              En cours…
+                              {tr("institutions.inProgress", "En cours…")}
                             </span>
                           )}
                           {!isActive && combos.length > 0 && (
-                            <span>{combos.length} combinaison{combos.length !== 1 ? 's' : ''}</span>
+                            <span>{tr("institutions.combinationsCount", "{{count}} combinaison(s)", { count: combos.length })}</span>
                           )}
                         </div>
                       </div>
                     </div>
                     <div className="p-3 space-y-3 bg-white/40">
                       {combos.length === 0 && isActive && (
-                        <p className="text-xs text-[#667085] font-medium px-1">Analyse en cours…</p>
+                        <p className="text-xs text-[#667085] font-medium px-1">{tr("institutions.analysisInProgress", "Analyse en cours…")}</p>
                       )}
                        {combos.map((combo, comboIdx) => {
                         const isExpanded = !!expandedComboIds[combo.id];
@@ -2417,16 +2474,16 @@ export function CreancesInstitutionsView({
                             <div
                               onClick={() => toggleComboExpand(combo.id)}
                               className="flex items-center justify-between gap-4 cursor-pointer select-none hover:bg-slate-50/50 p-1.5 rounded-lg -m-1.5 transition-colors"
-                              title="Cliquer pour afficher ou masquer les détails de la combinaison"
+                              title={tr("institutions.toggleCombinationDetails", "Cliquer pour afficher ou masquer les détails de la combinaison")}
                             >
                               <div>
                                 <p className="text-xs font-black text-[#101828]">
-                                  Combinaison {comboIdx + 1} — {combo.label}
+                                  {tr("institutions.combinationNumber", "Combinaison {{number}}", { number: comboIdx + 1 })} — {combo.label}
                                 </p>
                                 <p className="text-xs text-[#667085] font-bold mt-1">
-                                  {combo.numabs.length} abonné{combo.numabs.length !== 1 ? 's' : ''}
-                                  {' · '}{combo.pickCount} ligne{combo.pickCount !== 1 ? 's' : ''}
-                                  {' · '}Total : {fmt(combo.sum)}
+                                  {tr("institutions.subscriberCount", "{{count}} abonné(s)", { count: combo.numabs.length })}
+                                  {" · "}{tr("institutions.lineCount", "{{count}} ligne(s)", { count: combo.pickCount })}
+                                  {" · "}{tr("institutions.total", "Total")} : {fmt(combo.sum)}
                                 </p>
                               </div>
                               <button
@@ -2436,12 +2493,12 @@ export function CreancesInstitutionsView({
                                 {isExpanded ? (
                                   <>
                                     <ChevronDown className="rotate-180 transition-transform duration-200" size={12} />
-                                    Masquer les détails
+                                    {tr("institutions.hideDetails", "Masquer les détails")}
                                   </>
                                 ) : (
                                   <>
                                     <ChevronDown className="transition-transform duration-200" size={12} />
-                                    Afficher les détails
+                                    {tr("institutions.showDetails", "Afficher les détails")}
                                   </>
                                 )}
                               </button>
@@ -2453,11 +2510,11 @@ export function CreancesInstitutionsView({
                                   <thead>
                                     <tr className="text-[10px] uppercase text-[#475467] font-bold bg-[#F9FAFB]">
                                       <th className="text-left py-2 px-3 w-10">N°</th>
-                                      <th className="text-left py-2 px-3">Code abonné</th>
-                                      <th className="text-left py-2 px-3">Raison sociale</th>
-                                      <th className="text-left py-2 px-3">Institution</th>
-                                      <th className="text-left py-2 px-3">Période</th>
-                                      <th className="text-right py-2 px-3">Montant</th>
+                                      <th className="text-left py-2 px-3">{tr("institutions.subscriberCode", "Code abonné")}</th>
+                                      <th className="text-left py-2 px-3">{tr("institutions.companyName", "Raison sociale")}</th>
+                                      <th className="text-left py-2 px-3">{tr("institutions.institution", "Institution")}</th>
+                                      <th className="text-left py-2 px-3">{tr("institutions.period", "Période")}</th>
+                                      <th className="text-right py-2 px-3">{tr("institutions.amount", "Montant")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -2480,7 +2537,7 @@ export function CreancesInstitutionsView({
                                   <tfoot>
                                     <tr className="bg-[#F9FAFB] text-[#101828] font-black border-t-2 border-[#E4E7EC]">
                                       <td colSpan={5} className="py-2 px-3 text-right uppercase text-[10px] tracking-wide">
-                                        Total combinaison
+                                        {tr("institutions.combinationTotal", "Total combinaison")}
                                       </td>
                                       <td className="py-2 px-3 text-right text-rose-700 whitespace-nowrap">{fmt(combo.sum)}</td>
                                     </tr>
@@ -2494,13 +2551,13 @@ export function CreancesInstitutionsView({
                                 onClick={() => setSelectedNumabsInst(combo.numabs)}
                                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#101828] text-white rounded-xl text-xs font-black hover:bg-[#344054] transition-all active:scale-95"
                               >
-                                Appliquer cette sélection ({combo.numabs.length})
+                                {tr("institutions.applySelection", "Appliquer cette sélection")} ({combo.numabs.length})
                               </button>
                               <button
                                 onClick={() => handlePrintCombination(combo)}
                                 className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#D0D5DD] text-[#344054] rounded-xl text-xs font-black hover:bg-[#F9FAFB] hover:text-[#101828] transition-all active:scale-95"
                               >
-                                <Printer size={13} /> Imprimer la combinaison
+                                <Printer size={13} /> {tr("institutions.printCombination", "Imprimer la combinaison")}
                               </button>
                             </div>
                           </div>
@@ -2531,7 +2588,7 @@ export function CreancesInstitutionsView({
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
             <input
               type="text"
-              placeholder="Code inst., nom, abonné…"
+              placeholder={tr("institutions.searchPlaceholder", "Code inst., nom, abonné…")}
               value={search}
               onChange={e => { setSearch(e.target.value); setPage(1); }}
               className={inputCls}
@@ -2549,30 +2606,30 @@ export function CreancesInstitutionsView({
               onClick={handlePrintCreances}
               disabled={selectedRowsInst.length === 0 && flatRows.length === 0}
               className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-rose-50 text-rose-700 border border-rose-100 rounded-xl text-xs font-black hover:bg-rose-100 disabled:opacity-50 transition-all"
-              title="Imprimer avec les filtres appliqués"
+              title={tr("institutions.printWithFilters", "Imprimer avec les filtres appliqués")}
             >
-              <Printer size={13} /> Imprimer
+              <Printer size={13} /> {tr("institutions.print", "Imprimer")}
             </button>
             <button
               onClick={handlePrintQuarterlyCreances}
               disabled={selectedRowsInst.length === 0 && flatRows.length === 0}
               className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-brand-50 text-brand-700 border border-brand-100 rounded-xl text-xs font-black hover:bg-brand-100 disabled:opacity-50 transition-all"
-              title="Imprimer le tableau comparatif trimestriel sur 10 ans"
+              title={tr("institutions.printQuarterlyComparison", "Imprimer le tableau comparatif trimestriel sur 10 ans")}
             >
-              <Printer size={13} /> <span className="sm:hidden">Trimestres</span><span className="hidden sm:inline">Imprimer par Facture (Trimestres)</span>
+              <Printer size={13} /> <span className="sm:hidden">{tr("institutions.quarters", "Trimestres")}</span><span className="hidden sm:inline">{tr("institutions.printByInvoice", "Imprimer par Facture (Trimestres)")}</span>
             </button>
             <button
               onClick={loadData}
               className="inline-flex min-h-10 items-center px-3 sm:px-4 py-2 bg-white border border-[#E4E7EC] rounded-xl text-xs font-black text-[#475467] hover:bg-[#F9FAFB]"
             >
-              Actualiser
+              {tr("institutions.refresh", "Actualiser")}
             </button>
           </div>
         </div>
         <div className="px-4 sm:px-6 lg:px-8 py-4 border-b border-[#F2F4F7] bg-[#FAFBFC] grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-3">
           <div className="min-w-0">
             <MultiSelectDropdown
-              label="Code inst."
+              label={tr("institutions.institutionCode", "Code inst.")}
               options={filterOptions.codinstit}
               selected={filterCodInstit}
               onChange={vals => { setFilterCodInstit(vals); setPage(1); }}
@@ -2580,7 +2637,7 @@ export function CreancesInstitutionsView({
           </div>
           <div className="min-w-0">
             <MultiSelectDropdown
-              label="Institution"
+              label={tr("institutions.institution", "Institution")}
               options={filterOptions.institutions}
               selected={filterInstitution}
               onChange={vals => { setFilterInstitution(vals); setPage(1); }}
@@ -2588,7 +2645,7 @@ export function CreancesInstitutionsView({
           </div>
           <div className="min-w-0">
             <MultiSelectDropdown
-              label="Type"
+              label={tr("institutions.type", "Type")}
               options={filterOptions.types}
               selected={filterTypeAbonInst}
               onChange={vals => { setFilterTypeAbonInst(vals); setPage(1); }}
@@ -2596,7 +2653,7 @@ export function CreancesInstitutionsView({
           </div>
           <div className="min-w-0">
             <MultiSelectDropdown
-              label="État Cpt"
+              label={tr("institutions.accountStatus", "État Cpt")}
               options={filterOptions.etats}
               selected={filterEtatCptInst}
               onChange={vals => { setFilterEtatCptInst(vals); setPage(1); }}
@@ -2604,7 +2661,7 @@ export function CreancesInstitutionsView({
           </div>
           <div className="min-w-0 sm:col-span-2 xl:col-span-1">
             <MultiSelectDropdown
-              label="Tournée"
+              label={tr("institutions.tour", "Tournée")}
               options={filterOptions.tournees}
               selected={filterTourneeInst}
               onChange={vals => { setFilterTourneeInst(vals); setPage(1); }}
@@ -2615,19 +2672,19 @@ export function CreancesInstitutionsView({
         {dataLoading ? (
           <div className="flex items-center justify-center gap-3 py-20">
             <div className="spinner-premium" style={{ width: 32, height: 32 }} />
-            <p className="text-sm font-bold text-[#667085]">Calcul des créances institutions…</p>
+            <p className="text-sm font-bold text-[#667085]">{tr("institutions.calculatingClaims", "Calcul des créances institutions…")}</p>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center gap-3 py-16 px-8">
             <p className="text-sm font-bold text-rose-600 text-center">{error}</p>
             <button onClick={loadData} className="px-4 py-2 bg-rose-50 border border-rose-100 text-rose-600 rounded-xl text-xs font-bold">
-              Réessayer
+              {tr("institutions.retry", "Réessayer")}
             </button>
           </div>
         ) : groups.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-2">
             <Building2 size={32} className="text-[#D0D5DD]" />
-            <p className="text-sm font-black text-[#667085]">Aucune créance institutionnelle trouvée</p>
+            <p className="text-sm font-black text-[#667085]">{tr("institutions.noClaimsFound", "Aucune créance institutionnelle trouvée")}</p>
           </div>
         ) : (
           <>
@@ -2649,20 +2706,20 @@ export function CreancesInstitutionsView({
                         }}
                       />
                     </th>
-                    <SortTh label="Code Inst." col="codinstit" />
-                    <SortTh label="Institution" col="lib_instit" />
-                    <SortTh label="Code Abonné" col="numab" />
-                    <SortTh label="Raison sociale" col="raisoc" />
-                    <SortTh label="Adresse" col="adresse" />
-                    <SortTh label="Bloc" col="bloc" />
-                    <SortTh label="N° Dom" col="ndom" />
-                    <SortTh label="Type" col="type_abon" />
-                    <SortTh label="État Cpt" col="etat_cpt" />
-                    <SortTh label="N° Série" col="numser" />
-                    <SortTh label="Tournée" col="tournee" />
-                    <SortTh label="Fact." col="nombre_creance" />
-                    <SortTh label="Montant créance" col="montant_creance" />
-                    <SortTh label="Dernier paiement" col="derniere_date_paiement" />
+                    <SortTh label={tr("institutions.institutionCode", "Code Inst.")} col="codinstit" />
+                    <SortTh label={tr("institutions.institution", "Institution")} col="lib_instit" />
+                    <SortTh label={tr("institutions.subscriberCode", "Code Abonné")} col="numab" />
+                    <SortTh label={tr("institutions.companyName", "Raison sociale")} col="raisoc" />
+                    <SortTh label={tr("institutions.address", "Adresse")} col="adresse" />
+                    <SortTh label={tr("institutions.block", "Bloc")} col="bloc" />
+                    <SortTh label={tr("institutions.doorNumber", "N° Dom")} col="ndom" />
+                    <SortTh label={tr("institutions.type", "Type")} col="type_abon" />
+                    <SortTh label={tr("institutions.accountStatus", "État Cpt")} col="etat_cpt" />
+                    <SortTh label={tr("institutions.serialNumber", "N° Série")} col="numser" />
+                    <SortTh label={tr("institutions.tour", "Tournée")} col="tournee" />
+                    <SortTh label={tr("institutions.invoiceShort", "Fact.")} col="nombre_creance" />
+                    <SortTh label={tr("institutions.claimAmount", "Montant créance")} col="montant_creance" />
+                    <SortTh label={tr("institutions.lastPayment", "Dernier paiement")} col="derniere_date_paiement" />
                   </tr>
                 </thead>
                 <tbody>
@@ -2678,12 +2735,12 @@ export function CreancesInstitutionsView({
                           <td className="px-4 py-3 font-black text-brand-900 max-w-[220px]">
                             {g.lib_instit}
                             <span className="ml-2 text-[10px] font-bold text-brand-600">
-                              ({g.rows.length} abonné{g.rows.length !== 1 ? 's' : ''})
+                              ({tr("institutions.subscriberCount", "{{count}} abonné(s)", { count: g.rows.length })})
                             </span>
                           </td>
                           <td className="px-4 py-3" colSpan={9} />
                           <td className="px-4 py-3 text-center font-black text-brand-900">
-                            {gt.factures.toLocaleString('fr-FR')}
+                            {gt.factures.toLocaleString(i18n.language)}
                           </td>
                           <td className="px-4 py-3 text-right font-black text-rose-600 whitespace-nowrap">
                             {fmt(gt.montant)}
@@ -2725,9 +2782,12 @@ export function CreancesInstitutionsView({
                 <tfoot>
                   <tr className="bg-[#0F172A] text-white text-xs font-bold">
                     <td colSpan={12} className="px-4 py-3 uppercase tracking-wide">
-                      Total — {tableTotals.institutions} institutions · {tableTotals.count} abonnés
+                      {tr("institutions.tableTotals", "Total — {{institutions}} institutions · {{subscribers}} abonnés", {
+                        institutions: tableTotals.institutions,
+                        subscribers: tableTotals.count,
+                      })}
                     </td>
-                    <td className="px-4 py-3 text-center">{tableTotals.factures.toLocaleString('fr-FR')}</td>
+                    <td className="px-4 py-3 text-center">{tableTotals.factures.toLocaleString(i18n.language)}</td>
                     <td className="px-4 py-3 text-right text-rose-300 whitespace-nowrap">{fmt(tableTotals.montant)}</td>
                     <td className="px-4 py-3" />
                   </tr>
@@ -2737,16 +2797,20 @@ export function CreancesInstitutionsView({
             {totalPages > 1 && (
               <div className="pagination-footer px-4 py-4 sm:px-8 border-t border-[#F2F4F7] bg-[#F9FAFB]">
                 <p className="text-xs font-bold text-[#667085]">
-                  Page {safePage} / {totalPages} · {pagedGroups.length} institutions affichées
+                  {tr("institutions.paginationStatus", "Page {{page}} / {{pages}} · {{count}} institutions affichées", {
+                    page: safePage,
+                    pages: totalPages,
+                    count: pagedGroups.length,
+                  })}
                 </p>
                 <div className="pagination-controls">
                   <button disabled={safePage <= 1} onClick={() => setPage(p => p - 1)}
                     className="px-3.5 py-2 rounded-xl text-xs font-black border border-[#E4E7EC] bg-white disabled:opacity-40">
-                    ← Préc.
+                    ← {tr("institutions.previous", "Préc.")}
                   </button>
                   <button disabled={safePage >= totalPages} onClick={() => setPage(p => p + 1)}
                     className="px-3.5 py-2 rounded-xl text-xs font-black border border-[#E4E7EC] bg-white disabled:opacity-40">
-                    Suiv. →
+                    {tr("institutions.next", "Suiv.")} →
                   </button>
                 </div>
               </div>

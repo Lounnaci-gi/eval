@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 
 export type NetworkSubscriber = {
   numab: string;
@@ -56,11 +58,11 @@ const ZOOM_LEVEL_THRESHOLDS = {
   type_abonne: 2.2,
   abonne: 3.45,
 };
-const LEVEL_LABELS: Record<SceneLevel, string> = {
-  commune: "Communes",
-  tournee: "Tournées",
-  type_abonne: "Types d’abonnés",
-  abonne: "Abonnés",
+const LEVEL_KEYS: Record<SceneLevel, string> = {
+  commune: "communes",
+  tournee: "tours",
+  type_abonne: "subscriberTypes",
+  abonne: "subscribers",
 };
 const METER_COLORS: Record<MeterStatus, THREE.Color> = {
   en_marche: new THREE.Color("#4ade80"),
@@ -75,12 +77,12 @@ const INVOICE_COLORS: Record<InvoiceStatus, THREE.Color> = {
   inconnue: new THREE.Color("#94a3b8"),
 };
 const TYPE_PALETTE = ["#a78bfa", "#38bdf8", "#2dd4bf", "#f472b6", "#fbbf24", "#60a5fa"];
-const STATUS_LABELS: Record<MeterStatus, string> = {
-  en_marche: "En marche",
-  a_arret: "À l’arrêt",
-  resilie: "Résilié",
-  non_branche: "Non branché",
-  inconnu: "Inconnu",
+const STATUS_KEYS: Record<MeterStatus, string> = {
+  en_marche: "running",
+  a_arret: "stopped",
+  resilie: "cancelled",
+  non_branche: "unconnected",
+  inconnu: "unknown",
 };
 
 function hashString(value: string) {
@@ -150,7 +152,7 @@ function spherePoint(seed: number, radius: number): Point3 {
   return [Math.cos(angle) * ring * distance, z * distance, Math.sin(angle) * ring * distance];
 }
 
-function createSceneGraph(subscribers: NetworkSubscriber[]): SceneGraph {
+function createSceneGraph(subscribers: NetworkSubscriber[], noTourLabel: string): SceneGraph {
   const communes = new Map<string, HierarchyNode>();
   const tournees = new Map<string, HierarchyNode>();
   const types = new Map<string, HierarchyNode>();
@@ -175,7 +177,7 @@ function createSceneGraph(subscribers: NetworkSubscriber[]): SceneGraph {
     const tourneeId = `tournee:${communeKey}:${tourneeKey}`;
     const tournee = tournees.get(tourneeId) ?? {
       id: tourneeId,
-      label: subscriber.tournee || "Sans tournée",
+      label: subscriber.tournee || noTourLabel,
       level: "tournee" as const,
       parentId: communeId,
       position: [0, 0, 0] as Point3,
@@ -465,10 +467,11 @@ function statusSummary(members: NetworkSubscriber[]) {
 }
 
 function DetailCard({ entity }: { entity: SelectedEntity | null }) {
+  const { t, i18n } = useTranslation();
   if (!entity) {
     return (
       <div className="rounded-xl border border-sky-300/15 bg-slate-950/65 p-4 text-sm text-slate-400">
-        Sélectionnez une particule pour afficher ses informations.
+        {t("subscriberNetworkScene.selectParticle")}
       </div>
     );
   }
@@ -477,19 +480,19 @@ function DetailCard({ entity }: { entity: SelectedEntity | null }) {
     return (
       <div className="space-y-3 rounded-xl border border-sky-300/20 bg-slate-950/75 p-4 text-sm shadow-xl shadow-sky-950/20 backdrop-blur-md">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">Abonné</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">{t("subscriberNetworkScene.subscribers")}</p>
           <h4 className="mt-1 break-words font-bold text-slate-100">{subscriber.raison_sociale || subscriber.name}</h4>
           <p className="mt-1 text-xs text-slate-400">N° {subscriber.numab}</p>
         </div>
         <dl className="space-y-2 border-t border-white/10 pt-3 text-xs">
-          <DetailRow label="Commune" value={subscriber.commune} />
-          <DetailRow label="Tournée" value={subscriber.tournee || "Sans tournée"} />
-          <DetailRow label="Type" value={subscriber.type_abonne || subscriber.typabon || "Inconnu"} />
-          <DetailRow label="Adresse" value={`${subscriber.adresse || ""} ${subscriber.ndom || ""} ${subscriber.bloc || ""}`.trim() || "—"} />
-          <DetailRow label="Compteur" value={subscriber.etat_label || STATUS_LABELS[meterStatus(subscriber)]} />
-          <DetailRow label="Facture" value={invoiceStatus(subscriber) === "payee" ? "Payée" : invoiceStatus(subscriber) === "impayee" ? "Impayée" : "Inconnue"} />
-          <DetailRow label="Dernière facture" value={subscriber.date_derniere_facture || "—"} />
-          <DetailRow label="Dernier paiement" value={subscriber.date_dernier_paiement || "—"} />
+          <DetailRow label={t("subscriberNetworkScene.commune")} value={subscriber.commune} />
+          <DetailRow label={t("subscriberNetworkScene.tour")} value={subscriber.tournee || t("subscriberNetworkScene.noTour")} />
+          <DetailRow label={t("subscriberNetworkScene.type")} value={subscriber.type_abonne || subscriber.typabon || t("subscriberNetworkScene.unknown")} />
+          <DetailRow label={t("subscriberNetworkScene.address")} value={`${subscriber.adresse || ""} ${subscriber.ndom || ""} ${subscriber.bloc || ""}`.trim() || "—"} />
+          <DetailRow label={t("subscriberNetworkScene.meter")} value={t(`subscriberNetworkScene.status.${STATUS_KEYS[meterStatus(subscriber)]}`)} />
+          <DetailRow label={t("subscriberNetworkScene.invoice")} value={t(`subscriberNetworkScene.invoiceStatus.${invoiceStatus(subscriber)}`)} />
+          <DetailRow label={t("subscriberNetworkScene.lastInvoice")} value={subscriber.date_derniere_facture || "—"} />
+          <DetailRow label={t("subscriberNetworkScene.lastPayment")} value={subscriber.date_dernier_paiement || "—"} />
         </dl>
       </div>
     );
@@ -499,19 +502,19 @@ function DetailCard({ entity }: { entity: SelectedEntity | null }) {
     <div className="space-y-3 rounded-xl border border-sky-300/20 bg-slate-950/75 p-4 text-sm shadow-xl shadow-sky-950/20 backdrop-blur-md">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">
-          {LEVEL_LABELS[entity.level]}
+          {t(`subscriberNetworkScene.level.${LEVEL_KEYS[entity.level]}`)}
         </p>
         <h4 className="mt-1 break-words font-bold text-slate-100">{entity.label}</h4>
         <p className="mt-1 text-xs text-slate-400">
-          {entity.members.length.toLocaleString("fr-FR")} abonnés
+          {t("subscriberNetworkScene.memberCount", { count: entity.members.length.toLocaleString(i18n.language) })}
         </p>
       </div>
       <div className="space-y-2 border-t border-white/10 pt-3 text-xs">
         {Object.entries(summary.meter).filter(([, count]) => count > 0).map(([status, count]) => (
-          <DetailRow key={status} label={STATUS_LABELS[status as MeterStatus]} value={count.toLocaleString("fr-FR")} />
+          <DetailRow key={status} label={t(`subscriberNetworkScene.status.${STATUS_KEYS[status as MeterStatus]}`)} value={count.toLocaleString(i18n.language)} />
         ))}
-        <DetailRow label="Factures payées" value={summary.paid.toLocaleString("fr-FR")} />
-        <DetailRow label="Factures impayées" value={summary.unpaid.toLocaleString("fr-FR")} />
+        <DetailRow label={t("subscriberNetworkScene.paidInvoices")} value={summary.paid.toLocaleString(i18n.language)} />
+        <DetailRow label={t("subscriberNetworkScene.unpaidInvoices")} value={summary.unpaid.toLocaleString(i18n.language)} />
       </div>
     </div>
   );
@@ -527,6 +530,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export function SubscriberNetworkScene3D({ subscribers }: { subscribers: NetworkSubscriber[] }) {
+  const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const navigateRef = useRef<(level: SceneLevel, focus?: HierarchyNode | null) => void>(() => {});
@@ -540,7 +544,10 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
   const [searchError, setSearchError] = useState("");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
-  const graph = useMemo(() => createSceneGraph(subscribers), [subscribers]);
+  const graph = useMemo(
+    () => createSceneGraph(subscribers, t("subscriberNetworkScene.noTour")),
+    [subscribers, t],
+  );
   const colorModeRef = useRef<ColorMode>(colorMode);
   const viewStateRef = useRef({ activeLevel, selectedPath });
 
@@ -588,7 +595,7 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
     renderer.domElement.className = "absolute inset-0 h-full w-full touch-none";
-    renderer.domElement.setAttribute("aria-label", "Amas stellaire 3D des abonnés");
+    renderer.domElement.setAttribute("aria-label", t("subscriberNetworkScene.canvasLabel"));
     host.appendChild(renderer.domElement);
     rendererCanvasRef.current = renderer.domElement;
 
@@ -743,7 +750,7 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
     searchRef.current = (rawQuery) => {
       const query = normalizedSearch(rawQuery);
       if (!query) {
-        setSearchError("Saisissez une commune, une tournée ou une raison sociale.");
+        setSearchError(t("subscriberNetworkScene.searchRequired"));
         return;
       }
 
@@ -786,7 +793,7 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
         }
       }
 
-      setSearchError("Aucun résultat trouvé.");
+      setSearchError(t("subscriberNetworkScene.noSearchResults"));
     };
 
     const setHierarchyFromCamera = (now: number) => {
@@ -880,7 +887,7 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
         ? hit.entity.label
         : hit.entity.raison_sociale || hit.entity.name;
       const count = "members" in hit.entity ? hit.entity.members.length : 1;
-      setHoverLabel(`${label} · ${count.toLocaleString("fr-FR")} abonné${count > 1 ? "s" : ""}`);
+      setHoverLabel(t("subscriberNetworkScene.hoverCount", { label, count: count.toLocaleString(i18n.language) }));
     };
     const onPointerDown = (event: PointerEvent) => {
       lastPointerDown = { x: event.clientX, y: event.clientY };
@@ -987,7 +994,7 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
       navigateRef.current = () => {};
       searchRef.current = () => {};
     };
-  }, [graph, setPathFor, subscribers]);
+  }, [graph, i18n.language, setPathFor, subscribers, t]);
 
   const breadcrumbs = selectedPath;
   const totalCounts = useMemo(() => ({
@@ -1007,19 +1014,19 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
       <div ref={hostRef} className="absolute inset-0" />
       {!sceneReady && !webglUnavailable && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-[#030712] text-sm font-medium text-sky-200/80">
-          Initialisation de l’amas stellaire…
+          {t("subscriberNetworkScene.initializing")}
         </div>
       )}
       {webglUnavailable && (
         <div role="alert" className="absolute inset-0 z-30 grid place-items-center bg-slate-950 p-6 text-center text-sm text-rose-200">
-          Cette visualisation 3D nécessite un navigateur compatible WebGL.
+          {t("subscriberNetworkScene.webglUnavailable")}
         </div>
       )}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-3 bg-gradient-to-b from-slate-950/90 to-transparent p-4 sm:p-5">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-sky-300">HydroPilot · Réseau de distribution</p>
-          <h3 className="mt-1 text-lg font-black text-white sm:text-xl">Amas globulaire des abonnés</h3>
-          <p className="mt-1 text-xs text-slate-300">{subscribers.length.toLocaleString("fr-FR")} étoiles de données · {LEVEL_LABELS[activeLevel]}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-sky-300">{t("subscriberNetworkScene.brandSubtitle")}</p>
+          <h3 className="mt-1 text-lg font-black text-white sm:text-xl">{t("subscriberNetworkScene.title")}</h3>
+          <p className="mt-1 text-xs text-slate-300">{t("subscriberNetworkScene.dataPoints", { count: subscribers.length.toLocaleString(i18n.language), level: t(`subscriberNetworkScene.level.${LEVEL_KEYS[activeLevel]}`) })}</p>
         </div>
         <div className="pointer-events-auto flex max-w-full flex-col items-end gap-2">
           <form
@@ -1030,18 +1037,18 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
             className="flex w-[min(360px,calc(100vw-40px))] gap-1 rounded-xl border border-white/10 bg-slate-950/75 p-1.5 backdrop-blur"
           >
             <input
-              aria-label="Rechercher une commune, une tournée ou un abonné"
+              aria-label={t("subscriberNetworkScene.searchLabel")}
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Commune, tournée, raison sociale…"
+              placeholder={t("subscriberNetworkScene.searchPlaceholder")}
               className="min-w-0 flex-1 bg-transparent px-2 text-xs text-white outline-none placeholder:text-slate-500"
             />
             <button type="submit" className="rounded-lg bg-sky-300/15 px-3 py-1 text-xs font-bold text-sky-100 hover:bg-sky-300/25">
-              Rechercher
+              {t("subscriberNetworkScene.search")}
             </button>
           </form>
           <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-xl border border-white/10 bg-slate-950/75 p-1.5 backdrop-blur">
-            <BreadcrumbButton label="Communes" active={activeLevel === "commune"} onClick={() => navigateRef.current("commune")} />
+            <BreadcrumbButton label={t("subscriberNetworkScene.level.communes")} active={activeLevel === "commune"} onClick={() => navigateRef.current("commune")} />
             {breadcrumbs.map((node) => {
               const level: SceneLevel = node.level === "commune" ? "tournee" : node.level === "tournee" ? "type_abonne" : "abonne";
               return (
@@ -1060,19 +1067,19 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
       <aside className="pointer-events-none absolute right-3 top-28 z-10 w-[min(290px,calc(100%-24px))] sm:right-4 sm:top-24">
         <div className="pointer-events-auto space-y-3 rounded-2xl border border-sky-300/20 bg-slate-950/75 p-3 shadow-xl shadow-sky-950/30 backdrop-blur-md sm:p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">Panneau de mission</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">{t("subscriberNetworkScene.missionPanel")}</p>
             <span className="rounded-full border border-sky-300/20 px-2 py-1 text-[9px] text-slate-300">
               {activeLevel === "commune" ? totalCounts.communes
                 : activeLevel === "tournee" ? selectedPath[0]?.members.length
                   : activeLevel === "type_abonne" ? selectedPath[1]?.members.length
-                    : selectedPath[2]?.members.length ?? 0} éléments
+                    : selectedPath[2]?.members.length ?? 0} {t("subscriberNetworkScene.items")}
             </span>
           </div>
           <DetailCard entity={selectedEntity} />
           {activeLevel === "abonne" && (
             <div className="flex gap-1 rounded-lg bg-slate-900 p-1">
-              <ColorModeButton active={colorMode === "compteur"} onClick={() => changeColorMode("compteur")}>Compteur</ColorModeButton>
-              <ColorModeButton active={colorMode === "facture"} onClick={() => changeColorMode("facture")}>Facture</ColorModeButton>
+              <ColorModeButton active={colorMode === "compteur"} onClick={() => changeColorMode("compteur")}>{t("subscriberNetworkScene.meter")}</ColorModeButton>
+              <ColorModeButton active={colorMode === "facture"} onClick={() => changeColorMode("facture")}>{t("subscriberNetworkScene.invoice")}</ColorModeButton>
             </div>
           )}
         </div>
@@ -1086,26 +1093,26 @@ export function SubscriberNetworkScene3D({ subscribers }: { subscribers: Network
         <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[10px] text-slate-200">
           {activeLevel === "abonne" ? (
             colorMode === "compteur"
-              ? (Object.entries(STATUS_LABELS) as [MeterStatus, string][]).map(([status, label]) => (
-                <LegendItem key={status} color={`#${METER_COLORS[status].getHexString()}`} label={label} />
+              ? (Object.entries(STATUS_KEYS) as [MeterStatus, string][]).map(([status, key]) => (
+                <LegendItem key={status} color={`#${METER_COLORS[status].getHexString()}`} label={t(`subscriberNetworkScene.status.${key}`)} />
               ))
               : (
                 <>
-                  <LegendItem color="#4ade80" label="Facture payée" />
-                  <LegendItem color="#fb7185" label="Facture impayée" />
-                  <LegendItem color="#94a3b8" label="Statut inconnu" />
+                  <LegendItem color="#4ade80" label={t("subscriberNetworkScene.paidInvoice")} />
+                  <LegendItem color="#fb7185" label={t("subscriberNetworkScene.unpaidInvoice")} />
+                  <LegendItem color="#94a3b8" label={t("subscriberNetworkScene.unknownStatus")} />
                 </>
               )
           ) : (
             <>
-              <LegendItem color="#7dd3fc" label="Communes" />
-              <LegendItem color="#2dd4bf" label="Tournées" />
-              <LegendItem color="#a78bfa" label="Types d’abonnés" />
-              <LegendItem color="#fbbf24" label="Abonnés" />
+              <LegendItem color="#7dd3fc" label={t("subscriberNetworkScene.level.communes")} />
+              <LegendItem color="#2dd4bf" label={t("subscriberNetworkScene.level.tours")} />
+              <LegendItem color="#a78bfa" label={t("subscriberNetworkScene.level.subscriberTypes")} />
+              <LegendItem color="#fbbf24" label={t("subscriberNetworkScene.level.subscribers")} />
             </>
           )}
         </div>
-        <p className="text-[10px] text-slate-400">Molette : plongée · Glisser : orbiter · Clic sur un amas : explorer</p>
+        <p className="text-[10px] text-slate-400">{t("subscriberNetworkScene.controls")}</p>
       </footer>
     </div>
   );

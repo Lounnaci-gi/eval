@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Crosshair, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { BackButton } from "./ui";
 import { apiUrlObject } from "../lib/api";
+import "../../lib/i18n";
 
 type SubscriberTerrainPoint = {
   id?: string;
@@ -17,6 +19,7 @@ type SubscriberTerrainPoint = {
 };
 
 export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTerrainPoint[]; secteur?: string }) {
+  const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hoveredPoint, setHoveredPoint] = useState<SubscriberTerrainPoint | null>(null);
@@ -39,7 +42,7 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
 
   const loadTournees = useCallback(async (commune: SubscriberTerrainPoint) => {
     if (!commune.id) {
-      setDrilldownError("Le code de cette commune est indisponible.");
+      setDrilldownError(t("subscriberTerrain.missingCommuneCode"));
       drillTriggeredRef.current = false;
       return;
     }
@@ -51,13 +54,13 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
       url.searchParams.set("commune", commune.id);
       if (secteur) url.searchParams.set("secteur", secteur);
       const response = await fetch(url.toString(), { credentials: "include" });
-      if (!response.ok) throw new Error("Impossible de charger les abonnés de cette commune.");
+      if (!response.ok) throw new Error(t("subscriberTerrain.loadError"));
       const subscribers = await response.json();
-      if (!Array.isArray(subscribers)) throw new Error("La réponse des abonnés est invalide.");
+      if (!Array.isArray(subscribers)) throw new Error(t("subscriberTerrain.invalidResponse"));
 
       const counts = new Map<string, SubscriberTerrainPoint>();
       for (const subscriber of subscribers) {
-        const tournee = String(subscriber.tournee ?? "").trim() || "Sans tournée";
+        const tournee = String(subscriber.tournee ?? "").trim() || t("subscriberTerrain.noTour");
         const point = counts.get(tournee) ?? {
           id: tournee,
           name: tournee,
@@ -79,12 +82,13 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
       hoveredPointRef.current = null;
       setSelectedCommune(null);
     } catch (error) {
-      setDrilldownError(error instanceof Error ? error.message : "Erreur lors du chargement des tournées.");
+      console.error("Failed to load subscriber tours.", error);
+      setDrilldownError(error instanceof Error ? error.message : t("subscriberTerrain.tourLoadError"));
       drillTriggeredRef.current = false;
     } finally {
       setDrilldownLoading(false);
     }
-  }, [secteur]);
+  }, [secteur, t]);
 
   useEffect(() => {
     loadTourneesRef.current = (commune) => { void loadTournees(commune); };
@@ -123,7 +127,7 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.domElement.className = "absolute inset-0 h-full w-full touch-none";
-    renderer.domElement.setAttribute("aria-label", "Relief 3D des abonnés par commune");
+    renderer.domElement.setAttribute("aria-label", t("subscriberTerrain.canvasLabel"));
     host.appendChild(renderer.domElement);
 
     const length = Math.max(38, points.length * 4.5);
@@ -413,19 +417,19 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
       renderer.domElement.remove();
       setSceneReady(false);
     };
-  }, [drilldown, points, pointsKey]);
+  }, [drilldown, points, pointsKey, t]);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-[#d7e4df] bg-white shadow-sm">
       <div className="flex flex-col gap-4 border-b border-[#e8efec] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
-          <h3 className="mt-1 text-xl font-black text-[#163b32]">Relief des abonnés</h3>
+          <h3 className="mt-1 text-xl font-black text-[#163b32]">{t("subscriberTerrain.title")}</h3>
           <p className="mt-1 text-sm text-[#60766e]">
             {drilldown
-              ? `Tournées de ${drilldown.commune.name} · ${points.length} tournée${points.length === 1 ? "" : "s"}`
+              ? t("subscriberTerrain.toursForCommune", { commune: drilldown.commune.name, count: points.length })
               : selectedCommune
-                ? `Commune ciblée : ${selectedCommune.name}`
-                : "Chaque sommet représente une commune · hauteur proportionnelle au nombre d’abonnés"}
+                ? t("subscriberTerrain.selectedCommune", { commune: selectedCommune.name })
+                : t("subscriberTerrain.description")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -433,18 +437,18 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
             <BackButton
               onClick={returnToCommunes}
               className="mb-0 shrink-0"
-              title="Retour aux communes"
-              ariaLabel="Retour aux communes"
+              title={t("subscriberTerrain.backToCommunes")}
+              ariaLabel={t("subscriberTerrain.backToCommunes")}
             >
-              Communes
+              {t("subscriberTerrain.communes")}
             </BackButton>
           )}
           <button
             type="button"
             onClick={() => adjustZoomRef.current(false)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#d7e4df] text-[#244d42] transition-colors hover:bg-[#eff6f2]"
-            title="Zoomer en arrière"
-            aria-label="Zoomer en arrière"
+            title={t("subscriberTerrain.zoomOut")}
+            aria-label={t("subscriberTerrain.zoomOut")}
           >
             <ZoomOut size={16} />
           </button>
@@ -452,8 +456,8 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
             type="button"
             onClick={() => adjustZoomRef.current(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#d7e4df] text-[#244d42] transition-colors hover:bg-[#eff6f2]"
-            title="Zoomer en avant"
-            aria-label="Zoomer en avant"
+            title={t("subscriberTerrain.zoomIn")}
+            aria-label={t("subscriberTerrain.zoomIn")}
           >
             <ZoomIn size={16} />
           </button>
@@ -461,18 +465,18 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
             type="button"
             onClick={() => setIsPlaying((playing) => !playing)}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d7e4df] px-3 text-sm font-bold text-[#244d42] transition-colors hover:bg-[#eff6f2]"
-            title={isPlaying ? "Mettre la rotation automatique en pause" : "Activer la rotation automatique"}
-            aria-label={isPlaying ? "Mettre la rotation automatique en pause" : "Activer la rotation automatique"}
+            title={isPlaying ? t("subscriberTerrain.pauseRotation") : t("subscriberTerrain.startRotation")}
+            aria-label={isPlaying ? t("subscriberTerrain.pauseRotation") : t("subscriberTerrain.startRotation")}
           >
             {isPlaying ? <Pause size={15} /> : <Play size={15} />}
-            {isPlaying ? "Pause" : "Reprendre"}
+            {isPlaying ? t("subscriberTerrain.pause") : t("subscriberTerrain.resume")}
           </button>
           <button
             type="button"
             onClick={() => resetViewRef.current()}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#d7e4df] text-[#244d42] transition-colors hover:bg-[#eff6f2]"
-            title="Réinitialiser la vue"
-            aria-label="Réinitialiser la vue"
+            title={t("subscriberTerrain.resetView")}
+            aria-label={t("subscriberTerrain.resetView")}
           >
             <Crosshair size={16} />
           </button>
@@ -482,15 +486,15 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
       {points.length === 0 ? (
         <p className="p-8 text-center text-sm font-medium text-[#667085]">
           {drilldownLoading
-            ? "Chargement des tournées…"
+            ? t("subscriberTerrain.loadingTours")
             : drilldownError
               ? drilldownError
               : drilldown
-                ? "Aucune tournée trouvée pour cette commune."
-                : "Aucune donnée disponible par commune."}
+                ? t("subscriberTerrain.noTours")
+                : t("subscriberTerrain.noCommuneData")}
         </p>
       ) : webglUnavailable ? (
-        <p role="alert" className="p-8 text-center text-sm font-medium text-[#667085]">La visualisation 3D nécessite un navigateur compatible WebGL.</p>
+        <p role="alert" className="p-8 text-center text-sm font-medium text-[#667085]">{t("subscriberTerrain.webglUnavailable")}</p>
       ) : (
         <div className="subscriber-terrain-viewport relative h-[360px] overflow-hidden bg-[#b9d7cf] sm:h-[460px]">
           <div ref={hostRef} className="absolute inset-0" />
@@ -501,11 +505,11 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
           {(drilldownLoading || drilldownError) && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#173a32]/20 p-4 backdrop-blur-[2px] transition-opacity duration-300">
               <div className="rounded-xl border border-white/70 bg-white/95 px-5 py-3 text-center text-sm font-semibold text-[#244d42] shadow-xl">
-                {drilldownLoading ? "Chargement des tournées…" : (
+                {drilldownLoading ? t("subscriberTerrain.loadingTours") : (
                   <>
                     <p role="alert" className="text-rose-700">{drilldownError}</p>
                     <BackButton onClick={returnToCommunes} className="mt-2 mb-0">
-                      Retour aux communes
+                      {t("subscriberTerrain.backToCommunes")}
                     </BackButton>
                   </>
                 )}
@@ -514,26 +518,26 @@ export function SubscriberTerrain3D({ data, secteur = "" }: { data: SubscriberTe
           )}
           <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-white/50 bg-[#173a32]/80 px-3 py-2 text-white shadow-lg backdrop-blur-sm sm:left-6 sm:top-6">
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#b8d7c9]">
-              {drilldown ? "Tournée survolée" : "Commune survolée"}
+              {drilldown ? t("subscriberTerrain.hoveredTour") : t("subscriberTerrain.hoveredCommune")}
             </p>
-            <p className="mt-0.5 text-sm font-bold">{hoveredPoint?.name ?? (drilldown ? drilldown.commune.name : "Vue d’ensemble")}</p>
+            <p className="mt-0.5 text-sm font-bold">{hoveredPoint?.name ?? (drilldown ? drilldown.commune.name : t("subscriberTerrain.overview"))}</p>
           </div>
           <div className="pointer-events-none absolute right-4 top-4 rounded-lg border border-white/50 bg-[#173a32]/80 px-3 py-2 text-right text-white shadow-lg backdrop-blur-sm sm:right-6 sm:top-6">
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#b8d7c9]">{drilldown ? "Tournées" : "Communes"}</p>
-            <p className="mt-0.5 text-sm font-bold">{points.length.toLocaleString("fr-FR")}</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#b8d7c9]">{drilldown ? t("subscriberTerrain.tours") : t("subscriberTerrain.communes")}</p>
+            <p className="mt-0.5 text-sm font-bold">{points.length.toLocaleString(i18n.language)}</p>
           </div>
           <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/50 bg-[#173a32]/80 px-3 py-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm sm:bottom-6">
-            <span className="sm:hidden">1 doigt : pivoter et incliner · 2 doigts : déplacer et zoomer</span>
-            <span className="hidden sm:inline">Glisser : pivoter et incliner · clic droit + glisser : déplacer · molette : zoomer vers le curseur</span>
+            <span className="sm:hidden">{t("subscriberTerrain.touchControls")}</span>
+            <span className="hidden sm:inline">{t("subscriberTerrain.mouseControls")}</span>
           </p>
           {hoveredPoint && (
             <div className="pointer-events-none absolute bottom-4 left-4 max-w-[calc(100%-2rem)] rounded-lg border border-white/60 bg-white/95 px-4 py-3 text-[#163b32] shadow-xl sm:bottom-6 sm:left-6">
               <p className="truncate text-sm font-black">{hoveredPoint.name}</p>
               <p className="mt-1 text-xs font-medium text-[#60766e]">
-                <strong className="text-[#176b58]">{hoveredPoint.total.toLocaleString("fr-FR")}</strong> abonnés
-                <span className="mx-1.5">·</span>{hoveredPoint.active.toLocaleString("fr-FR")} actifs
-                {hoveredPoint.forfait != null && <><span className="mx-1.5">·</span>{hoveredPoint.forfait.toLocaleString("fr-FR")} forfaits</>}
-                <span className="mx-1.5">·</span>{hoveredPoint.resigned.toLocaleString("fr-FR")} résiliés
+                <strong className="text-[#176b58]">{hoveredPoint.total.toLocaleString(i18n.language)}</strong> {t("subscriberTerrain.subscribers")}
+                <span className="mx-1.5">·</span>{hoveredPoint.active.toLocaleString(i18n.language)} {t("subscriberTerrain.active")}
+                {hoveredPoint.forfait != null && <><span className="mx-1.5">·</span>{hoveredPoint.forfait.toLocaleString(i18n.language)} {t("subscriberTerrain.plans")}</>}
+                <span className="mx-1.5">·</span>{hoveredPoint.resigned.toLocaleString(i18n.language)} {t("subscriberTerrain.cancelled")}
               </p>
             </div>
           )}

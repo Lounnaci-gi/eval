@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import {
   CheckCircle,
   Check,
@@ -93,6 +94,33 @@ export function DossierJuridiquePanel({
   onClose,
   abonne,
 }: DossierJuridiquePanelProps) {
+  const { t, i18n } = useTranslation();
+  const tr = (key: string, defaultValue: string) =>
+    t(`legalService.${key}`, { defaultValue });
+  const dateLocale = i18n.language === "ar" ? "ar-DZ" : "fr-FR";
+  const translateStage = (value: string) => {
+    const labels: Record<string, [string, string]> = {
+      Actif: ["active", "Actif"],
+      Suspendu: ["suspended", "Suspendu"],
+      Décédé: ["deceased", "Décédé"],
+      Héritier: ["heir", "Héritier"],
+      Amiable: ["amicable", "Amiable"],
+      "Procédures d'exécution de l'arrêt": ["executionProceedings", "Procédures d'exécution de l'arrêt"],
+      "Transmis Huissier": ["transmittedToBailiff", "Transmis Huissier"],
+      "Enregistrement du dossier au tribunal": ["courtRegistrationStep", "Enregistrement du dossier au tribunal"],
+      "Échéancier accordé": ["installmentGranted", "Échéancier accordé"],
+      "Dernière mise en demeure avant les poursuites judiciaires": ["lastFormalNotice", "Dernière mise en demeure avant les poursuites judiciaires"],
+      "Jugement définitif": ["finalJudgment", "Jugement définitif"],
+      "Prononcé d'un jugement de première instance": ["firstInstanceJudgment", "Prononcé d'un jugement de première instance"],
+      "Notification du jugement": ["judgmentNotification", "Notification du jugement"],
+      "Appel du jugement": ["judgmentAppeal", "Appel du jugement"],
+      "Dossier en délibéré (Appel)": ["appealCaseUnderDeliberation", "Dossier en délibéré (Appel)"],
+      "Rendu de l'arrêt": ["rulingDelivered", "Rendu de l'arrêt"],
+      "Notification de l'arrêt": ["rulingNotification", "Notification de l'arrêt"],
+    };
+    const entry = labels[value];
+    return entry ? tr(entry[0], entry[1]) : value;
+  };
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [motifError, setMotifError] = useState("");
@@ -295,8 +323,8 @@ export function DossierJuridiquePanel({
 
   const handleSave = async () => {
     if (dossier.statut_abonne === "Suspendu" && !dossier.motif.trim()) {
-      setMotifError("Veuillez préciser le motif de suspension.");
-      void showAlert("Veuillez fournir un motif pour un dossier suspendu.", {
+      setMotifError(tr("suspensionReasonRequired", "Veuillez préciser le motif de suspension."));
+      void showAlert(tr("suspendedDossierReasonRequired", "Veuillez fournir un motif pour un dossier suspendu."), {
         icon: "warning",
       });
       return;
@@ -318,10 +346,10 @@ export function DossierJuridiquePanel({
           }),
         },
       );
-      void showAlert("Dossier mis à jour avec succès", { icon: "success" });
+      void showAlert(tr("dossierSaved", "Dossier mis à jour avec succès"), { icon: "success" });
       onClose();
     } catch {
-      void showAlert("Erreur lors de la sauvegarde.", { icon: "error" });
+      void showAlert(tr("saveError", "Erreur lors de la sauvegarde."), { icon: "error" });
     } finally {
       setSaving(false);
     }
@@ -339,16 +367,16 @@ export function DossierJuridiquePanel({
     }, 0);
 
     const formatAmount = (value: number) =>
-      value.toLocaleString("fr-FR", {
+      value.toLocaleString(i18n.language === "ar" ? "ar-DZ" : "fr-FR", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
 
     const htmlContent = `<!DOCTYPE html>
-      <html lang="fr">
+      <html lang="${i18n.language}" dir="${i18n.language === "ar" ? "rtl" : "ltr"}">
         <head>
           <meta charset="UTF-8" />
-          <title>Échéancier - Abonné ${escapeHtml(abonne.numab)}</title>
+          <title>${tr("installmentSchedule", "Échéancier")} - ${tr("subscriber", "Abonné")} ${escapeHtml(abonne.numab)}</title>
           <style>
             @page { size: A4 portrait; margin: 10mm; }
             html, body { width: 190mm; height: 277mm; margin: 0; padding: 0; }
@@ -385,27 +413,27 @@ export function DossierJuridiquePanel({
             <div style="display:flex;align-items:center;gap:14px;">
               <img src="${window.location.origin}/ade.png" alt="ADE" style="height:48px;width:auto;object-fit:contain;" onerror="this.style.display='none'" />
               <div>
-                <div style="font-size:14px;font-weight:900;color:#0f172a;">ADE - Algérienne des Eaux</div>
-                <div style="font-size:11px;color:#475569;letter-spacing:0.08em;">${abonne.nom_secteur ? `Centre : ${escapeHtml(abonne.nom_secteur)}` : abonne.code_secteur ? `Centre : ${escapeHtml(abonne.code_secteur)}` : ""}</div>
+                <div style="font-size:14px;font-weight:900;color:#0f172a;">${tr("adeFullName", "ADE - Algérienne des Eaux")}</div>
+                <div style="font-size:11px;color:#475569;letter-spacing:0.08em;">${abonne.nom_secteur ? `${tr("center", "Centre")} : ${escapeHtml(abonne.nom_secteur)}` : abonne.code_secteur ? `${tr("center", "Centre")} : ${escapeHtml(abonne.code_secteur)}` : ""}</div>
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:20px;font-weight:900;color:#0f172a;">Échéancier</div>
-              <div style="font-size:12px;color:#475569;">Abonné ${escapeHtml(abonne.numab)}</div>
-              <div style="font-size:12px;color:#475569;">${new Date().toLocaleDateString("fr-FR")}</div>
+              <div style="font-size:20px;font-weight:900;color:#0f172a;">${tr("installmentSchedule", "Échéancier")}</div>
+              <div style="font-size:12px;color:#475569;">${tr("subscriber", "Abonné")} ${escapeHtml(abonne.numab)}</div>
+              <div style="font-size:12px;color:#475569;">${new Date().toLocaleDateString(dateLocale)}</div>
             </div>
           </div>
-          <div class="meta"><strong>Abonné :</strong> ${escapeHtml(abonne.numab)} — ${escapeHtml(abonne.name || abonne.nom_prenom || "Inconnu")}</div>
-          <div class="meta"><strong>Date :</strong> ${new Date().toLocaleDateString("fr-FR")}</div>
-          <div class="meta"><strong>Montant cible par période :</strong> ${installmentTargetAmount > 0 ? formatAmount(installmentTargetAmount) + "\u00A0DA" : "Non défini"}</div>
+          <div class="meta"><strong>${tr("subscriber", "Abonné")} :</strong> ${escapeHtml(abonne.numab)} — ${escapeHtml(abonne.name || abonne.nom_prenom || tr("unknown", "Inconnu"))}</div>
+          <div class="meta"><strong>${tr("date", "Date")} :</strong> ${new Date().toLocaleDateString(dateLocale)}</div>
+          <div class="meta"><strong>${tr("targetAmountPerPeriod", "Montant cible par période")} :</strong> ${installmentTargetAmount > 0 ? formatAmount(installmentTargetAmount) + "\u00A0DA" : tr("undefined", "Non défini")}</div>
           <table>
             <thead>
               <tr>
-                <th>Tranche</th>
-                <th>Date échéance</th>
-                <th>Somme Tranche (DA)</th>
-                <th>Facture</th>
-                <th>Montant facture (DA)</th>
+                <th>${tr("installment", "Tranche")}</th>
+                <th>${tr("dueDate", "Date échéance")}</th>
+                <th>${tr("installmentAmount", "Somme Tranche (DA)")}</th>
+                <th>${tr("invoice", "Facture")}</th>
+                <th>${tr("invoiceAmount", "Montant facture (DA)")}</th>
               </tr>
             </thead>
             <tbody>
@@ -444,7 +472,7 @@ export function DossierJuridiquePanel({
                 })
                 .join("")}
               <tr class="total-row">
-                <td colspan="4" style="text-align:right;">Total échéancier</td>
+                <td colspan="4" style="text-align:right;">${tr("installmentTotal", "Total échéancier")}</td>
                 <td style="text-align:right;">${formatAmount(totalAmount)}</td>
               </tr>
             </tbody>
@@ -455,7 +483,7 @@ export function DossierJuridiquePanel({
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      void showAlert("Veuillez autoriser les pop-ups pour imprimer.", {
+      void showAlert(tr("allowPopupsToPrint", "Veuillez autoriser les pop-ups pour imprimer."), {
         icon: "warning",
       });
       return;
@@ -493,10 +521,10 @@ export function DossierJuridiquePanel({
     const [, year, month, type] = match;
     if (type === "E") {
       const trimLabels: Record<string, string> = {
-        "03": "01er Trim",
-        "06": "02ème Trim",
-        "09": "03ème Trim",
-        "12": "04ème Trim",
+        "03": tr("firstQuarter", "01er Trim"),
+        "06": tr("secondQuarter", "02ème Trim"),
+        "09": tr("thirdQuarter", "03ème Trim"),
+        "12": tr("fourthQuarter", "04ème Trim"),
       };
       const label = trimLabels[month] || `${month} Trim`;
       return `${label} ${year}`;
@@ -653,7 +681,7 @@ export function DossierJuridiquePanel({
                   backgroundClip: "text",
                 }}
               >
-                Dossier Contentieux
+                {tr("litigationDossier", "Dossier Contentieux")}
               </h2>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 justify-end">
@@ -661,7 +689,7 @@ export function DossierJuridiquePanel({
                 onClick={onClose}
                 className="px-6 py-3 rounded-2xl text-sm font-black text-[#475569] bg-white border border-[#E4E7EC] hover:border-rose-500 hover:text-rose-600 transition-colors"
               >
-                Annuler
+                {tr("cancel", "Annuler")}
               </button>
               <button
                 onClick={handleSave}
@@ -673,7 +701,7 @@ export function DossierJuridiquePanel({
                 ) : (
                   <CheckCircle size={16} />
                 )}
-                Sauvegarder le dossier
+                {tr("saveDossier", "Sauvegarder le dossier")}
               </button>
             </div>
           </div>
@@ -693,7 +721,7 @@ export function DossierJuridiquePanel({
                       <SuiviRecouvrementAbonne
                         abonne={{
                           id_abonnement: abonne.numab,
-                          nom_abonne: abonne.name || abonne.nom_prenom || "Abonné Inconnu",
+                          nom_abonne: abonne.name || abonne.nom_prenom || tr("unknownSubscriber", "Abonné Inconnu"),
                           montant_creance: abonne.montant_creance || 0,
                           ref_dossier_justice: abonne.ref_dossier || "",
                           current_step: currentStepNumber,
@@ -714,7 +742,7 @@ export function DossierJuridiquePanel({
                     {/* ── PARCOURS LÉGAL ET BRANCHEMENTS JUDICIAIRES (CHEVRON) ── */}
                     <div className="rounded-[30px] border border-[#E4E7EC] bg-white p-6 space-y-4">
                       <h3 className="text-xs font-black uppercase tracking-wider text-[#667085]">
-                        Parcours Légal et Branchements Judiciaires
+                        {tr("legalWorkflow", "Parcours Légal et Branchements Judiciaires")}
                       </h3>
                       
                       <div className="overflow-x-auto pb-4">
@@ -722,17 +750,17 @@ export function DossierJuridiquePanel({
                           {(() => {
                             // Définir toutes les démarches possibles dans l'ordre chronologique
                             const allSteps = [
-                              { key: "has_mise_en_demeure", label: "Mise en demeure", color: "slate", phase: "Amiable" },
-                              { key: "reglement_conciliation", label: "Échéancier accordé", color: "emerald", phase: "Amiable" },
-                              { key: "transmis_cours", label: "Tribunal", color: "blue", phase: "1ère instance" },
-                              { key: "dossier_en_delibere", label: "Délibéré", color: "blue", phase: "1ère instance" },
-                              { key: "prononce_jugement", label: "Jugement", color: "blue", phase: "1ère instance" },
-                              { key: "notification_jugement", label: "Notification", color: "amber", phase: "1ère instance" },
-                              { key: "appel", label: "Appel", color: "violet", phase: "Appel" },
-                              { key: "dossier_en_delibere_appel", label: "Délibéré (Appel)", color: "violet", phase: "Appel" },
-                              { key: "rendu_arret", label: "Arrêt", color: "violet", phase: "Appel" },
-                              { key: "notification_arret", label: "Notification Arrêt", color: "amber", phase: "Appel" },
-                              { key: "execution_jugement", label: "Exécution", color: "rose", phase: "Exécution" },
+                              { key: "has_mise_en_demeure", label: tr("formalNotice", "Mise en demeure"), color: "slate", phase: tr("amicablePhase", "Phase amiable") },
+                              { key: "reglement_conciliation", label: tr("installmentGranted", "Échéancier accordé"), color: "emerald", phase: tr("amicablePhase", "Phase amiable") },
+                              { key: "transmis_cours", label: tr("court", "Tribunal"), color: "blue", phase: tr("firstInstancePhase", "1re instance") },
+                              { key: "dossier_en_delibere", label: tr("deliberation", "Délibéré"), color: "blue", phase: tr("firstInstancePhase", "1re instance") },
+                              { key: "prononce_jugement", label: tr("judgment", "Jugement"), color: "blue", phase: tr("firstInstancePhase", "1re instance") },
+                              { key: "notification_jugement", label: tr("notification", "Notification"), color: "amber", phase: tr("firstInstancePhase", "1re instance") },
+                              { key: "appel", label: tr("appeal", "Appel"), color: "violet", phase: tr("appealPhase", "Appel") },
+                              { key: "dossier_en_delibere_appel", label: tr("appealDeliberation", "Délibéré (Appel)"), color: "violet", phase: tr("appealPhase", "Appel") },
+                              { key: "rendu_arret", label: tr("ruling", "Arrêt"), color: "violet", phase: tr("appealPhase", "Appel") },
+                              { key: "notification_arret", label: tr("rulingNotification", "Notification Arrêt"), color: "amber", phase: tr("appealPhase", "Appel") },
+                              { key: "execution_jugement", label: tr("execution", "Exécution"), color: "rose", phase: tr("executionPhase", "Exécution") },
                             ];
                             
                             const colorMap: Record<string, { bg: string; text: string; gradient: string }> = {
@@ -788,11 +816,11 @@ export function DossierJuridiquePanel({
                       {/* ── EN-TÊTE + STATUT ABONNÉ ── */}
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <h3 className="text-xs font-black uppercase tracking-wider text-[#667085]">
-                          Statut du dossier
+                          {tr("dossierStatus", "Statut du dossier")}
                         </h3>
                         <div className="flex items-center gap-3">
                           <label className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8] whitespace-nowrap">
-                            Statut abonné
+                            {tr("subscriberStatus", "Statut abonné")}
                           </label>
                           <select
                             value={dossier.statut_abonne}
@@ -805,10 +833,10 @@ export function DossierJuridiquePanel({
                             }}
                             className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-xs font-bold text-[#0F172A] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
                           >
-                            <option value="Actif">Actif</option>
-                            <option value="Suspendu">Suspendu</option>
-                            <option value="Décédé">Décédé</option>
-                            <option value="Héritier">Héritier</option>
+                            <option value="Actif">{tr("active", "Actif")}</option>
+                            <option value="Suspendu">{tr("suspended", "Suspendu")}</option>
+                            <option value="Décédé">{tr("deceased", "Décédé")}</option>
+                            <option value="Héritier">{tr("heir", "Héritier")}</option>
                           </select>
                         </div>
                       </div>
@@ -818,7 +846,7 @@ export function DossierJuridiquePanel({
                         <div className="space-y-3">
                           <label className="grid gap-2">
                             <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                              Motif de suspension <span className="text-red-500">*</span>
+                              {tr("suspensionReason", "Motif de suspension")} <span className="text-red-500">*</span>
                             </span>
                             <textarea
                               value={dossier.motif}
@@ -827,16 +855,16 @@ export function DossierJuridiquePanel({
                                 if (motifError) setMotifError("");
                               }}
                               className={`min-h-[80px] rounded-2xl border bg-white px-4 py-3 text-sm font-bold focus:outline-none focus:ring-2 ${motifError ? "border-red-300 focus:border-red-500 focus:ring-red-100" : "border-[#E4E7EC] focus:border-brand-500 focus:ring-brand-100"}`}
-                              placeholder="Ex : Paiement non effectué, changement de situation..."
+                              placeholder={tr("suspensionReasonPlaceholder", "Ex : Paiement non effectué, changement de situation...")}
                             />
                             {motifError ? (
                               <p className="text-xs font-semibold text-red-600">{motifError}</p>
                             ) : (
-                              <p className="text-xs text-[#667085]">Le motif est obligatoire pour un dossier suspendu.</p>
+                              <p className="text-xs text-[#667085]">{tr("suspensionReasonRequiredForDossier", "Le motif est obligatoire pour un dossier suspendu.")}</p>
                             )}
                           </label>
                           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-700">
-                            Aucune démarche ne peut être attribuée lorsque le dossier est suspendu.
+                            {tr("noStepsWhileSuspended", "Aucune démarche ne peut être attribuée lorsque le dossier est suspendu.")}
                           </div>
                         </div>
                       )}
@@ -846,15 +874,15 @@ export function DossierJuridiquePanel({
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[9px] font-black uppercase tracking-wider border border-slate-200">
-                            Phase amiable
+                            {tr("amicablePhase", "Phase amiable")}
                           </span>
                           <div className="flex-1 h-px bg-slate-100" />
                         </div>
                         {[
                           {
                             key: "has_mise_en_demeure",
-                            label: "Mise en demeure",
-                            description: "Dernière mise en demeure avant les poursuites judiciaires",
+                            label: tr("formalNotice", "Mise en demeure"),
+                            description: tr("lastFormalNoticeDescription", "Dernière mise en demeure avant les poursuites judiciaires"),
                             actor: "Régie",
                             actorColor: "bg-slate-100 text-slate-600 border-slate-200",
                             prereq: null,
@@ -862,8 +890,8 @@ export function DossierJuridiquePanel({
 
                           {
                             key: "reglement_conciliation",
-                            label: "Échéancier accordé",
-                            description: "Plan de paiement échelonné convenu avec l'abonné, mettant fin au litige amiable",
+                            label: tr("installmentGranted", "Échéancier accordé"),
+                            description: tr("agreedPaymentPlanDescription", "Plan de paiement échelonné convenu avec l'abonné, mettant fin au litige amiable"),
                             actor: "Régie",
                             actorColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
                             prereq: "has_mise_en_demeure" as keyof typeof dossier,
@@ -895,7 +923,7 @@ export function DossierJuridiquePanel({
                                     {label}
                                   </span>
                                   <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${actorColor}`}>
-                                    {actor}
+                                    {actor === "Régie" ? tr("waterAuthority", "Régie") : actor}
                                   </span>
                                 </div>
                                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{description}</p>
@@ -910,39 +938,39 @@ export function DossierJuridiquePanel({
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[9px] font-black uppercase tracking-wider border border-blue-200">
-                            Tribunal — 1ère instance
+                            {tr("firstInstanceCourt", "Tribunal — 1ère instance")}
                           </span>
                           <div className="flex-1 h-px bg-blue-100" />
                         </div>
                          {[
                           {
                             key: "transmis_cours",
-                            label: "Enregistrement au tribunal",
-                            description: "Dossier déposé et enregistré auprès du tribunal",
+                            label: tr("courtRegistration", "Enregistrement au tribunal"),
+                            description: tr("courtRegistrationDescription", "Dossier déposé et enregistré auprès du tribunal"),
                             actor: "Avocat",
                             actorColor: "bg-blue-50 text-blue-700 border-blue-200",
                             prereq: "has_mise_en_demeure" as keyof typeof dossier,
                           },
                           {
                             key: "dossier_en_delibere",
-                            label: "Dossier en délibéré",
-                            description: "Affaire mise en délibéré par le tribunal",
+                            label: tr("caseUnderDeliberation", "Dossier en délibéré"),
+                            description: tr("caseUnderDeliberationDescription", "Affaire mise en délibéré par le tribunal"),
                             actor: "Tribunal",
                             actorColor: "bg-blue-50 text-blue-700 border-blue-200",
                             prereq: "transmis_cours" as keyof typeof dossier,
                           },
                           {
                             key: "prononce_jugement",
-                            label: "Prononcé du jugement",
-                            description: "Jugement de première instance prononcé par le tribunal",
+                            label: tr("judgmentPronounced", "Prononcé du jugement"),
+                            description: tr("judgmentPronouncedDescription", "Jugement de première instance prononcé par le tribunal"),
                             actor: "Tribunal",
                             actorColor: "bg-blue-50 text-blue-700 border-blue-200",
                             prereq: "dossier_en_delibere" as keyof typeof dossier,
                           },
                           {
                             key: "notification_jugement",
-                            label: "Notification du jugement",
-                            description: "Jugement signifié à l'abonné par l'huissier (étape critique)",
+                            label: tr("judgmentNotification", "Notification du jugement"),
+                            description: tr("judgmentNotificationDescription", "Jugement signifié à l'abonné par l'huissier (étape critique)"),
                             actor: "Huissier",
                             actorColor: "bg-amber-50 text-amber-700 border-amber-200",
                             prereq: "prononce_jugement" as keyof typeof dossier,
@@ -977,7 +1005,7 @@ export function DossierJuridiquePanel({
                                     {label}
                                   </span>
                                   <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${actorColor}`}>
-                                    {actor}
+                                    {actor === "Avocat" ? tr("lawyer", "Avocat") : actor === "Tribunal" ? tr("court", "Tribunal") : actor === "Huissier" ? tr("bailiff", "Huissier") : tr("waterAuthority", "Régie")}
                                   </span>
                                 </div>
                                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{description}</p>
@@ -990,13 +1018,13 @@ export function DossierJuridiquePanel({
                         {/* Jugement définitif */}
                         <div className={`rounded-2xl border px-4 py-4 transition-all ${!dossier.notification_jugement ? "opacity-40 border-[#E4E7EC] bg-[#F8FAFC]" : "border-emerald-300 bg-emerald-50/60"}`}>
                           <p className="text-[10px] font-black uppercase tracking-widest text-[#94A3B8] mb-3">
-                            Jugement définitif — type
+                            {tr("finalJudgmentType", "Jugement définitif — type")}
                           </p>
                           <div className="flex flex-wrap gap-3">
                             {[
-                              { value: "par_defaut", label: "Par défaut" },
-                              { value: "contradictoire", label: "Contradictoire" },
-                              { value: "none", label: "Aucun" },
+                              { value: "par_defaut", label: tr("byDefault", "Par défaut") },
+                              { value: "contradictoire", label: tr("adversarial", "Contradictoire") },
+                              { value: "none", label: tr("none", "Aucun") },
                             ].map((opt) => {
                               const checked = opt.value === "none" ? !dossier.jugement_definitif : dossier.jugement_definitif === opt.value;
                               const isActive = checked && dossier.notification_jugement;
@@ -1032,39 +1060,39 @@ export function DossierJuridiquePanel({
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[9px] font-black uppercase tracking-wider border border-violet-200">
-                            Cour d'appel
+                            {tr("appealsCourt", "Cour d'appel")}
                           </span>
                           <div className="flex-1 h-px bg-violet-100" />
                         </div>
                         {[
                           {
                             key: "appel",
-                            label: "Appel du jugement",
-                            description: "Pourvoi en appel déposé par l'une des parties",
+                            label: tr("judgmentAppeal", "Appel du jugement"),
+                            description: tr("appealFiledDescription", "Pourvoi en appel déposé par l'une des parties"),
                             actor: "Avocat",
                             actorColor: "bg-violet-50 text-violet-700 border-violet-200",
                             prereq: "notification_jugement" as keyof typeof dossier,
                           },
                           {
                             key: "dossier_en_delibere_appel",
-                            label: "Dossier en délibéré (Appel)",
-                            description: "Affaire mise en délibéré devant la Cour d'appel",
+                            label: tr("appealCaseUnderDeliberation", "Dossier en délibéré (Appel)"),
+                            description: tr("appealCaseUnderDeliberationDescription", "Affaire mise en délibéré devant la Cour d'appel"),
                             actor: "Tribunal",
                             actorColor: "bg-violet-50 text-violet-700 border-violet-200",
                             prereq: "appel" as keyof typeof dossier,
                           },
                           {
                             key: "rendu_arret",
-                            label: "Rendu de l'arrêt",
-                            description: "Arrêt de la Cour d'appel prononcé",
+                            label: tr("rulingDelivered", "Rendu de l'arrêt"),
+                            description: tr("rulingDeliveredDescription", "Arrêt de la Cour d'appel prononcé"),
                             actor: "Tribunal",
                             actorColor: "bg-violet-50 text-violet-700 border-violet-200",
                             prereq: "dossier_en_delibere_appel" as keyof typeof dossier,
                           },
                           {
                             key: "notification_arret",
-                            label: "Notification de l'arrêt",
-                            description: "Arrêt signifié à l'abonné par l'huissier de justice",
+                            label: tr("rulingNotification", "Notification de l'arrêt"),
+                            description: tr("rulingNotificationDescription", "Arrêt signifié à l'abonné par l'huissier de justice"),
                             actor: "Huissier",
                             actorColor: "bg-amber-50 text-amber-700 border-amber-200",
                             prereq: "rendu_arret" as keyof typeof dossier,
@@ -1099,7 +1127,7 @@ export function DossierJuridiquePanel({
                                     {label}
                                   </span>
                                   <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${actorColor}`}>
-                                    {actor}
+                                    {actor === "Avocat" ? tr("lawyer", "Avocat") : actor === "Tribunal" ? tr("court", "Tribunal") : tr("bailiff", "Huissier")}
                                   </span>
                                 </div>
                                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{description}</p>
@@ -1114,7 +1142,7 @@ export function DossierJuridiquePanel({
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[9px] font-black uppercase tracking-wider border border-rose-200">
-                            Exécution forcée
+                            {tr("forcedExecution", "Exécution forcée")}
                           </span>
                           <div className="flex-1 h-px bg-rose-100" />
                         </div>
@@ -1143,14 +1171,14 @@ export function DossierJuridiquePanel({
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className={`text-sm font-bold ${value ? "text-rose-800" : "text-[#334155]"}`}>
-                                    Procédures d'exécution forcée
+                                    {tr("forcedExecutionProcedures", "Procédures d'exécution forcée")}
                                   </span>
                                   <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200">
-                                    Huissier
+                                    {tr("bailiff", "Huissier")}
                                   </span>
                                 </div>
                                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">
-                                  Saisie, coupure réglementaire, recouvrement forcé de l'arrêt
+                                  {tr("forcedExecutionDescription", "Saisie, coupure réglementaire, recouvrement forcé de l'arrêt")}
                                 </p>
                               </div>
                               {value && <Check size={14} className="text-rose-500 shrink-0" />}
@@ -1162,23 +1190,23 @@ export function DossierJuridiquePanel({
 
                     <div className="rounded-[30px] border border-[#E4E7EC] bg-[#F8FAFC] p-6">
                       <h3 className="text-xs font-black uppercase tracking-wider text-[#667085] mb-5">
-                        Résumé rapide
+                        {tr("quickSummary", "Résumé rapide")}
                       </h3>
                       <div className="grid gap-3">
                         <div className="rounded-3xl bg-white border border-[#E4E7EC] p-4">
                           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            État actuel
+                            {tr("currentState", "État actuel")}
                           </p>
                           <p className="mt-2 text-sm font-bold text-[#0F172A]">
-                            {effectiveEtapeRecouvrement}
+                            {translateStage(effectiveEtapeRecouvrement)}
                           </p>
                         </div>
                         <div className="rounded-3xl bg-white border border-[#E4E7EC] p-4">
                           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            Héritiers connus
+                            {tr("knownHeirs", "Héritiers connus")}
                           </p>
                           <p className="mt-2 text-sm text-[#475569]">
-                            {dossier.liste_heritiers || "Aucun renseigné"}
+                            {dossier.liste_heritiers || tr("noneProvided", "Aucun renseigné")}
                           </p>
                         </div>
                       </div>
@@ -1191,10 +1219,10 @@ export function DossierJuridiquePanel({
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                       <div>
                         <h3 className="text-sm font-black text-[#0F172A]">
-                          Échéancier
+                          {tr("installmentSchedule", "Échéancier")}
                         </h3>
                         <p className="text-xs text-[#667085]">
-                          Planifiez les tranches et imprimez le document.
+                          {tr("planInstallmentsDescription", "Planifiez les tranches et imprimez le document.")}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-3">
@@ -1203,7 +1231,7 @@ export function DossierJuridiquePanel({
                           onClick={buildAutomaticEcheancier}
                           className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3 text-xs font-black text-white hover:bg-emerald-800 transition-colors"
                         >
-                          Générer automatiquement
+                          {tr("generateAutomatically", "Générer automatiquement")}
                         </button>
                         <button
                           type="button"
@@ -1211,7 +1239,7 @@ export function DossierJuridiquePanel({
                           disabled={dossier.echeancier_plan.length === 0}
                           className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black text-emerald-700 hover:bg-emerald-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Imprimer l'échéancier
+                          {tr("printInstallmentSchedule", "Imprimer l'échéancier")}
                         </button>
                       </div>
                     </div>
@@ -1219,7 +1247,7 @@ export function DossierJuridiquePanel({
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                         <label className="grid gap-2">
                           <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            Date première échéance
+                            {tr("firstDueDate", "Date première échéance")}
                           </span>
                           <input
                             type="date"
@@ -1232,7 +1260,7 @@ export function DossierJuridiquePanel({
                         </label>
                         <label className="grid gap-2">
                           <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            Montant cible par période (DA)
+                            {tr("targetAmountPerPeriodDa", "Montant cible par période (DA)")}
                           </span>
                           <input
                             type="number"
@@ -1253,7 +1281,7 @@ export function DossierJuridiquePanel({
                         </label>
                         <label className="grid gap-2">
                           <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            Nombre de tranches
+                            {tr("installmentCount", "Nombre de tranches")}
                           </span>
                           <input
                             type="number"
@@ -1269,7 +1297,7 @@ export function DossierJuridiquePanel({
                         </label>
                         <label className="grid gap-2">
                           <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                            Intervalle (mois)
+                            {tr("intervalMonths", "Intervalle (mois)")}
                           </span>
                           <input
                             type="number"
@@ -1286,9 +1314,9 @@ export function DossierJuridiquePanel({
                       </div>
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <p className="text-sm text-[#475569]">
-                          Total factures impayées :{" "}
+                          {tr("unpaidInvoicesTotal", "Total factures impayées")} :{" "}
                           {factures.filter((f) => !f.date_reglement).length} ·
-                          Montant total :{" "}
+                          {tr("totalAmount", "Montant total")} :{" "}
                           {factures
                             .filter((f) => !f.date_reglement)
                             .reduce((sum, f) => sum + f.montant, 0)
@@ -1299,7 +1327,7 @@ export function DossierJuridiquePanel({
                       <div className="rounded-[28px] border border-[#E4E7EC] bg-[#F8FAFC] p-4">
                         {dossier.echeancier_plan.length === 0 ? (
                           <p className="text-sm text-[#475569]">
-                            Aucun échéancier généré pour le moment.
+                            {tr("noInstallmentScheduleYet", "Aucun échéancier généré pour le moment.")}
                           </p>
                         ) : (
                           <div className="space-y-3">
@@ -1311,7 +1339,7 @@ export function DossierJuridiquePanel({
                                 <div className="flex items-center justify-between gap-4">
                                   <div>
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-[#98A2B3]">
-                                      Tranche {idx + 1}
+                                      {tr("installment", "Tranche")} {idx + 1}
                                     </p>
                                     <p className="mt-1 text-sm font-black text-[#0F172A]">
                                       {line.date}
@@ -1322,8 +1350,8 @@ export function DossierJuridiquePanel({
                                   </p>
                                 </div>
                                 <p className="mt-3 text-xs text-[#475569]">
-                                  Factures :{" "}
-                                  {line.invoiceIds.join(", ") || "Aucune"}
+                                  {tr("invoices", "Factures")} :{" "}
+                                  {line.invoiceIds.join(", ") || tr("none", "Aucune")}
                                 </p>
                               </div>
                             ))}
@@ -1339,17 +1367,17 @@ export function DossierJuridiquePanel({
                     <div className="flex items-center justify-between gap-4 mb-6">
                       <div>
                         <h3 className="text-sm font-black text-[#0F172A]">
-                          Informations de Succession
+                          {tr("successionInformation", "Informations de Succession")}
                         </h3>
                         <p className="text-xs text-[#667085]">
-                          Champs relatifs au notaire et à la créance.
+                          {tr("notaryAndClaimFields", "Champs relatifs au notaire et à la créance.")}
                         </p>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <label className="grid gap-2">
                         <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                          Nom du Notaire
+                          {tr("notaryName", "Nom du Notaire")}
                         </span>
                         <input
                           type="text"
@@ -1361,12 +1389,12 @@ export function DossierJuridiquePanel({
                             })
                           }
                           className="rounded-2xl border border-[#E4E7EC] bg-white px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                          placeholder="Ex: Maître Dupont"
+                          placeholder={tr("notaryNamePlaceholder", "Ex: Maître Dupont")}
                         />
                       </label>
                       <label className="grid gap-2">
                         <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                          Date déclaration de créance
+                          {tr("claimDeclarationDate", "Date déclaration de créance")}
                         </span>
                         <input
                           type="date"
@@ -1383,7 +1411,7 @@ export function DossierJuridiquePanel({
                     </div>
                     <label className="grid gap-2 mt-4">
                       <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A3B8]">
-                        Coordonnées du notaire
+                        {tr("notaryContactDetails", "Coordonnées du notaire")}
                       </span>
                       <input
                         type="text"
@@ -1395,12 +1423,12 @@ export function DossierJuridiquePanel({
                           })
                         }
                         className="rounded-2xl border border-[#E4E7EC] bg-white px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                        placeholder="Téléphone, adresse email..."
+                        placeholder={tr("notaryContactPlaceholder", "Téléphone, adresse email...")}
                       />
                     </label>
                     <label className="grid gap-2 mt-4">
                       <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                        Liste des héritiers connus
+                        {tr("knownHeirsList", "Liste des héritiers connus")}
                       </span>
                       <textarea
                         value={dossier.liste_heritiers}
@@ -1411,7 +1439,7 @@ export function DossierJuridiquePanel({
                           })
                         }
                         className="min-h-[96px] rounded-3xl border border-[#E4E7EC] bg-white px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                        placeholder="Noms et prénoms des héritiers..."
+                        placeholder={tr("heirsListPlaceholder", "Noms et prénoms des héritiers...")}
                       />
                     </label>
                   </div>
@@ -1422,22 +1450,22 @@ export function DossierJuridiquePanel({
                     <div className="flex items-center justify-between gap-4 mb-6">
                       <div>
                         <h3 className="text-sm font-black text-[#0F172A]">
-                          Liste des Héritiers
+                          {tr("heirsList", "Liste des Héritiers")}
                         </h3>
                         <p className="text-xs text-[#667085]">
-                          Ajoutez ou modifiez les héritiers du dossier.
+                          {tr("manageHeirsDescription", "Ajoutez ou modifiez les héritiers du dossier.")}
                         </p>
                       </div>
                       <button
                         onClick={addHeritier}
                         className="inline-flex items-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3 text-xs font-black text-white hover:bg-emerald-800 transition-colors"
                       >
-                        <Plus size={14} /> Ajouter
+                        <Plus size={14} /> {tr("add", "Ajouter")}
                       </button>
                     </div>
                     {dossier.heritiers.length === 0 ? (
                       <p className="text-sm text-[#475569]">
-                        Aucun héritier ajouté pour le moment.
+                        {tr("noHeirsYet", "Aucun héritier ajouté pour le moment.")}
                       </p>
                     ) : (
                       <div className="space-y-4">
@@ -1449,10 +1477,10 @@ export function DossierJuridiquePanel({
                             <div className="flex items-center justify-between gap-3">
                               <div>
                                 <p className="text-[11px] uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Héritier {idx + 1}
+                                  {tr("heir", "Héritier")} {idx + 1}
                                 </p>
                                 <p className="mt-1 text-sm font-black text-[#0F172A]">
-                                  {heritier.nom || "Sans nom"}
+                                  {heritier.nom || tr("unnamed", "Sans nom")}
                                 </p>
                               </div>
                               <button
@@ -1465,7 +1493,7 @@ export function DossierJuridiquePanel({
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Nom complet *
+                                  {tr("fullName", "Nom complet")} *
                                 </span>
                                 <input
                                   type="text"
@@ -1478,13 +1506,13 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                  placeholder="Nom et prénom"
+                                  placeholder={tr("fullNamePlaceholder", "Nom et prénom")}
                                   required
                                 />
                               </label>
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Code abonné
+                                  {tr("subscriberCode", "Code abonné")}
                                 </span>
                                 <input
                                   type="text"
@@ -1497,13 +1525,13 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                  placeholder="Code abonné (optionnel)"
+                                  placeholder={tr("subscriberCodeOptional", "Code abonné (optionnel)")}
                                 />
                               </label>
                             </div>
                             <label className="grid gap-2">
                               <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                Adresse *
+                                {tr("address", "Adresse")} *
                               </span>
                               <input
                                 type="text"
@@ -1516,14 +1544,14 @@ export function DossierJuridiquePanel({
                                   )
                                 }
                                 className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                placeholder="Adresse complète"
+                                placeholder={tr("fullAddress", "Adresse complète")}
                                 required
                               />
                             </label>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Téléphone
+                                  {tr("phone", "Téléphone")}
                                 </span>
                                 <input
                                   type="tel"
@@ -1536,12 +1564,12 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                  placeholder="Numéro de téléphone"
+                                  placeholder={tr("phoneNumber", "Numéro de téléphone")}
                                 />
                               </label>
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Email
+                                  {tr("email", "Email")}
                                 </span>
                                 <input
                                   type="email"
@@ -1554,14 +1582,14 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                  placeholder="Email (optionnel)"
+                                  placeholder={tr("emailOptional", "Email (optionnel)")}
                                 />
                               </label>
                             </div>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Numéro de pièce d'identité
+                                  {tr("identityDocumentNumber", "Numéro de pièce d'identité")}
                                 </span>
                                 <input
                                   type="text"
@@ -1574,13 +1602,13 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 font-mono"
-                                  placeholder="Ex: 128563290140005217"
+                                  placeholder={tr("identityDocumentNumberExample", "Ex: 128563290140005217")}
                                   maxLength={18}
                                 />
                               </label>
                               <label className="grid gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#98A2B3]">
-                                  Lieu de délivrance
+                                  {tr("placeOfIssue", "Lieu de délivrance")}
                                 </span>
                                 <input
                                   type="text"
@@ -1593,7 +1621,7 @@ export function DossierJuridiquePanel({
                                     )
                                   }
                                   className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3 text-sm font-bold focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
-                                  placeholder="Ex: Berrouaghia"
+                                  placeholder={tr("placeOfIssueExample", "Ex: Berrouaghia")}
                                 />
                               </label>
                             </div>

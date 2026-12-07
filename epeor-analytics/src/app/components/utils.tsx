@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ResponsiveContainer } from "recharts";
 import Swal from "sweetalert2";
 import { apiUrlObject } from "../lib/api";
+import i18n from "../../lib/i18n";
 
 // ─── Types partagés ──────────────────────────────────────────────────────────
 
@@ -68,14 +69,25 @@ export const formatDate = (dateStr: string) => {
 };
 
 export function showAlert(message: string, options?: Partial<import("sweetalert2").SweetAlertOptions>) {
+  const messageKeyByText: Record<string, string> = {
+    "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.": "alerts.allowPopupsToPrint",
+    "Aucun abonné à imprimer. Veuillez sélectionner au moins un abonné.": "alerts.noSubscribersSelected",
+  };
+  const titleKeyByText: Record<string, string> = {
+    "Autorisation requise": "alerts.permissionRequired",
+  };
+  const messageKey = messageKeyByText[message];
   const baseOptions: import("sweetalert2").SweetAlertOptions = {
-    title: "Information",
-    text: message,
+    title: i18n.t("common.information"),
+    text: messageKey ? i18n.t(messageKey) : message,
     icon: "info",
-    confirmButtonText: "OK",
+    confirmButtonText: i18n.t("common.ok"),
     confirmButtonColor: "#245A83",
   };
   const mergedOptions = { ...baseOptions, ...(options ?? {}) } as import("sweetalert2").SweetAlertOptions;
+  if (typeof mergedOptions.title === "string" && titleKeyByText[mergedOptions.title]) {
+    mergedOptions.title = i18n.t(titleKeyByText[mergedOptions.title]);
+  }
   return Swal.fire(mergedOptions);
 }
 
@@ -126,8 +138,6 @@ export function sanitizeEvolutionRows(rows: unknown): EvolutionRow[] {
     return typeof period === "string" && /^\d{4}-\d{2}$/.test(period);
   });
 }
-
-import i18n from "../../lib/i18n";
 
 export const MONTH_LABELS_FR = [
   "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",

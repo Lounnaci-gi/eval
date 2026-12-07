@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef, useMemo, useId } from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 import dynamic from "next/dynamic";
 import {
   Building2, ChevronDown, Hash, MapPin, Printer,
@@ -52,6 +54,7 @@ type DistributionChartConfig = {
 };
 
 function DistributionChart({ chart }: { chart: DistributionChartConfig }) {
+  const { t, i18n } = useTranslation();
   const gradientId = `distribution-${useId().replace(/:/g, '')}`;
   const data = chart.data.filter((row) => row.count > 0);
 
@@ -86,7 +89,7 @@ function DistributionChart({ chart }: { chart: DistributionChartConfig }) {
                 <YAxis type="number" allowDecimals={false} width={48} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip
                   cursor={{ fill: `${chart.color}14` }}
-                  formatter={(value) => [Number(value ?? 0).toLocaleString('fr-FR'), 'Abonnés']}
+                  formatter={(value) => [Number(value ?? 0).toLocaleString(i18n.language), t("subscriberViews.subscribers")]}
                 />
                 <Bar dataKey="count" fill={`url(#${gradientId})`} radius={[7, 7, 0, 0]} maxBarSize={40} />
               </BarChart>
@@ -131,6 +134,7 @@ export function GestionAbonnesShell({
   onBack: () => void;
   allowAll?: boolean;
 }) {
+  const { t, i18n } = useTranslation();
   const [gestionStats, setGestionStats] = useState<any>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [subscriberCodeQuery, setSubscriberCodeQuery] = useState('');
@@ -310,16 +314,16 @@ export function GestionAbonnesShell({
           : { typabon: row.code || '__EMPTY__' }),
       }));
       if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
+        throw new Error(t("subscriberViews.httpError", { status: response.status }));
       }
       const data = await response.json();
       if (!Array.isArray(data)) {
-        throw new Error(data?.error || 'Réponse invalide du serveur');
+        throw new Error(data?.error || t("subscriberViews.invalidServerResponse"));
       }
       setUnconnectedSubscribers(data);
     } catch (error) {
-      console.error('Erreur lors du chargement des abonnés non branchés :', error);
-      setUnconnectedSubscribersError('Impossible de charger la liste des abonnés non branchés. Réessayez.');
+      console.error(t("subscriberViews.unconnectedLoadError"), error);
+      setUnconnectedSubscribersError(t("subscriberViews.unconnectedLoadFailed"));
     } finally {
       setUnconnectedSubscribersLoading(false);
     }
@@ -339,17 +343,17 @@ export function GestionAbonnesShell({
     appendSecteurParam(url, selectedSecteur);
     fetch(url.toString(), { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
+        if (!response.ok) throw new Error(t("subscriberViews.httpError", { status: response.status }));
         return response.json();
       })
       .then((data) => {
-        if (!Array.isArray(data)) throw new Error(data?.error || 'Réponse invalide du serveur');
+        if (!Array.isArray(data)) throw new Error(data?.error || t("subscriberViews.invalidServerResponse"));
         setInstitutionRecords(data);
       })
       .catch((error) => {
         if (error.name !== 'AbortError') {
-          console.error('Erreur lors du chargement des abonnés institutionnels :', error);
-          setInstitutionRecordsError('Impossible de charger les abonnés liés aux institutions. Réessayez.');
+          console.error(t("subscriberViews.institutionLoadError"), error);
+          setInstitutionRecordsError(t("subscriberViews.institutionLoadFailed"));
         }
       })
       .finally(() => {
@@ -406,14 +410,14 @@ export function GestionAbonnesShell({
     );
   }, [searchResults, searchStarted, stats]);
   const tabs = [
-    { id: 'details' as const, label: 'Vue globale' },
-    { id: 'terrain' as const, label: 'Relief des abonnés' },
-    { id: 'evolution' as const, label: 'Évolution des abonnés' },
-    { id: 'resigned' as const, label: 'Résiliés' },
-    { id: 'stopped' as const, label: "À l'arrêt" },
-    { id: 'no_meter' as const, label: 'Sans compteur' },
-    { id: 'institutions' as const, label: 'Institutions' },
-    { id: 'unconnected' as const, label: 'Non branchés' },
+    { id: 'details' as const, label: t("subscriberViews.overview") },
+    { id: 'terrain' as const, label: t("subscriberViews.subscriberTerrain") },
+    { id: 'evolution' as const, label: t("subscriberViews.subscriberEvolution") },
+    { id: 'resigned' as const, label: t("subscriberViews.resigned") },
+    { id: 'stopped' as const, label: t("subscriberViews.stopped") },
+    { id: 'no_meter' as const, label: t("subscriberViews.noMeter") },
+    { id: 'institutions' as const, label: t("subscriberViews.institutions") },
+    { id: 'unconnected' as const, label: t("subscriberViews.unconnected") },
   ];
   const institutionSubscribers = useMemo(() => {
     const byNumab = new Map<string, any>();
@@ -448,7 +452,7 @@ export function GestionAbonnesShell({
     const groups = new Map<string, any>();
     for (const subscriber of institutionSubscribers) {
       const key = String(subscriber.typabon ?? '');
-      const row = groups.get(key) ?? { code: key, name: subscriber.type || 'Inconnu', value: 0 };
+      const row = groups.get(key) ?? { code: key, name: subscriber.type || t("subscriberViews.unknown"), value: 0 };
       row.value += 1;
       groups.set(key, row);
     }
@@ -478,31 +482,31 @@ export function GestionAbonnesShell({
     ));
   }, [institutionSubscribers, selectedInstitutionRow]);
   const institutionTables = [
-    { title: 'Répartition des institutions par commune', label: 'Commune', rows: institutionCommunes, kind: 'commune' as const },
-    { title: "Répartition des institutions par type d'abonné", label: "Type d'abonné", rows: institutionTypes, kind: 'type' as const },
-    { title: 'Répartition des abonnés par institutions', label: 'Institution', rows: institutionGroups, kind: 'institution' as const },
+    { title: t("subscriberViews.institutionsByCommune"), label: t("subscriberViews.commune"), rows: institutionCommunes, kind: 'commune' as const },
+    { title: t("subscriberViews.institutionsBySubscriberType"), label: t("subscriberViews.subscriberType"), rows: institutionTypes, kind: 'type' as const },
+    { title: t("subscriberViews.subscribersByInstitution"), label: t("subscriberViews.institution"), rows: institutionGroups, kind: 'institution' as const },
   ];
   const handlePrintInstitutionTable = (title: string, label: string, rows: any[]) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.');
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
     const total = rows.reduce((sum: number, row: any) => sum + Number(row.value || 0), 0);
-    const printDate = new Date().toLocaleDateString('fr-FR', {
+    const printDate = new Date().toLocaleDateString(i18n.language, {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const perimeter = secteurLabel ? `Centre : ${secteurLabel}` : uniteLabel || "Toute l'unité";
+    const perimeter = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : uniteLabel || t("subscriberViews.wholeUnit");
     const tableRows = rows.map((row: any) => {
       const value = Number(row.value) || 0;
-      const percentage = total ? ((value / total) * 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00';
-      return `<tr><td>${escapeHtml(row.name)}</td><td class="number">${value.toLocaleString('fr-FR')}</td><td class="number">${percentage}%</td></tr>`;
+      const percentage = total ? ((value / total) * 100).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (0).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `<tr><td>${escapeHtml(row.name)}</td><td class="number">${value.toLocaleString(i18n.language)}</td><td class="number">${percentage}%</td></tr>`;
     }).join('');
 
     printWindow.document.write(`<!doctype html>
-      <html lang="fr">
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <meta charset="utf-8">
           <title>${escapeHtml(title)}</title>
@@ -539,19 +543,19 @@ export function GestionAbonnesShell({
             </div>
             <div class="title-section">
               <h2 class="title">${escapeHtml(title)}</h2>
-              <p class="subtitle">Gestion Abonnés</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")}</p>
             </div>
           </div>
           <div class="meta-grid">
-            <div class="meta-item"><span class="meta-label">Périmètre</span><span class="meta-value">${escapeHtml(perimeter)}</span></div>
-            <div class="meta-item"><span class="meta-label">Date d'édition</span><span class="meta-value">${printDate}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("subscriberViews.perimeter")}</span><span class="meta-value">${escapeHtml(perimeter)}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("subscriberViews.editionDate")}</span><span class="meta-value">${printDate}</span></div>
           </div>
           <table>
-            <thead><tr><th>${escapeHtml(label)}</th><th class="number">Abonnés institutionnels</th><th class="number">Part (%)</th></tr></thead>
-            <tbody>${tableRows || `<tr><td colspan="3">Aucune donnée disponible.</td></tr>`}</tbody>
-            <tfoot><tr><td>Total</td><td class="number">${total.toLocaleString('fr-FR')}</td><td class="number">${total ? '100,00%' : '0,00%'}</td></tr></tfoot>
+            <thead><tr><th>${escapeHtml(label)}</th><th class="number">${t("subscriberViews.institutionalSubscribers")}</th><th class="number">${t("subscriberViews.sharePercent")}</th></tr></thead>
+            <tbody>${tableRows || `<tr><td colspan="3">${t("subscriberViews.noDataAvailable")}</td></tr>`}</tbody>
+            <tfoot><tr><td>${t("subscriberViews.total")}</td><td class="number">${total.toLocaleString(i18n.language)}</td><td class="number">${total ? (100).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : (0).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'}</td></tr></tfoot>
           </table>
-          <div class="footer-info"><span>HydroPilot - Gestion Abonnés</span><span>Page 1 sur 1</span></div>
+          <div class="footer-info"><span>HydroPilot - ${t("subscriberViews.subscriberManagement")}</span><span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span></div>
           <script>window.onload = function() { setTimeout(function() { window.print(); }, 500); };</script>
         </body>
       </html>`);
@@ -566,11 +570,11 @@ export function GestionAbonnesShell({
         <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
           <div className="min-w-0">
-            <h2 className="page-title text-[#101828]">Gestion Abonnés</h2>
+            <h2 className="page-title text-[#101828]">{t("subscriberViews.subscriberManagement")}</h2>
             <p className="text-sm text-[#667085] mt-1 font-medium">
               {secteurLabel
-                ? `Statistiques et listes du centre ${secteurLabel}`
-                : 'Répartition par commune, quartier et état — toute l\'unité'}
+                ? t("subscriberViews.centerStats", { name: secteurLabel })
+                : t("subscriberViews.unitDistribution")}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full lg:w-auto">
@@ -585,16 +589,16 @@ export function GestionAbonnesShell({
             {stats?.ready && !statsLoading && (
               <>
                 <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-full border border-emerald-100">
-                  {displayedSubscriberCounts.total.toLocaleString('fr-FR')} abonné{displayedSubscriberCounts.total !== 1 ? 's' : ''}
+                  {t("subscriberViews.subscriberCount", { count: displayedSubscriberCounts.total.toLocaleString(i18n.language) })}
                 </span>
                 <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-2 rounded-full border border-amber-100">
-                  {displayedSubscriberCounts.stopped.toLocaleString('fr-FR')} à l'arrêt
+                  {t("subscriberViews.stoppedCount", { count: displayedSubscriberCounts.stopped.toLocaleString(i18n.language) })}
                 </span>
                 <span className="text-xs font-bold text-cyan-600 bg-cyan-50 px-3 py-2 rounded-full border border-cyan-100">
-                  {displayedSubscriberCounts.noMeter.toLocaleString('fr-FR')} sans compteur
+                  {t("subscriberViews.noMeterCount", { count: displayedSubscriberCounts.noMeter.toLocaleString(i18n.language) })}
                 </span>
                 <span className="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-full border border-rose-100">
-                  {displayedSubscriberCounts.resigned.toLocaleString('fr-FR')} résilié{displayedSubscriberCounts.resigned !== 1 ? 's' : ''}
+                  {t("subscriberViews.resignedCount", { count: displayedSubscriberCounts.resigned.toLocaleString(i18n.language) })}
                 </span>
               </>
             )}
@@ -608,10 +612,10 @@ export function GestionAbonnesShell({
                 setCurrentView(event.target.value);
                 clearSearch();
               }}
-              aria-label="Vue des abonnés"
+              aria-label={t("subscriberViews.subscriberView")}
               className="min-h-12 w-full appearance-none rounded-xl border border-[#DDE5E8] bg-white px-4 pr-11 text-sm font-bold text-[#193F5D] shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             >
-              <option value="" disabled>Choisir une vue</option>
+              <option value="" disabled>{t("subscriberViews.chooseView")}</option>
               {tabs.map(tab => (
                 <option key={tab.id} value={tab.id}>{tab.label}</option>
               ))}
@@ -643,9 +647,9 @@ export function GestionAbonnesShell({
               type="search"
               value={subscriberCodeQuery}
               onChange={(e) => handleSearchChange('code', e.target.value)}
-              placeholder="Code abonné..."
-              aria-label="Rechercher par code abonné"
-              title="Le code saisi doit commencer le code abonné recherché"
+              placeholder={t("subscriberViews.subscriberCodePlaceholder")}
+              aria-label={t("subscriberViews.searchBySubscriberCode")}
+              title={t("subscriberViews.subscriberCodeSearchTitle")}
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
             {subscriberCodeQuery && (
@@ -653,7 +657,7 @@ export function GestionAbonnesShell({
                 type="button"
                 onClick={() => handleSearchChange('code', '')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black"
-                aria-label="Effacer le code abonné"
+                aria-label={t("subscriberViews.clearSubscriberCode")}
               >
                 ✕
               </button>
@@ -665,9 +669,9 @@ export function GestionAbonnesShell({
               type="search"
               value={companyNameQuery}
               onChange={(e) => handleSearchChange('company', e.target.value)}
-              placeholder="Raison sociale..."
-              aria-label="Rechercher par raison sociale"
-              title="Rechercher par nom ou raison sociale"
+              placeholder={t("subscriberViews.companyNamePlaceholder")}
+              aria-label={t("subscriberViews.searchByCompanyName")}
+              title={t("subscriberViews.searchByNameOrCompany")}
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
             {companyNameQuery && (
@@ -675,7 +679,7 @@ export function GestionAbonnesShell({
                 type="button"
                 onClick={() => handleSearchChange('company', '')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black"
-                aria-label="Effacer la raison sociale"
+                aria-label={t("subscriberViews.clearCompanyName")}
               >
                 ✕
               </button>
@@ -687,13 +691,13 @@ export function GestionAbonnesShell({
               type="search"
               value={addressQuery}
               onChange={(e) => handleSearchChange('address', e.target.value)}
-              placeholder="Adresse..."
-              aria-label="Rechercher par adresse"
-              title="Rechercher par adresse"
+              placeholder={t("subscriberViews.addressPlaceholder")}
+              aria-label={t("subscriberViews.searchByAddress")}
+              title={t("subscriberViews.searchByAddress")}
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
             {addressQuery && (
-              <button type="button" onClick={() => handleSearchChange('address', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer l'adresse">✕</button>
+              <button type="button" onClick={() => handleSearchChange('address', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearAddress")}>✕</button>
             )}
           </label>
           <label className="relative block">
@@ -702,13 +706,13 @@ export function GestionAbonnesShell({
               type="search"
               value={blockQuery}
               onChange={(e) => handleSearchChange('block', e.target.value)}
-              placeholder="Bloc..."
-              aria-label="Rechercher par bloc"
-              title="Rechercher par bloc"
+              placeholder={t("subscriberViews.blockPlaceholder")}
+              aria-label={t("subscriberViews.searchByBlock")}
+              title={t("subscriberViews.searchByBlock")}
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
             {blockQuery && (
-              <button type="button" onClick={() => handleSearchChange('block', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le bloc">✕</button>
+              <button type="button" onClick={() => handleSearchChange('block', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearBlock")}>✕</button>
             )}
           </label>
           <label className="relative block">
@@ -717,29 +721,29 @@ export function GestionAbonnesShell({
               type="search"
               value={ndomQuery}
               onChange={(e) => handleSearchChange('ndom', e.target.value)}
-              placeholder="NDOM..."
-              aria-label="Rechercher par NDOM"
-              title="Rechercher par numéro de domicile (NDOM)"
+              placeholder={t("subscriberViews.homeNumberPlaceholder")}
+              aria-label={t("subscriberViews.searchByHomeNumber")}
+              title={t("subscriberViews.searchByHomeNumber")}
               className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all"
             />
             {ndomQuery && (
-              <button type="button" onClick={() => handleSearchChange('ndom', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le NDOM">✕</button>
+              <button type="button" onClick={() => handleSearchChange('ndom', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearHomeNumber")}>✕</button>
             )}
           </label>
           <label className="relative block">
             <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
-            <input type="search" value={tourQuery} onChange={(e) => handleSearchChange('tour', e.target.value)} placeholder="Tournée..." aria-label="Rechercher par tournée" title="Rechercher par tournée" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
-            {tourQuery && <button type="button" onClick={() => handleSearchChange('tour', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer la tournée">✕</button>}
+            <input type="search" value={tourQuery} onChange={(e) => handleSearchChange('tour', e.target.value)} placeholder={t("subscriberViews.tourPlaceholder")} aria-label={t("subscriberViews.searchByTour")} title={t("subscriberViews.searchByTour")} className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {tourQuery && <button type="button" onClick={() => handleSearchChange('tour', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearTour")}>✕</button>}
           </label>
           <label className="relative block">
             <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
-            <input type="search" value={meterSerialQuery} onChange={(e) => handleSearchChange('meterSerial', e.target.value)} placeholder="N° série compteur..." aria-label="Rechercher par numéro de série compteur" title="Rechercher par numéro de série compteur" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
-            {meterSerialQuery && <button type="button" onClick={() => handleSearchChange('meterSerial', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le numéro de série compteur">✕</button>}
+            <input type="search" value={meterSerialQuery} onChange={(e) => handleSearchChange('meterSerial', e.target.value)} placeholder={t("subscriberViews.meterSerialPlaceholder")} aria-label={t("subscriberViews.searchByMeterSerial")} title={t("subscriberViews.searchByMeterSerial")} className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {meterSerialQuery && <button type="button" onClick={() => handleSearchChange('meterSerial', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearMeterSerial")}>✕</button>}
           </label>
           <label className="relative block">
             <Hash size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
-            <input type="search" value={paymentNumberQuery} onChange={(e) => handleSearchChange('paymentNumber', e.target.value)} placeholder="N° versement..." aria-label="Rechercher par numéro de versement" title="Rechercher dans FACTURES.DBF.CHEQUE" className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
-            {paymentNumberQuery && <button type="button" onClick={() => handleSearchChange('paymentNumber', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label="Effacer le numéro de versement">✕</button>}
+            <input type="search" value={paymentNumberQuery} onChange={(e) => handleSearchChange('paymentNumber', e.target.value)} placeholder={t("subscriberViews.paymentNumberPlaceholder")} aria-label={t("subscriberViews.searchByPaymentNumber")} title={t("subscriberViews.searchByPaymentNumber")} className="w-full min-h-10 text-sm sm:text-xs font-bold pl-9 pr-8 py-2 rounded-xl border border-[#E4E7EC]/80 bg-white text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:ring-1 focus:ring-brand-500 transition-all" />
+            {paymentNumberQuery && <button type="button" onClick={() => handleSearchChange('paymentNumber', '')} className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#101828] text-xs font-black" aria-label={t("subscriberViews.clearPaymentNumber")}>✕</button>}
           </label>
         </div>
       </div>
@@ -750,7 +754,7 @@ export function GestionAbonnesShell({
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 backdrop-blur-[2px] rounded-[2rem] min-h-[120px]">
             <div className="flex flex-col items-center gap-2">
               <div className="spinner-premium" style={{ width: 32, height: 32 }} />
-              <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest">Calcul par centre…</p>
+              <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest">{t("subscriberViews.calculatingByCenter")}</p>
             </div>
           </div>
         )}
@@ -771,22 +775,22 @@ export function GestionAbonnesShell({
                       }}
                       className="mb-3"
                     >
-                      Retour aux répartitions
+                      {t("subscriberViews.backToDistributions")}
                     </BackButton>
                     <h3 className="text-sm font-black text-[#101828]">
-                      Abonnés institutionnels — {selectedInstitutionRow.row.name}
+                      {t("subscriberViews.institutionalSubscribersTitle", { name: selectedInstitutionRow.row.name })}
                     </h3>
                     <p className="mt-1 text-xs font-medium text-[#667085]">
                       {selectedInstitutionRow.kind === 'commune'
-                        ? 'Commune'
+                        ? t("subscriberViews.commune")
                         : selectedInstitutionRow.kind === 'type'
-                          ? "Type d'abonné"
-                          : 'Institution'}
-                      {secteurLabel ? ` · Centre ${secteurLabel}` : ''}
+                          ? t("subscriberViews.subscriberType")
+                          : t("subscriberViews.institution")}
+                      {secteurLabel ? ` · ${t("subscriberViews.centerLabel", { name: secteurLabel })}` : ''}
                     </p>
                   </div>
                   {selectedInstitutionSubscribers.length === 0 ? (
-                    <p className="p-6 text-sm font-medium text-[#667085]">Aucun abonné institutionnel trouvé pour cette ligne.</p>
+                    <p className="p-6 text-sm font-medium text-[#667085]">{t("subscriberViews.noInstitutionalSubscribersForRow")}</p>
                   ) : (
                     <NominativeTable
                       subscribers={selectedInstitutionSubscribers}
@@ -809,8 +813,8 @@ export function GestionAbonnesShell({
                         <button
                           type="button"
                           onClick={() => handlePrintInstitutionTable(title, label, rows)}
-                          aria-label={`Imprimer ${title}`}
-                          title={`Imprimer ${title}`}
+                          aria-label={t("subscriberViews.printTitle", { title })}
+                          title={t("subscriberViews.printTitle", { title })}
                           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E4E7EC] text-[#475467] transition-colors hover:bg-[#F9FAFB] hover:text-[#101828]"
                         >
                           <Printer size={16} />
@@ -821,8 +825,8 @@ export function GestionAbonnesShell({
                           <thead>
                             <tr className="bg-[#F9FAFB] text-[10px] font-bold uppercase tracking-wider text-[#475467]">
                               <th className="px-5 py-3">{label}</th>
-                              <th className="px-5 py-3 text-right">Abonnés institutionnels</th>
-                              <th className="px-5 py-3 text-right">Part des institutions (%)</th>
+                              <th className="px-5 py-3 text-right">{t("subscriberViews.institutionalSubscribers")}</th>
+                              <th className="px-5 py-3 text-right">{t("subscriberViews.institutionalShare")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#F2F4F7]">
@@ -853,14 +857,14 @@ export function GestionAbonnesShell({
                             )) : (
                               <tr>
                                 <td colSpan={3} className="px-5 py-6 text-center text-sm font-medium text-[#667085]">
-                                  Aucun abonné institutionnel trouvé.
+                                  {t("subscriberViews.noInstitutionalSubscribers")}
                                 </td>
                               </tr>
                             )}
                           </tbody>
                           <tfoot>
                             <tr className="border-t border-[#E4E7EC] bg-[#F9FAFB] text-sm font-black text-[#101828]">
-                              <td className="px-5 py-3">Total</td>
+                              <td className="px-5 py-3">{t("subscriberViews.total")}</td>
                               <td className="px-5 py-3 text-right">{total.toLocaleString('fr-FR')}</td>
                               <td className="px-5 py-3 text-right">{total ? '100,00%' : '0,00%'}</td>
                             </tr>
@@ -885,20 +889,20 @@ export function GestionAbonnesShell({
                         }}
                         className="mb-3"
                       >
-                        Retour aux répartitions
+                        {t("subscriberViews.backToDistributions")}
                       </BackButton>
                       <h3 className="text-sm font-black text-[#101828]">
-                        Abonnés non branchés — {selectedUnconnectedRow.row.name}
+                        {t("subscriberViews.unconnectedSubscribersTitle", { name: selectedUnconnectedRow.row.name })}
                       </h3>
                       <p className="mt-1 text-xs font-medium text-[#667085]">
-                        {selectedUnconnectedRow.kind === 'commune' ? 'Commune' : "Type d'abonné"}
-                        {secteurLabel ? ` · Centre ${secteurLabel}` : ''}
+                        {selectedUnconnectedRow.kind === 'commune' ? t("subscriberViews.commune") : t("subscriberViews.subscriberType")}
+                        {secteurLabel ? ` · ${t("subscriberViews.centerLabel", { name: secteurLabel })}` : ''}
                       </p>
                     </div>
                     {unconnectedSubscribersError ? (
                       <p role="alert" className="p-6 text-sm font-medium text-rose-700">{unconnectedSubscribersError}</p>
                     ) : !unconnectedSubscribersLoading && unconnectedSubscribers.length === 0 ? (
-                      <p className="p-6 text-sm font-medium text-[#667085]">Aucun abonné non branché trouvé pour cette ligne.</p>
+                      <p className="p-6 text-sm font-medium text-[#667085]">{t("subscriberViews.noUnconnectedSubscribersForRow")}</p>
                     ) : (
                       <NominativeTable
                         subscribers={unconnectedSubscribers}
@@ -911,14 +915,14 @@ export function GestionAbonnesShell({
                   </section>
                 ) : [
                   {
-                    title: 'Répartition Détaillée des Abonnés non branchés par Commune',
-                    label: 'Commune',
+                    title: t("subscriberViews.unconnectedByCommuneDetailed"),
+                    label: t("subscriberViews.commune"),
                     rows: stats?.unconnected_communes ?? [],
                     kind: 'commune' as const,
                   },
                   {
-                    title: "Répartition Détaillée des Abonnés non branchés par Type d'Abonné",
-                    label: "Type d'Abonné",
+                    title: t("subscriberViews.unconnectedByTypeDetailed"),
+                    label: t("subscriberViews.subscriberType"),
                     rows: stats?.unconnected_types ?? [],
                     kind: 'type' as const,
                   },
@@ -932,8 +936,8 @@ export function GestionAbonnesShell({
                         <thead>
                           <tr className="bg-[#F9FAFB] text-[10px] font-bold uppercase tracking-wider text-[#475467]">
                             <th className="px-5 py-3">{label}</th>
-                            <th className="px-5 py-3 text-right">Abonnés non branchés</th>
-                            <th className="px-5 py-3 text-right">Part des non branchés (%)</th>
+                            <th className="px-5 py-3 text-right">{t("subscriberViews.unconnected")}</th>
+                            <th className="px-5 py-3 text-right">{t("subscriberViews.unconnectedShare")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F2F4F7]">
@@ -962,14 +966,14 @@ export function GestionAbonnesShell({
                           )) : (
                             <tr>
                               <td colSpan={3} className="px-5 py-6 text-center text-sm font-medium text-[#667085]">
-                                Aucun abonné non branché trouvé.
+                                {t("subscriberViews.noUnconnectedSubscribers")}
                               </td>
                             </tr>
                           )}
                         </tbody>
                         <tfoot>
                           <tr className="border-t border-[#E4E7EC] bg-[#F9FAFB] text-sm font-black text-[#101828]">
-                            <td className="px-5 py-3">Total</td>
+                            <td className="px-5 py-3">{t("subscriberViews.total")}</td>
                             <td className="px-5 py-3 text-right">
                               {Number(stats?.unconnected_subscribers ?? 0).toLocaleString('fr-FR')}
                             </td>
@@ -986,22 +990,22 @@ export function GestionAbonnesShell({
                   <DistributionCharts
                     charts={[
                       {
-                        title: "Abonnés non branchés par commune",
-                        description: "Répartition géographique des abonnés non branchés",
-                        emptyMessage: "Aucune donnée de non-branchement disponible par commune.",
+                        title: t("subscriberViews.unconnectedByCommune"),
+                        description: t("subscriberViews.unconnectedGeographicDistribution"),
+                        emptyMessage: t("subscriberViews.noUnconnectedDataByCommune"),
                         color: '#245A83',
                         data: (stats?.unconnected_communes ?? []).map((row: any) => ({
-                          name: String(row.name ?? 'Commune inconnue'),
+                          name: String(row.name ?? t("subscriberViews.unknownCommune")),
                           count: Number(row.value) || 0,
                         })),
                       },
                       {
-                        title: "Abonnés non branchés par type",
-                        description: "Répartition par type d'abonné",
-                        emptyMessage: "Aucune donnée de non-branchement disponible par type d'abonné.",
+                        title: t("subscriberViews.unconnectedByType"),
+                        description: t("subscriberViews.distributionBySubscriberType"),
+                        emptyMessage: t("subscriberViews.noUnconnectedDataByType"),
                         color: '#245A83',
                         data: (stats?.unconnected_types ?? []).map((row: any) => ({
-                          name: String(row.name ?? "Type d'abonné inconnu"),
+                          name: String(row.name ?? t("subscriberViews.unknownSubscriberType")),
                           count: Number(row.value) || 0,
                         })),
                       },
@@ -1015,12 +1019,12 @@ export function GestionAbonnesShell({
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h3 className="text-[11px] sm:text-xs font-black text-[#101828] uppercase tracking-wider flex items-center gap-2">
                   {searchStarted
-                    ? `🔍 Résultats de recherche (${searchResults.length})`
+                    ? t("subscriberViews.searchResults", { count: searchResults.length })
                     : currentView === 'unconnected' && !searchQuery.trim()
-                      ? 'Chargement des abonnés non branchés…'
+                      ? t("subscriberViews.loadingUnconnectedSubscribers")
                       : searchQuery.trim().length < 2
-                        ? 'Saisissez au moins 2 caractères'
-                        : 'Recherche après une courte pause'}
+                        ? t("subscriberViews.enterAtLeastTwoCharacters")
+                        : t("subscriberViews.searchAfterPause")}
                 </h3>
               </div>
             )}
@@ -1049,10 +1053,10 @@ export function GestionAbonnesShell({
             ) : !searchStarted && (currentView !== 'institutions' || searchQuery.trim().length > 0) ? (
               <p className="py-8 text-center text-sm font-medium text-[#667085]">
                 {currentView === 'unconnected' && !searchQuery.trim()
-                  ? 'Chargement des répartitions des abonnés non branchés…'
+                  ? t("subscriberViews.loadingUnconnectedDistribution")
                   : searchQuery.trim().length < 2
-                    ? 'Entrez au moins deux caractères pour rechercher.'
-                    : 'La recherche démarre après une courte pause de saisie.'}
+                    ? t("subscriberViews.enterAtLeastTwoCharactersToSearch")
+                    : t("subscriberViews.searchStartsAfterPause")}
               </p>
             ) : null}
           </div>
@@ -1063,7 +1067,7 @@ export function GestionAbonnesShell({
             )}
             {currentView === 'terrain' && (
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Mode de visualisation des abonnés">
+                <div className="flex flex-wrap gap-2" role="group" aria-label={t("subscriberViews.subscriberVisualizationMode")}>
                   <button
                     type="button"
                     aria-pressed={!showSubscriberNetwork}
@@ -1086,7 +1090,7 @@ export function GestionAbonnesShell({
                         : 'border-[#d7e4df] bg-white text-[#244d42] hover:bg-[#eff6f2]'
                     }`}
                   >
-                    Réseau des liens
+                    {t("subscriberViews.connectionNetwork")}
                   </button>
                 </div>
                 {showSubscriberNetwork ? (
@@ -1120,6 +1124,7 @@ export function GestionAbonnesShell({
 
 
 function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
+  const { t, i18n } = useTranslation();
   const [selectedCommune, setSelectedCommune] = useState<any>(null);
   const [selectedType, setSelectedType] = useState<any>(null);
   const [selectedQuartier, setSelectedQuartier] = useState<any>(null);
@@ -1159,17 +1164,17 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       : currentSubscribers;
 
     if (toprint.length === 0) {
-      alert('Aucun abonné à imprimer. Veuillez sélectionner au moins un abonné.');
+      alert(t("subscriberViews.selectSubscriberToPrint"));
       return;
     }
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const selectionNote = selectedNumabs.length > 0 ? `Sélection de ${selectedNumabs.length} abonné(s)` : `Total : ${toprint.length} abonné(s)`;
+    const selectionNote = selectedNumabs.length > 0 ? t("subscriberViews.selectedSubscribers", { count: selectedNumabs.length }) : t("subscriberViews.totalSubscribersCount", { count: toprint.length });
 
     const rowsHtml = toprint.map((sub: any) => `
       <tr>
@@ -1186,9 +1191,9 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
-          <title>Liste nominative - ${escapeHtml(selectedQuartier.name)}</title>
+          <title>${t("subscriberViews.namedSubscriberList")} - ${escapeHtml(selectedQuartier.name)}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -1324,26 +1329,26 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Tous les Abonnés</h1>
-              <p class="subtitle">Liste nominative des abonnés du quartier</p>
+              <h1 class="title">${t("subscriberViews.allSubscribers")}</h1>
+              <p class="subtitle">${t("subscriberViews.subscriberListForNeighborhood")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Commune</span>
+              <span class="meta-label">${t("subscriberViews.commune")}</span>
               <span class="meta-value">${selectedCommune?.name || '—'}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Quartier</span>
+              <span class="meta-label">${t("subscriberViews.neighborhood")}</span>
               <span class="meta-value">${escapeHtml(selectedQuartier.name)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
-              <span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
+              <span class="meta-value">${new Date().toLocaleDateString(i18n.language)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Abonnés à imprimer</span>
+              <span class="meta-label">${t("subscriberViews.subscribersToPrint")}</span>
               <span class="meta-value">${escapeHtml(selectionNote)}</span>
             </div>
           </div>
@@ -1351,14 +1356,14 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           <table>
             <thead>
               <tr>
-                <th style="width: 11%">N° Abonné</th>
-                <th style="width: 20%">Nom / Raison Sociale</th>
-                <th style="width: 22%">Adresse</th>
-                <th style="width: 7%">Tournée</th>
-                <th style="width: 9%">N° Série</th>
-                <th style="width: 10%; text-align: right;">Nouvel Index</th>
-                <th style="width: 10%">Type</th>
-                <th style="width: 11%">État</th>
+                <th style="width: 11%">${t("subscriberViews.subscriberNumber")}</th>
+                <th style="width: 20%">${t("subscriberViews.nameOrCompany")}</th>
+                <th style="width: 22%">${t("subscriberViews.address")}</th>
+                <th style="width: 7%">${t("subscriberViews.tour")}</th>
+                <th style="width: 9%">${t("subscriberViews.serialNumber")}</th>
+                <th style="width: 10%; text-align: right;">${t("subscriberViews.newIndex")}</th>
+                <th style="width: 10%">${t("subscriberViews.type")}</th>
+                <th style="width: 11%">${t("subscriberViews.state")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1384,11 +1389,11 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
   const communes = useMemo(() => stats?.subscriber_communes || [], [stats?.subscriber_communes]);
   const types = stats?.subscriber_types || [];
   const categoryLabels = [
-    { key: "menages", name: "Ménages" },
-    { key: "administrations", name: "Administrations" },
-    { key: "commerce", name: "Commerce" },
-    { key: "industriel", name: "Industrie & tourisme" },
-    { key: "vente_en_gros", name: "Vente en gros" },
+    { key: "menages", name: t("subscriberViews.households") },
+    { key: "administrations", name: t("subscriberViews.administrations") },
+    { key: "commerce", name: t("subscriberViews.commerce") },
+    { key: "industriel", name: t("subscriberViews.industryAndTourism") },
+    { key: "vente_en_gros", name: t("subscriberViews.wholesale") },
   ];
   const categoryChartData = categoryLabels.map(({ key, name }) => ({
     name,
@@ -1404,7 +1409,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
   );
   if (totalCommuneSubscribers > categorizedSubscribers) {
     categoryChartData.push({
-      name: "Autres / non classés",
+      name: t("subscriberViews.otherUnclassified"),
       total: totalCommuneSubscribers - categorizedSubscribers,
     });
   }
@@ -1413,15 +1418,15 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
   const handlePrintCommunes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés par Commune";
+    const titleStr = t("subscriberViews.detailedSubscribersByCommune");
     const subTitleStr = secteurLabel
-      ? "Centre : " + secteurLabel
-      : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', {
+      ? t("subscriberViews.centerLabel", { name: secteurLabel })
+      : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language, {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -1450,7 +1455,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #1d4ed8; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #047857; border-bottom: none;">${totalActifs.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #c2410c; border-bottom: none;">${totalForfait.toLocaleString()}</td>
@@ -1461,7 +1466,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -1593,17 +1598,17 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${escapeHtml(subTitleStr)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -1611,12 +1616,12 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right;">Abonnés Actifs</th>
-                <th style="text-align: right; color: #c2410c;">Forfait</th>
-                <th style="text-align: right;">Abonnés Résiliés</th>
-                <th style="text-align: right; width: 80px;">Part (%)</th>
+                <th>${t("subscriberViews.commune")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right;">${t("subscriberViews.activeSubscribers")}</th>
+                <th style="text-align: right; color: #c2410c;">${t("subscriberViews.fixedRate")}</th>
+                <th style="text-align: right;">${t("subscriberViews.resignedSubscribers")}</th>
+                <th style="text-align: right; width: 80px;">${t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1625,8 +1630,8 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot - ${t("subscriberViews.subscriberManagement")}</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -1647,15 +1652,15 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
   const handlePrintTypes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés par Type d'Abonné";
+    const titleStr = t("subscriberViews.detailedSubscribersByType");
     const subTitleStr = secteurLabel
-      ? "Centre : " + secteurLabel
-      : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', {
+      ? t("subscriberViews.centerLabel", { name: secteurLabel })
+      : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language, {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -1681,7 +1686,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #1d4ed8; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #047857; border-bottom: none;">${totalActifs.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #b91c1c; border-bottom: none;">${totalResigned.toLocaleString()}</td>
@@ -1691,7 +1696,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -1823,17 +1828,17 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -1841,11 +1846,11 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           <table>
             <thead>
               <tr>
-                <th>Catégorie / Type</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right;">Abonnés Actifs</th>
-                <th style="text-align: right;">Abonnés Résiliés</th>
-                <th style="text-align: right; width: 80px;">Part (%)</th>
+                <th>${t("subscriberViews.categoryType")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right;">${t("subscriberViews.activeSubscribers")}</th>
+                <th style="text-align: right;">${t("subscriberViews.resignedSubscribers")}</th>
+                <th style="text-align: right; width: 80px;">${t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1854,8 +1859,8 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot - ${t("subscriberViews.subscriberManagement")}</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -1890,10 +1895,10 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
     if (!printWindow) return;
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="fr">
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <meta charset="utf-8" />
-          <title>Liste des quartiers - ${escapeHtml(selectedCommune.name)}</title>
+          <title>${t("subscriberViews.neighborhoodList")} - ${escapeHtml(selectedCommune.name)}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 32px; font-size: 11px; line-height: 1.5; }
@@ -1928,17 +1933,17 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
               </div>
             </div>
             <div class="title-section">
-              <h1>Liste des quartiers</h1>
-              <p class="subtitle">Zones de la commune ${escapeHtml(selectedCommune.name)}</p>
+              <h1>${t("subscriberViews.neighborhoodList")}</h1>
+              <p class="subtitle">${t("subscriberViews.communeZones", { name: escapeHtml(selectedCommune.name) })}</p>
             </div>
           </div>
           <div class="meta-grid">
-            <div class="meta-item"><span class="meta-label">Commune</span><span class="meta-value">${escapeHtml(selectedCommune.name)}</span></div>
-            <div class="meta-item"><span class="meta-label">Nombre de quartiers</span><span class="meta-value">${quartiers.length.toLocaleString('fr-FR')}</span></div>
-            <div class="meta-item"><span class="meta-label">Date d'édition</span><span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("subscriberViews.commune")}</span><span class="meta-value">${escapeHtml(selectedCommune.name)}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("subscriberViews.neighborhoodCount")}</span><span class="meta-value">${quartiers.length.toLocaleString(i18n.language)}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("subscriberViews.editionDate")}</span><span class="meta-value">${new Date().toLocaleDateString(i18n.language)}</span></div>
           </div>
           <table>
-            <thead><tr><th>Quartier</th><th>Total abonnés</th><th>Abonnés actifs</th><th>Forfait</th><th>Abonnés résiliés</th><th>Part (%)</th></tr></thead>
+            <thead><tr><th>${t("subscriberViews.neighborhood")}</th><th>${t("subscriberViews.totalSubscribers")}</th><th>${t("subscriberViews.activeSubscribers")}</th><th>${t("subscriberViews.fixedRate")}</th><th>${t("subscriberViews.resignedSubscribers")}</th><th>${t("subscriberViews.sharePercent")}</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
           <script>window.onload=function(){setTimeout(function(){window.print();window.close();},300);}</script>
@@ -1954,23 +1959,23 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
         {!viewingInvoices && (
           <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
             <div>
-              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
+              <BackButton onClick={() => setSelectedQuartier(null)}>{t("subscriberViews.backToNeighborhoods")}</BackButton>
               <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
-                {selectedType ? `${selectedType.name} — ` : ''}Tous les Abonnés - {selectedQuartier.name}
+                {selectedType ? `${selectedType.name} — ` : ''}{t("subscriberViews.allSubscribers")} - {selectedQuartier.name}
               </h3>
               <p className="text-sm text-[#667085] mt-1">
                 {selectedType
-                  ? `Liste nominative des abonnés de type « ${selectedType.name} » dans ce quartier`
-                  : 'Liste nominative de tous les abonnés du quartier'}
+                  ? t("subscriberViews.namedListByType", { type: selectedType.name })
+                  : t("subscriberViews.namedListAllNeighborhood")}
               </p>
             </div>
             <button
               onClick={handlePrint}
               className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10 self-start md:self-auto"
-              title="Imprimer tous les abonnés du quartier"
+              title={t("subscriberViews.printAllNeighborhoodSubscribers")}
             >
               <Printer size={13} />
-              <span>Imprimer Tous</span>
+              <span>{t("subscriberViews.printAll")}</span>
             </button>
           </div>
         )}
@@ -1995,36 +2000,36 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <BackButton onClick={() => setSelectedCommune(null)}>
-              {selectedType ? 'Retour aux communes du type' : 'Retour aux communes'}
+              {selectedType ? t("subscriberViews.backToTypeCommunes") : t("subscriberViews.backToCommunes")}
             </BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
               {selectedType ? `Quartiers de ${selectedCommune.name} — ${selectedType.name}` : `Quartiers de ${selectedCommune.name}`}
             </h3>
             <p className="text-sm text-[#667085] mt-1">
               {selectedType
-                ? `Détail des abonnés « ${selectedType.name} » pour chaque quartier de cette commune`
-                : 'Détail des abonnés pour chaque quartier de cette commune'}
+                ? t("subscriberViews.neighborhoodSubscriberDetailsByType", { type: selectedType.name })
+                : t("subscriberViews.neighborhoodSubscriberDetails")}
             </p>
           </div>
           <button
             onClick={handlePrintQuartiers}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10 self-start md:self-auto"
-            title="Imprimer la liste des quartiers"
+            title={t("subscriberViews.printNeighborhoodList")}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Quartier</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-6 py-5 text-right">Abonnés Actifs</th>
-                <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Part (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.neighborhood")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.activeSubscribers")}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("subscriberViews.fixedRate")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -2047,14 +2052,14 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 );
               }) : (
                 <tr>
-                  <td colSpan={6} className="px-8 py-8 text-center text-[#667085] font-medium">Aucun abonné trouvé dans cette commune.</td>
+                  <td colSpan={6} className="px-8 py-8 text-center text-[#667085] font-medium">{t("subscriberViews.noSubscribersInCommune")}</td>
                 </tr>
               )}
             </tbody>
             {quartiers.length > 0 && (
               <tfoot>
                 <tr className="border-t-2 border-[#D0D5DD] bg-[#F9FAFB] text-[#101828] font-black">
-                  <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Total</td>
+                  <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.total")}</td>
                   <td className="px-6 py-5 text-right text-[#245A83]">{quartiersTotals.total.toLocaleString()}</td>
                   <td className="px-6 py-5 text-right text-emerald-600">{quartiersTotals.actifs.toLocaleString()}</td>
                   <td className="px-6 py-5 text-right text-orange-600">{quartiersTotals.forfait.toLocaleString()}</td>
@@ -2075,21 +2080,21 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <BackButton onClick={() => setSelectedType(null)}>Retour aux types</BackButton>
+            <BackButton onClick={() => setSelectedType(null)}>{t("subscriberViews.backToTypes")}</BackButton>
             <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Communes — {selectedType.name}</h3>
-            <p className="text-sm text-[#667085] mt-1">Répartition géographique des abonnés de ce type par commune</p>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.geographicSubscriberDistributionByType")}</p>
           </div>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full min-w-[900px] text-left [&_td]:whitespace-nowrap">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Commune</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-6 py-5 text-right">Abonnés Actifs</th>
-                <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Part (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.commune")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.activeSubscribers")}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("subscriberViews.fixedRate")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -2112,7 +2117,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 );
               }) : (
                 <tr>
-                  <td colSpan={6} className="px-8 py-8 text-center text-[#667085] font-medium">Aucune commune trouvée pour ce type d'abonné.</td>
+                  <td colSpan={6} className="px-8 py-8 text-center text-[#667085] font-medium">{t("subscriberViews.noCommunesForType")}</td>
                 </tr>
               )}
             </tbody>
@@ -2127,28 +2132,28 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition Détaillée des Abonnés par Commune</h3>
-            <p className="text-sm text-[#667085] mt-1 font-medium">Analyse complète des abonnés par zone géographique</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.detailedSubscribersByCommune")}</h3>
+            <p className="text-sm text-[#667085] mt-1 font-medium">{t("subscriberViews.completeGeographicAnalysis")}</p>
           </div>
           <button
             onClick={handlePrintCommunes}
             className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-brand-600/10 border border-brand-500/10 self-start sm:self-auto"
-            title="Imprimer la répartition des abonnés par commune"
+            title={t("subscriberViews.printSubscribersByCommune")}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Commune</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-6 py-5 text-right">Abonnés Actifs</th>
-                <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Part (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.commune")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.activeSubscribers")}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("subscriberViews.fixedRate")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -2186,7 +2191,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 const resignedTotal = typeof stats?.resigned_subscribers === 'number' ? stats.resigned_subscribers : totals.resigned;
                 return (
                   <tr className="bg-[#F9FAFB] font-bold">
-                    <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-sm text-[#101828]">Totaux</td>
+                    <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-sm text-[#101828]">{t("subscriberViews.totals")}</td>
                     <td className="px-6 py-5 text-right text-[#245A83]">{totals.total.toLocaleString()}</td>
                     <td className="px-6 py-5 text-right text-emerald-600">{actifsTotal.toLocaleString()}</td>
                     <td className="px-6 py-5 text-right text-orange-600">{forfaitTotal.toLocaleString()}</td>
@@ -2203,28 +2208,28 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition Détaillée des Abonnés par Type d'Abonné</h3>
-            <p className="text-sm text-[#667085] mt-1 font-medium">Analyse des abonnés classés par catégorie (Ménage, Administration, etc.)</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.detailedSubscribersByType")}</h3>
+            <p className="text-sm text-[#667085] mt-1 font-medium">{t("subscriberViews.subscribersByCategoryAnalysis")}</p>
           </div>
           <button
             onClick={handlePrintTypes}
             className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-brand-600/10 border border-brand-500/10 self-start sm:self-auto"
-            title="Imprimer la répartition des abonnés par type d'abonné"
+            title={t("subscriberViews.printSubscribersByType")}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Catégorie / Type</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-6 py-5 text-right">Abonnés Actifs</th>
-                <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Part (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.categoryType")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.activeSubscribers")}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("subscriberViews.fixedRate")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -2262,7 +2267,7 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
                 const resignedTotal = typeof stats?.resigned_subscribers === 'number' ? stats.resigned_subscribers : totals.resigned;
                 return (
                   <tr className="bg-[#F9FAFB] font-bold">
-                    <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-sm text-[#101828]">Totaux</td>
+                    <td className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-sm text-[#101828]">{t("subscriberViews.totals")}</td>
                     <td className="px-6 py-5 text-right text-[#245A83]">{totals.total.toLocaleString()}</td>
                     <td className="px-6 py-5 text-right text-emerald-600">{actifsTotal.toLocaleString()}</td>
                     <td className="px-6 py-5 text-right text-orange-600">{forfaitTotal.toLocaleString()}</td>
@@ -2279,19 +2284,19 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
       <DistributionCharts
         charts={[
           {
-            title: "Abonnés par commune",
-            description: "Nombre total d'abonnés dans chaque commune",
-            emptyMessage: "Aucune donnée disponible par commune.",
+            title: t("subscriberViews.subscribersByCommune"),
+            description: t("subscriberViews.totalSubscribersInCommune"),
+            emptyMessage: t("subscriberViews.noDataByCommune"),
             color: '#245A83',
             data: communes.map((commune: any) => ({
-              name: String(commune.name ?? 'Commune inconnue'),
+              name: String(commune.name ?? t("subscriberViews.unknownCommune")),
               count: Number(commune.value) || 0,
             })),
           },
           {
-            title: "Abonnés par catégorie",
-            description: "Répartition des abonnés selon leur catégorie",
-            emptyMessage: "Aucune donnée disponible par catégorie.",
+            title: t("subscriberViews.subscribersByCategory"),
+            description: t("subscriberViews.distributionByCategory"),
+            emptyMessage: t("subscriberViews.noDataByCategory"),
             color: '#245A83',
             data: categoryChartData.map((category) => ({
               name: category.name,
@@ -2305,6 +2310,8 @@ function DetailedStatsView({ stats, selectedSecteur = '', secteurLabel }: any) {
 }
 
 function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }: any) {
+  const { t, i18n } = useTranslation();
+  const status = t("subscriberViews.resigned").toLowerCase();
   const [selectedCommune, setSelectedCommune] = useState<any>(null);
   const [selectedQuartier, setSelectedQuartier] = useState<any>(null);
   const [selectedType, setSelectedType] = useState<any>(null);
@@ -2328,16 +2335,16 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
         typabon: type.code,
       }));
       if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
+        throw new Error(t("subscriberViews.httpError", { status: response.status }));
       }
       const data = await response.json();
       if (!Array.isArray(data)) {
-        throw new Error(data?.error || 'Réponse invalide du serveur');
+        throw new Error(data?.error || t("subscriberViews.invalidServerResponse"));
       }
       setTypeSubscribers(data);
     } catch (error) {
-      console.error('Erreur lors du chargement des abonnés résiliés par type :', error);
-      setTypeSubscribersError('Impossible de charger la liste des abonnés pour ce type. Réessayez.');
+      console.error(t("subscriberViews.resignedTypeLoadError"), error);
+      setTypeSubscribersError(t("subscriberViews.typeLoadFailed"));
     } finally {
       setLoadingSubscribers(false);
     }
@@ -2370,17 +2377,17 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       : currentSubscribers;
 
     if (toprint.length === 0) {
-      alert('Aucun abonné à imprimer. Veuillez sélectionner au moins un abonné.');
+      alert(t("subscriberViews.selectSubscriberToPrint"));
       return;
     }
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const selectionNote = selectedNumabs.length > 0 ? `Sélection de ${selectedNumabs.length} abonné(s)` : `Total : ${toprint.length} abonné(s)`;
+    const selectionNote = selectedNumabs.length > 0 ? t("subscriberViews.selectedSubscribers", { count: selectedNumabs.length }) : t("subscriberViews.totalSubscribersCount", { count: toprint.length });
 
     const rowsHtml = toprint.map((sub: any) => `
       <tr>
@@ -2396,9 +2403,9 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
-          <title>Liste nominative des abonnés résiliés - ${selectedQuartier.name}</title>
+          <title>${t("subscriberViews.namedResignedSubscribers")} - ${selectedQuartier.name}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -2534,26 +2541,26 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Abonnés Résiliés (Code 40)</h1>
-              <p class="subtitle">Liste nominative des compteurs résiliés</p>
+              <h1 class="title">${t("subscriberViews.resignedWithCode")}</h1>
+              <p class="subtitle">${t("subscriberViews.namedResignedMeters")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Commune</span>
+              <span class="meta-label">${t("subscriberViews.commune")}</span>
               <span class="meta-value">${selectedCommune?.name || '—'}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Quartier</span>
+              <span class="meta-label">${t("subscriberViews.neighborhood")}</span>
               <span class="meta-value">${selectedQuartier.name}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
-              <span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
+              <span class="meta-value">${new Date().toLocaleDateString(i18n.language)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Abonnés à imprimer</span>
+              <span class="meta-label">${t("subscriberViews.subscribersToPrint")}</span>
               <span class="meta-value">${selectionNote}</span>
             </div>
           </div>
@@ -2561,13 +2568,13 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           <table>
             <thead>
               <tr>
-                <th style="width: 12%">N° Abonné</th>
-                <th style="width: 24%">Nom / Raison Sociale</th>
-                <th style="width: 24%">Adresse</th>
-                <th style="width: 8%">Tournée</th>
-                <th style="width: 10%">N° Série</th>
-                <th style="width: 10%; text-align: right;">Nouvel Index</th>
-                <th style="width: 12%">Type</th>
+                <th style="width: 12%">${t("subscriberViews.subscriberNumber")}</th>
+                <th style="width: 24%">${t("subscriberViews.nameOrCompany")}</th>
+                <th style="width: 24%">${t("subscriberViews.address")}</th>
+                <th style="width: 8%">${t("subscriberViews.tour")}</th>
+                <th style="width: 10%">${t("subscriberViews.serialNumber")}</th>
+                <th style="width: 10%; text-align: right;">${t("subscriberViews.newIndex")}</th>
+                <th style="width: 12%">${t("subscriberViews.type")}</th>
               </tr>
             </thead>
             <tbody>
@@ -2605,13 +2612,13 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
   const handlePrintCommunes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés Résiliés par Commune";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByCommuneTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     communes.forEach((c: any) => {
@@ -2632,7 +2639,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #b91c1c; border-bottom: none;">${totalResigned.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -2641,7 +2648,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -2773,17 +2780,17 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - Résiliés</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -2791,10 +2798,10 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th style="text-align: right;">Abonnés Résiliés</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux de Résiliation (%)</th>
+                <th>${t("subscriberViews.commune")}</th>
+                <th style="text-align: right;">${t("subscriberViews.resignedSubscribers")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.statusRate", { status })}</th>
               </tr>
             </thead>
             <tbody>
@@ -2803,8 +2810,8 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (Résiliés)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -2825,13 +2832,13 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
   const handlePrintTypes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+              alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés Résiliés par Type d'Abonné";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByTypeTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     types.forEach((t: any) => {
@@ -2852,7 +2859,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #b91c1c; border-bottom: none;">${totalResigned.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -2861,7 +2868,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -2993,17 +3000,17 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - Résiliés</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -3011,10 +3018,10 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           <table>
             <thead>
               <tr>
-                <th>Catégorie / Type</th>
-                <th style="text-align: right;">Abonnés Résiliés</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux de Résiliation (%)</th>
+                <th>${t("subscriberViews.categoryType")}</th>
+                <th style="text-align: right;">${t("subscriberViews.resignedSubscribers")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.statusRate", { status })}</th>
               </tr>
             </thead>
             <tbody>
@@ -3023,8 +3030,8 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (Résiliés)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -3047,13 +3054,13 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
           <BackButton onClick={() => setSelectedType(null)}>
-            Retour à la répartition par type
+            {t("subscriberViews.backToTypeDistribution")}
           </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
-            Abonnés résiliés — {selectedType.name}
+            {t("subscriberViews.statusSubscriberTitle", { status, name: selectedType.name })}
           </h3>
           <p className="text-sm text-[#667085] mt-1">
-            Liste nominative des abonnés de ce type résiliés (Code 40)
+            {t("subscriberViews.statusSubscribersForType", { status, code: 40 })}
             {secteurLabel ? ` · Centre ${secteurLabel}` : ''}
           </p>
         </div>
@@ -3063,7 +3070,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
           </p>
         ) : !loadingSubscribers && typeSubscribers.length === 0 ? (
           <p className="p-6 text-sm font-medium text-[#667085]">
-            Aucun abonné résilié trouvé pour ce type.
+            {t("subscriberViews.noStatusSubscribersForType", { status })}
           </p>
         ) : (
           <NominativeTable
@@ -3084,17 +3091,17 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés Résiliés - {selectedQuartier.name}</h3>
-            <p className="text-sm text-[#667085] mt-1">Liste nominative des compteurs résiliés (Code 40)</p>
+              <BackButton onClick={() => setSelectedQuartier(null)}>{t("subscriberViews.backToNeighborhoods")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusSubscriberTitle", { status, name: selectedQuartier.name })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusSubscriberList", { status, code: 40 })}</p>
           </div>
           <button
             onClick={handlePrint}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-rose-600/10 border border-rose-500/10 self-start md:self-auto"
-            title="Imprimer la liste des abonnés résiliés du quartier"
+            title={t("subscriberViews.printNeighborhoodSubscribers", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <NominativeTable subscribers={quartierSubscribers} loading={loadingSubscribers} accentColor="rose" selectedNumabs={selectedNumabs} onSelectedNumabsChange={setSelectedNumabs} printedSubscribersRef={printedSubscribersRef} />
@@ -3108,19 +3115,19 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (Résiliés)</h3>
-            <p className="text-sm text-[#667085] mt-1">Détail des compteurs résiliés (Code 40) pour chaque quartier</p>
+              <BackButton onClick={() => setSelectedCommune(null)}>{t("subscriberViews.backToCommunes")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusNeighborhoodsTitle", { name: selectedCommune.name, status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusNeighborhoodDetails", { status, code: 40 })}</p>
           </div>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Quartier</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux de Résiliation (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.neighborhood")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.statusRate", { status })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -3140,7 +3147,7 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
                 );
               }) : (
                 <tr>
-                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">Aucun quartier trouvé.</td>
+                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">{t("subscriberViews.noNeighborhoodsFound")}</td>
                 </tr>
               )}
             </tbody>
@@ -3157,26 +3164,26 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <BackToDashboardButton onClick={onBack} />
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés Résiliés par Commune</h3>
-            <p className="text-sm text-[#667085] mt-1">Analyse détaillée des compteurs résiliés (Code 40) par zone géographique</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByCommuneTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusByCommuneDescription", { status, code: 40 })}</p>
           </div>
           <button
             onClick={handlePrintCommunes}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-rose-600/10 border border-rose-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés résiliés par commune"
+            title={t("subscriberViews.printStatusByCommune", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Commune</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux de Résiliation (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.commune")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.statusRate", { status })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -3203,26 +3210,26 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés Résiliés par Type d'Abonné</h3>
-            <p className="text-sm text-[#667085] mt-1 font-medium">Analyse des résiliations classées par catégorie (Ménage, Administration, etc.)</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByTypeTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1 font-medium">{t("subscriberViews.statusByTypeDescription", { status })}</p>
           </div>
           <button
             onClick={handlePrintTypes}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-rose-600/10 border border-rose-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés résiliés par type d'abonné"
+            title={t("subscriberViews.printStatusByType", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Catégorie / Type</th>
-                <th className="px-6 py-5 text-right">Abonnés Résiliés</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux de Résiliation (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.categoryType")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.resignedSubscribers")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.statusRate", { status })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -3276,6 +3283,8 @@ function ResignedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel 
 }
 
 function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }: any) {
+  const { t, i18n } = useTranslation();
+  const status = t("subscriberViews.stopped").toLowerCase();
   const [selectedCommune, setSelectedCommune] = useState<any>(null);
   const [selectedQuartier, setSelectedQuartier] = useState<any>(null);
   const [selectedType, setSelectedType] = useState<any>(null);
@@ -3303,16 +3312,16 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
         typabon: type.code,
       }));
       if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
+        throw new Error(t("subscriberViews.httpError", { status: response.status }));
       }
       const data = await response.json();
       if (!Array.isArray(data)) {
-        throw new Error(data?.error || 'Réponse invalide du serveur');
+        throw new Error(data?.error || t("subscriberViews.invalidServerResponse"));
       }
       setTypeSubscribers(data);
     } catch (error) {
-      console.error('Erreur lors du chargement des abonnés à l’arrêt par type :', error);
-      setTypeSubscribersError('Impossible de charger la liste des abonnés pour ce type. Réessayez.');
+      console.error(t("subscriberViews.stoppedTypeLoadError"), error);
+      setTypeSubscribersError(t("subscriberViews.typeLoadFailed"));
     } finally {
       setLoadingSubscribers(false);
     }
@@ -3348,23 +3357,23 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       : currentSubscribers;
 
     if (toprint.length === 0) {
-      alert('Aucun abonné à imprimer. Veuillez sélectionner au moins un abonné.');
+      alert(t("subscriberViews.selectSubscriberToPrint"));
       return;
     }
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const selectionNote = selectedNumabs.length > 0 ? `Sélection de ${selectedNumabs.length} abonné(s)` : `Total : ${toprint.length} abonné(s)`;
+    const selectionNote = selectedNumabs.length > 0 ? t("subscriberViews.selectedSubscribers", { count: selectedNumabs.length }) : t("subscriberViews.totalSubscribersCount", { count: toprint.length });
 
     const htmlContent = `
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Liste nominative des abonnés à l'arrêt - ${selectedQuartier.name}</title>
+          <title>${t("subscriberViews.namedStoppedSubscribers")} - ${selectedQuartier.name}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -3500,26 +3509,26 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Abonnés À l'Arrêt (Code 20)</h1>
-              <p class="subtitle">Liste nominative des compteurs à l'arrêt</p>
+              <h1 class="title">${t("subscriberViews.stoppedWithCode")}</h1>
+              <p class="subtitle">${t("subscriberViews.namedStoppedMeters")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Commune</span>
+              <span class="meta-label">${t("subscriberViews.commune")}</span>
               <span class="meta-value">${selectedCommune?.name || '—'}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Quartier</span>
+              <span class="meta-label">${t("subscriberViews.neighborhood")}</span>
               <span class="meta-value">${selectedQuartier.name}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
-              <span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
+              <span class="meta-value">${new Date().toLocaleDateString(i18n.language)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Abonnés à imprimer</span>
+              <span class="meta-label">${t("subscriberViews.subscribersToPrint")}</span>
               <span class="meta-value">${selectionNote}</span>
             </div>
           </div>
@@ -3527,14 +3536,14 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th style="width: 12%">N° Abonné</th>
-                <th style="width: 24%">Nom / Raison Sociale</th>
-                <th style="width: 24%">Adresse</th>
-                <th style="width: 8%">Tournée</th>
-                <th style="width: 10%">N° Série</th>
-                <th style="width: 10%; text-align: right;">Nouvel Index</th>
-                <th style="width: 8%">Type</th>
-                <th style="width: 6%; text-align: right;">Factures à l'arrêt</th>
+                <th style="width: 12%">${t("subscriberViews.subscriberNumber")}</th>
+                <th style="width: 24%">${t("subscriberViews.nameOrCompany")}</th>
+                <th style="width: 24%">${t("subscriberViews.address")}</th>
+                <th style="width: 8%">${t("subscriberViews.tour")}</th>
+                <th style="width: 10%">${t("subscriberViews.serialNumber")}</th>
+                <th style="width: 10%; text-align: right;">${t("subscriberViews.newIndex")}</th>
+                <th style="width: 8%">${t("subscriberViews.type")}</th>
+                <th style="width: 6%; text-align: right;">${t("subscriberViews.stoppedInvoices")}</th>
               </tr>
             </thead>
             <tbody>
@@ -3590,13 +3599,13 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
   const handlePrintCommunes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés à l'Arrêt par Commune";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByCommuneTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     communes.forEach((c: any) => {
@@ -3617,7 +3626,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #b45309; border-bottom: none;">${totalStopped.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -3626,7 +3635,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -3758,17 +3767,17 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - À l'arrêt</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -3776,10 +3785,10 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th style="text-align: right;">Abonnés À l'arrêt</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux d'Arrêt (%)</th>
+                <th>${t("subscriberViews.commune")}</th>
+                <th style="text-align: right;">${t("subscriberViews.stopped")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.stoppedRate")}</th>
               </tr>
             </thead>
             <tbody>
@@ -3788,8 +3797,8 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (À l'arrêt)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -3810,13 +3819,13 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
   const handlePrintTypes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés à l'Arrêt par Type d'Abonné";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByTypeTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     types.forEach((t: any) => {
@@ -3837,7 +3846,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #b45309; border-bottom: none;">${totalStopped.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -3846,7 +3855,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -3977,17 +3986,17 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - À l'arrêt</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -3995,10 +4004,10 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th>Catégorie / Type</th>
-                <th style="text-align: right;">Abonnés À l'arrêt</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux d'Arrêt (%)</th>
+                <th>${t("subscriberViews.categoryType")}</th>
+                <th style="text-align: right;">${t("subscriberViews.stopped")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.stoppedRate")}</th>
               </tr>
             </thead>
             <tbody>
@@ -4007,8 +4016,8 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (À l'arrêt)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -4031,13 +4040,13 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
           <BackButton onClick={() => setSelectedType(null)}>
-            Retour à la répartition par type
+            {t("subscriberViews.backToTypeDistribution")}
           </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
-            Abonnés à l’arrêt — {selectedType.name}
+            {t("subscriberViews.statusSubscriberTitle", { status, name: selectedType.name })}
           </h3>
           <p className="text-sm text-[#667085] mt-1">
-            Liste nominative des abonnés de ce type dont le compteur est à l’arrêt (Code 20)
+            {t("subscriberViews.statusSubscribersForType", { status, code: 20 })}
             {secteurLabel ? ` · Centre ${secteurLabel}` : ''}
           </p>
         </div>
@@ -4047,14 +4056,14 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </p>
         ) : !loadingSubscribers && typeSubscribers.length === 0 ? (
           <p className="p-6 text-sm font-medium text-[#667085]">
-            Aucun abonné à l’arrêt trouvé pour ce type.
+            {t("subscriberViews.noStatusSubscribersForType", { status })}
           </p>
         ) : (
           <NominativeTable
             subscribers={typeSubscribers}
             loading={loadingSubscribers}
             accentColor="amber"
-            consecutiveEtatColumn={{ field: 'consecutive_etat20', label: "Factures à l'arrêt", activeClass: 'bg-amber-50 text-amber-700 border-amber-100', hoverClass: 'text-amber-700' }}
+            consecutiveEtatColumn={{ field: 'consecutive_etat20', label: t("subscriberViews.stoppedInvoices"), activeClass: 'bg-amber-50 text-amber-700 border-amber-100', hoverClass: 'text-amber-700' }}
             selectedNumabs={selectedNumabs}
             onSelectedNumabsChange={setSelectedNumabs}
             printedSubscribersRef={printedSubscribersRef}
@@ -4069,13 +4078,14 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés À l'arrêt - {selectedQuartier.name}</h3>
-            <p className="text-sm text-[#667085] mt-1">Liste nominative des compteurs à l'arrêt (Code 20)</p>
+              <BackButton onClick={() => setSelectedQuartier(null)}>{t("subscriberViews.backToNeighborhoods")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusSubscriberTitle", { status, name: selectedQuartier.name })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusSubscriberList", { status, code: 20 })}</p>
           </div>
           {!loadingSubscribers && quartierSubscribers && quartierSubscribers.length > 0 && (
             <button
               onClick={handlePrint}
+              title={t("subscriberViews.printNeighborhoodSubscribers", { status })}
               className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 text-amber-700 border border-amber-100 rounded-xl text-xs font-black hover:bg-amber-100 transition-all shadow-sm self-start md:self-center"
             >
               <Printer size={14} />
@@ -4087,7 +4097,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           subscribers={quartierSubscribers}
           loading={loadingSubscribers}
           accentColor="amber"
-          consecutiveEtatColumn={{ field: 'consecutive_etat20', label: "Factures à l'arrêt", activeClass: 'bg-amber-50 text-amber-700 border-amber-100', hoverClass: 'text-amber-700' }}
+          consecutiveEtatColumn={{ field: 'consecutive_etat20', label: t("subscriberViews.stoppedInvoices"), activeClass: 'bg-amber-50 text-amber-700 border-amber-100', hoverClass: 'text-amber-700' }}
           selectedNumabs={selectedNumabs}
           onSelectedNumabsChange={setSelectedNumabs}
           printedSubscribersRef={printedSubscribersRef}
@@ -4102,19 +4112,19 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (À l'arrêt)</h3>
-            <p className="text-sm text-[#667085] mt-1">Détail des compteurs à l'arrêt (Code 20) pour chaque quartier</p>
+              <BackButton onClick={() => setSelectedCommune(null)}>{t("subscriberViews.backToCommunes")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusNeighborhoodsTitle", { name: selectedCommune.name, status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusNeighborhoodDetails", { status, code: 20 })}</p>
           </div>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Quartier</th>
-                <th className="px-6 py-5 text-right">Abonnés À l'arrêt</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux d'Arrêt (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.neighborhood")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.stopped")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.stoppedRate")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -4134,7 +4144,7 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
                 );
               }) : (
                 <tr>
-                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">Aucun quartier trouvé.</td>
+                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">{t("subscriberViews.noNeighborhoodsFound")}</td>
                 </tr>
               )}
             </tbody>
@@ -4150,26 +4160,26 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <BackToDashboardButton onClick={onBack} />
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés À l'Arrêt par Commune</h3>
-            <p className="text-sm text-[#667085] mt-1">Analyse détaillée des compteurs à l'arrêt (Code 20) par zone géographique</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByCommuneTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusByCommuneDescription", { status, code: 20 })}</p>
           </div>
           <button
             onClick={handlePrintCommunes}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#D97706] hover:bg-[#B45309] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-amber-600/10 border border-amber-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés à l'arrêt par commune"
+            title={t("subscriberViews.printStatusByCommune", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Commune</th>
-                <th className="px-6 py-5 text-right">Abonnés À l'arrêt</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux d'Arrêt (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.commune")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.stopped")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.stoppedRate")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -4196,26 +4206,26 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition des Abonnés À l'Arrêt par Type d'Abonné</h3>
-            <p className="text-sm text-[#667085] mt-1 font-medium">Analyse des compteurs à l'arrêt classés par catégorie</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByTypeTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1 font-medium">{t("subscriberViews.statusByTypeDescription", { status })}</p>
           </div>
           <button
             onClick={handlePrintTypes}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#D97706] hover:bg-[#B45309] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-amber-600/10 border border-amber-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés à l'arrêt par type d'abonné"
+            title={t("subscriberViews.printStatusByType", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Catégorie / Type</th>
-                <th className="px-6 py-5 text-right">Abonnés À l'arrêt</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux d'Arrêt (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.categoryType")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.stopped")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.stoppedRate")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -4270,6 +4280,8 @@ function StoppedDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 }
 
 function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }: any) {
+  const { t, i18n } = useTranslation();
+  const status = t("subscriberViews.noMeter").toLowerCase();
   const [selectedCommune, setSelectedCommune] = useState<any>(null);
   const [selectedQuartier, setSelectedQuartier] = useState<any>(null);
   const [selectedType, setSelectedType] = useState<any>(null);
@@ -4293,16 +4305,16 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
         typabon: type.code,
       }));
       if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
+        throw new Error(t("subscriberViews.httpError", { status: response.status }));
       }
       const data = await response.json();
       if (!Array.isArray(data)) {
-        throw new Error(data?.error || 'Réponse invalide du serveur');
+        throw new Error(data?.error || t("subscriberViews.invalidServerResponse"));
       }
       setTypeSubscribers(data);
     } catch (error) {
-      console.error('Erreur lors du chargement des abonnés sans compteur par type :', error);
-      setTypeSubscribersError('Impossible de charger la liste des abonnés pour ce type. Réessayez.');
+      console.error(t("subscriberViews.noMeterTypeLoadError"), error);
+      setTypeSubscribersError(t("subscriberViews.typeLoadFailed"));
     } finally {
       setLoadingSubscribers(false);
     }
@@ -4335,23 +4347,23 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       : currentSubscribers;
 
     if (toprint.length === 0) {
-      alert('Aucun abonné à imprimer. Veuillez sélectionner au moins un abonné.');
+      alert(t("subscriberViews.selectSubscriberToPrint"));
       return;
     }
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const selectionNote = selectedNumabs.length > 0 ? `Sélection de ${selectedNumabs.length} abonné(s)` : `Total : ${toprint.length} abonné(s)`;
+    const selectionNote = selectedNumabs.length > 0 ? t("subscriberViews.selectedSubscribers", { count: selectedNumabs.length }) : t("subscriberViews.totalSubscribersCount", { count: toprint.length });
 
     const htmlContent = `
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Liste nominative des abonnés sans compteur - ${selectedQuartier.name}</title>
+          <title>${t("subscriberViews.namedNoMeterSubscribers")} - ${selectedQuartier.name}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -4487,26 +4499,26 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Abonnés Sans Compteur (Code 30)</h1>
-              <p class="subtitle">Liste nominative des branchements sans appareil de mesure</p>
+              <h1 class="title">${t("subscriberViews.noMeterWithCode")}</h1>
+              <p class="subtitle">${t("subscriberViews.namedNoMeterConnections")}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Commune</span>
+              <span class="meta-label">${t("subscriberViews.commune")}</span>
               <span class="meta-value">${selectedCommune?.name || '—'}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Quartier</span>
+              <span class="meta-label">${t("subscriberViews.neighborhood")}</span>
               <span class="meta-value">${selectedQuartier.name}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
-              <span class="meta-value">${new Date().toLocaleDateString('fr-FR')}</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
+              <span class="meta-value">${new Date().toLocaleDateString(i18n.language)}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Abonnés à imprimer</span>
+              <span class="meta-label">${t("subscriberViews.subscribersToPrint")}</span>
               <span class="meta-value">${selectionNote}</span>
             </div>
           </div>
@@ -4514,14 +4526,14 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th style="width: 12%">N° Abonné</th>
-                <th style="width: 24%">Nom / Raison Sociale</th>
-                <th style="width: 24%">Adresse</th>
-                <th style="width: 8%">Tournée</th>
-                <th style="width: 10%">N° Série</th>
-                <th style="width: 10%; text-align: right;">Nouvel Index</th>
-                <th style="width: 8%">Type</th>
-                <th style="width: 6%; text-align: right;">Factures sans compteur</th>
+                <th style="width: 12%">${t("subscriberViews.subscriberNumber")}</th>
+                <th style="width: 24%">${t("subscriberViews.nameOrCompany")}</th>
+                <th style="width: 24%">${t("subscriberViews.address")}</th>
+                <th style="width: 8%">${t("subscriberViews.tour")}</th>
+                <th style="width: 10%">${t("subscriberViews.serialNumber")}</th>
+                <th style="width: 10%; text-align: right;">${t("subscriberViews.newIndex")}</th>
+                <th style="width: 8%">${t("subscriberViews.type")}</th>
+                <th style="width: 6%; text-align: right;">${t("subscriberViews.noMeterInvoices")}</th>
               </tr>
             </thead>
             <tbody>
@@ -4559,13 +4571,13 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
   const handlePrintCommunes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés sans Compteur par Commune";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByCommuneTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     communes.forEach((c: any) => {
@@ -4586,7 +4598,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #0891b2; border-bottom: none;">${totalNoMeter.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -4595,7 +4607,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -4727,17 +4739,17 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - Sans compteur</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -4745,10 +4757,10 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th style="text-align: right;">Abonnés Sans Compteur</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux (%)</th>
+                <th>${t("subscriberViews.commune")}</th>
+                <th style="text-align: right;">${t("subscriberViews.noMeter")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -4757,8 +4769,8 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (Sans compteur)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -4779,13 +4791,13 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
   const handlePrintTypes = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("subscriberViews.allowPopupsToPrint"));
       return;
     }
 
-    const titleStr = "Répartition Détaillée des Abonnés sans Compteur par Type d'Abonné";
-    const subTitleStr = secteurLabel ? "Centre : " + secteurLabel : "Toute l'unité";
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const titleStr = t("subscriberViews.statusByTypeTitle", { status });
+    const subTitleStr = secteurLabel ? t("subscriberViews.centerLabel", { name: secteurLabel }) : t("subscriberViews.wholeUnit");
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = "";
     types.forEach((t: any) => {
@@ -4806,7 +4818,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     tableRowsHtml += `
       <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+        <td style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("subscriberViews.grandTotal")}</td>
         <td style="padding: 9px 12px; text-align: right; color: #0891b2; border-bottom: none;">${totalNoMeter.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalVal.toLocaleString()}</td>
         <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none;">${totalTaux.toFixed(2)}%</td>
@@ -4815,7 +4827,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith('ar') ? 'rtl' : 'ltr'}">
         <head>
           <title>${titleStr}</title>
           <style>
@@ -4947,17 +4959,17 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Gestion Abonnés - Sans compteur</p>
+              <p class="subtitle">${t("subscriberViews.subscriberManagement")} — ${status}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("subscriberViews.perimeter")}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("subscriberViews.editionDate")}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -4965,10 +4977,10 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           <table>
             <thead>
               <tr>
-                <th>Type d'Abonné</th>
-                <th style="text-align: right;">Abonnés Sans Compteur</th>
-                <th style="text-align: right;">Total Abonnés</th>
-                <th style="text-align: right; width: 140px;">Taux (%)</th>
+                <th>${t("subscriberViews.categoryType")}</th>
+                <th style="text-align: right;">${t("subscriberViews.noMeter")}</th>
+                <th style="text-align: right;">${t("subscriberViews.totalSubscribers")}</th>
+                <th style="text-align: right; width: 140px;">${t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -4977,8 +4989,8 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Gestion Abonnés (Sans compteur)</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot — ${t("subscriberViews.subscriberManagement")} (${status})</span>
+            <span>${t("subscriberViews.pageOf", { current: 1, total: 1 })}</span>
           </div>
 
           <script>
@@ -5013,13 +5025,13 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="obat-card overflow-hidden">
         <div className="p-6 sm:p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7]">
           <BackButton onClick={() => setSelectedType(null)}>
-            Retour à la répartition par type
+            {t("subscriberViews.backToTypeDistribution")}
           </BackButton>
           <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">
-            Abonnés sans compteur — {selectedType.name}
+            {t("subscriberViews.statusSubscriberTitle", { status, name: selectedType.name })}
           </h3>
           <p className="text-sm text-[#667085] mt-1">
-            Liste nominative des abonnés de ce type sans compteur (Code 30)
+            {t("subscriberViews.statusSubscribersForType", { status, code: 30 })}
             {secteurLabel ? ` · Centre ${secteurLabel}` : ''}
           </p>
         </div>
@@ -5029,14 +5041,14 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           </p>
         ) : !loadingSubscribers && typeSubscribers.length === 0 ? (
           <p className="p-6 text-sm font-medium text-[#667085]">
-            Aucun abonné sans compteur trouvé pour ce type.
+            {t("subscriberViews.noStatusSubscribersForType", { status })}
           </p>
         ) : (
           <NominativeTable
             subscribers={typeSubscribers}
             loading={loadingSubscribers}
             accentColor="cyan"
-            consecutiveEtatColumn={{ field: 'consecutive_etat30', label: 'Factures sans compteur', activeClass: 'bg-cyan-50 text-cyan-700 border-cyan-100', hoverClass: 'text-cyan-700' }}
+            consecutiveEtatColumn={{ field: 'consecutive_etat30', label: t("subscriberViews.noMeterInvoices"), activeClass: 'bg-cyan-50 text-cyan-700 border-cyan-100', hoverClass: 'text-cyan-700' }}
             selectedNumabs={selectedNumabs}
             onSelectedNumabsChange={setSelectedNumabs}
             printedSubscribersRef={printedSubscribersRef}
@@ -5051,17 +5063,18 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedQuartier(null)}>Retour aux quartiers</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Abonnés Sans Compteur - {selectedQuartier.name}</h3>
-            <p className="text-sm text-[#667085] mt-1">Liste nominative des abonnés sans compteur (Code 30)</p>
+              <BackButton onClick={() => setSelectedQuartier(null)}>{t("subscriberViews.backToNeighborhoods")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusSubscriberTitle", { status, name: selectedQuartier.name })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusSubscriberList", { status, code: 30 })}</p>
           </div>
           {!loadingSubscribers && quartierSubscribers && quartierSubscribers.length > 0 && (
             <button
               onClick={handlePrint}
+              title={t("subscriberViews.printNeighborhoodSubscribers", { status })}
               className="flex items-center gap-2 px-4 py-2.5 bg-cyan-50 text-cyan-700 border border-cyan-100 rounded-xl text-xs font-black hover:bg-cyan-100 transition-all shadow-sm self-start md:self-center"
             >
               <Printer size={14} />
-              Imprimer la liste
+              {t("subscriberViews.printNeighborhoodSubscribers", { status })}
             </button>
           )}
         </div>
@@ -5069,7 +5082,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
           subscribers={quartierSubscribers}
           loading={loadingSubscribers}
           accentColor="cyan"
-          consecutiveEtatColumn={{ field: 'consecutive_etat30', label: 'Factures sans compteur', activeClass: 'bg-cyan-50 text-cyan-700 border-cyan-100', hoverClass: 'text-cyan-700' }}
+          consecutiveEtatColumn={{ field: 'consecutive_etat30', label: t("subscriberViews.noMeterInvoices"), activeClass: 'bg-cyan-50 text-cyan-700 border-cyan-100', hoverClass: 'text-cyan-700' }}
           selectedNumabs={selectedNumabs}
           onSelectedNumabsChange={setSelectedNumabs}
           printedSubscribersRef={printedSubscribersRef}
@@ -5084,19 +5097,19 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-              <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Quartiers de {selectedCommune.name} (Sans Compteur)</h3>
-            <p className="text-sm text-[#667085] mt-1">Détail des abonnés sans compteur (Code 30) pour chaque quartier</p>
+              <BackButton onClick={() => setSelectedCommune(null)}>{t("subscriberViews.backToCommunes")}</BackButton>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusNeighborhoodsTitle", { name: selectedCommune.name, status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusNeighborhoodDetails", { status, code: 30 })}</p>
           </div>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Quartier</th>
-                <th className="px-6 py-5 text-right">Abonnés Sans Compteur</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.neighborhood")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.noMeter")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -5116,7 +5129,7 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
                 );
               }) : (
                 <tr>
-                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">Aucun quartier trouvé.</td>
+                  <td colSpan={4} className="px-8 py-8 text-center text-[#667085] font-medium">{t("subscriberViews.noNeighborhoodsFound")}</td>
                 </tr>
               )}
             </tbody>
@@ -5132,26 +5145,26 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <BackToDashboardButton onClick={onBack} />
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition Détaillée des Abonnés sans Compteur par Commune</h3>
-            <p className="text-sm text-[#667085] mt-1">Analyse détaillée des abonnés sans compteur (Code 30) par zone géographique</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByCommuneTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusByCommuneDescription", { status, code: 30 })}</p>
           </div>
           <button
             onClick={handlePrintCommunes}
             className="flex items-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-cyan-600/10 border border-cyan-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés sans compteur par commune"
+            title={t("subscriberViews.printStatusByCommune", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Commune</th>
-                <th className="px-6 py-5 text-right">Abonnés Sans Compteur</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.commune")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.noMeter")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -5178,26 +5191,26 @@ function NoMeterDetailView({ stats, onBack, selectedSecteur = '', secteurLabel }
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition Détaillée des Abonnés sans Compteur par Type d'Abonné</h3>
-            <p className="text-sm text-[#667085] mt-1">Analyse des abonnés sans compteur classés par catégorie</p>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("subscriberViews.statusByTypeTitle", { status })}</h3>
+            <p className="text-sm text-[#667085] mt-1">{t("subscriberViews.statusByTypeDescription", { status })}</p>
           </div>
           <button
             onClick={handlePrintTypes}
             className="flex items-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-cyan-600/10 border border-cyan-500/10 self-start md:self-auto"
-            title="Imprimer la répartition des abonnés sans compteur par type d'abonné"
+            title={t("subscriberViews.printStatusByType", { status })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("subscriberViews.print")}</span>
           </button>
         </div>
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">Catégorie / Type</th>
-                <th className="px-6 py-5 text-right">Abonnés Sans Compteur</th>
-                <th className="px-6 py-5 text-right">Total Abonnés</th>
-                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">Taux (%)</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5">{t("subscriberViews.categoryType")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.noMeter")}</th>
+                <th className="px-6 py-5 text-right">{t("subscriberViews.totalSubscribers")}</th>
+                <th className="px-4 sm:px-6 lg:px-8 py-3 sm:py-5 text-right">{t("subscriberViews.sharePercent")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Search,
   FileSpreadsheet,
@@ -45,6 +47,48 @@ type SortDir = "asc" | "desc";
 
 const SORT_NUMERIC = new Set(["nombre_creance", "montant_creance"]);
 const PAGE_SIZE = 25;
+
+const LEGAL_VALUE_KEYS: Record<string, [string, string]> = {
+  "Mise en demeure": ["formalNotice", "Mise en demeure"],
+  "Échéancier accordé": ["installmentGranted", "Échéancier accordé"],
+  "Transmis à l'huissier": ["transmittedToBailiff", "Transmis à l'huissier"],
+  "Transmis au huissier": ["transmittedToBailiff", "Transmis au huissier"],
+  "Transmis Huissier": ["transmittedToBailiff", "Transmis Huissier"],
+  "Enregistrement au tribunal": ["courtRegistration", "Enregistrement au tribunal"],
+  "Enregistrement du dossier au tribunal": ["courtRegistrationStep", "Enregistrement du dossier au tribunal"],
+  "Dossier en délibéré": ["caseUnderDeliberation", "Dossier en délibéré"],
+  "Prononcé du jugement": ["judgmentPronounced", "Prononcé du jugement"],
+  "Prononcé d'un jugement de première instance": ["firstInstanceJudgment", "Prononcé d'un jugement de première instance"],
+  "Notification du jugement": ["judgmentNotification", "Notification du jugement"],
+  "Jugement définitif": ["finalJudgment", "Jugement définitif"],
+  "Appel du jugement": ["judgmentAppeal", "Appel du jugement"],
+  "Dossier en délibéré (Appel)": ["appealCaseUnderDeliberation", "Dossier en délibéré (Appel)"],
+  "Rendu de l'arrêt": ["rulingDelivered", "Rendu de l'arrêt"],
+  "Notification de l'arrêt": ["rulingNotification", "Notification de l'arrêt"],
+  "Procédures d'exécution forcée": ["forcedExecutionProcedures", "Procédures d'exécution forcée"],
+  "Procédures d'exécution de l'arrêt": ["executionProceedings", "Procédures d'exécution de l'arrêt"],
+  "Dernière mise en demeure avant les poursuites judiciaires": ["lastFormalNotice", "Dernière mise en demeure avant les poursuites judiciaires"],
+  "Règlement / Conciliation": ["settlementConciliation", "Règlement / Conciliation"],
+  "Par défaut": ["byDefault", "Par défaut"],
+  Contradictoire: ["adversarial", "Contradictoire"],
+  Actif: ["active", "Actif"],
+  Suspendu: ["suspended", "Suspendu"],
+  Décédé: ["deceased", "Décédé"],
+  Héritier: ["heir", "Héritier"],
+  Amiable: ["amicable", "Amiable"],
+  Aucun: ["none", "Aucun"],
+  "VENTE EN GROS": ["wholesaleSales", "VENTE EN GROS"],
+  "MENAGE INDIVIDUEL": ["individualHousehold", "MENAGE INDIVIDUEL"],
+  Administration: ["administration", "Administration"],
+  Commerce: ["commerce", "Commerce"],
+  "Activité industrielle": ["industrialActivity", "Activité industrielle"],
+  "Non spécifié": ["unspecified", "Non spécifié"],
+};
+
+const translateLegalValue = (value: string, t: TFunction) => {
+  const entry = LEGAL_VALUE_KEYS[value];
+  return entry ? t(`legalService.${entry[0]}`, { defaultValue: entry[1] }) : value;
+};
 
 const getDossierDemarches = (d: any) => {
   const items: Array<{ label: string; className: string }> = [];
@@ -149,6 +193,12 @@ export function ServiceContentieuxView({
   sectorsLoading = false,
   allowAll = false,
 }: any) {
+  const { t } = useTranslation();
+  const tr = useCallback(
+    (key: string, defaultValue: string) => t(`legalService.${key}`, { defaultValue }),
+    [t],
+  );
+
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: any) => s.code === selectedSecteur)?.libelle ??
       selectedSecteur)
@@ -214,11 +264,11 @@ export function ServiceContentieuxView({
         setRows(list);
       }
     } catch {
-      setError("Impossible de contacter le serveur backend.");
+      setError(t("subscriberDebt.backendUnavailable"));
     } finally {
       setLoading(false);
     }
-  }, [selectedSecteur]);
+  }, [selectedSecteur, t]);
 
   useEffect(() => {
     loadData();
@@ -399,85 +449,85 @@ export function ServiceContentieuxView({
 
       return [
         {
-          label: "Dossiers affichés",
+          label: tr("displayedDossiers", "Dossiers affichés"),
           value: filteredDossiersForCards.length.toLocaleString("fr-DZ"),
           tone: "blue",
           filterValue: "",
         },
         {
-          label: "Mises en demeure",
+          label: tr("formalNotices", "Mises en demeure"),
           value: misesEnDemeure.toLocaleString("fr-DZ"),
           tone: "slate",
           filterValue: "Dernière mise en demeure avant les poursuites judiciaires",
         },
         {
-          label: "Échéanciers accordés",
+          label: tr("grantedInstallmentPlans", "Échéanciers accordés"),
           value: echeanciers.toLocaleString("fr-DZ"),
           tone: "emerald",
           filterValue: "Échéancier accordé",
         },
         {
-          label: "Transmis huissier",
+          label: tr("transmittedToBailiff", "Transmis huissier"),
           value: huissier.toLocaleString("fr-DZ"),
           tone: "amber",
           filterValue: "Transmis Huissier",
         },
         {
-          label: "Enregistrements tribunal",
+          label: tr("courtRegistrations", "Enregistrements tribunal"),
           value: tribunal.toLocaleString("fr-DZ"),
           tone: "rose",
           filterValue: "Enregistrement du dossier au tribunal",
         },
         {
-          label: "Délibérés (1ère instance)",
+          label: tr("firstInstanceDeliberations", "Délibérés (1ère instance)"),
           value: delibere.toLocaleString("fr-DZ"),
           tone: "blue",
           filterValue: "Dossier en délibéré",
         },
         {
-          label: "Jugements prononcés",
+          label: tr("pronouncedJudgments", "Jugements prononcés"),
           value: jugements.toLocaleString("fr-DZ"),
           tone: "sky",
           filterValue: "Prononcé d'un jugement de première instance",
         },
         {
-          label: "Notifications jugement",
+          label: tr("judgmentNotifications", "Notifications jugement"),
           value: notificationsJugement.toLocaleString("fr-DZ"),
           tone: "orange",
           filterValue: "Notification du jugement",
         },
         {
-          label: "Jugements définitifs",
+          label: tr("finalJudgments", "Jugements définitifs"),
           value: jugementsDefinitifs.toLocaleString("fr-DZ"),
           tone: "emerald",
           filterValue: "Jugement définitif",
         },
         {
-          label: "Dossiers en Appel",
+          label: tr("appealDossiers", "Dossiers en Appel"),
           value: appels.toLocaleString("fr-DZ"),
           tone: "violet",
           filterValue: "Appel du jugement",
         },
         {
-          label: "Délibérés (Appel)",
+          label: tr("appealDeliberations", "Délibérés (Appel)"),
           value: delibereAppel.toLocaleString("fr-DZ"),
           tone: "violet",
           filterValue: "Dossier en délibéré (Appel)",
         },
         {
-          label: "Arrêts rendus",
+          label: tr("deliveredRulings", "Arrêts rendus"),
           value: arrets.toLocaleString("fr-DZ"),
           tone: "indigo",
           filterValue: "Rendu de l'arrêt",
         },
         {
-          label: "Notifications arrêt",
+          label: tr("rulingNotifications", "Notifications arrêt"),
           value: notificationsArret.toLocaleString("fr-DZ"),
           tone: "amber",
           filterValue: "Notification de l'arrêt",
         },
         {
-          label: "Exécutions forcées",
+          label: tr("forcedExecutions", "Exécutions forcées"),
           value: executions.toLocaleString("fr-DZ"),
           tone: "rose",
           filterValue: "Procédures d'exécution de l'arrêt",
@@ -488,19 +538,19 @@ export function ServiceContentieuxView({
     if (activeTab === "transmis") {
       return [
         {
-          label: "Abonnés concernés",
+          label: tr("affectedSubscribers", "Abonnés concernés"),
           value: totals.abonnes.toLocaleString("fr-DZ"),
           tone: "indigo",
           filterValue: undefined,
         },
         {
-          label: "Factures impayées",
+          label: tr("unpaidInvoices", "Factures impayées"),
           value: totals.factures.toLocaleString("fr-DZ"),
           tone: "orange",
           filterValue: undefined,
         },
         {
-          label: "Montant total",
+          label: tr("totalAmount", "Montant total"),
           value: fmt(totals.montant),
           tone: "emerald",
           filterValue: undefined,
@@ -515,25 +565,26 @@ export function ServiceContentieuxView({
     dossierSearch,
     totals,
     selectedSecteur,
+    tr,
   ]);
 
   // ─── Export CSV ──────────────────────────────────────────────────
   const exportCSV = () => {
     const header = [
-      "Code Abonné",
-      "Raison Sociale",
-      "Adresse",
-      "Bloc",
-      "N° Dom",
-      "Type Abonné",
-      "État Cpt",
-      "N° Série Cpt",
-      "Tournée",
-      "Date Dernier Paiement",
-      "Nb Factures Impayées",
-      "Montant Créance (DA)",
+      tr("subscriberCode", "Code Abonné"),
+      tr("companyName", "Raison Sociale"),
+      tr("address", "Adresse"),
+      tr("block", "Bloc"),
+      tr("homeNumber", "N° Dom"),
+      tr("subscriberType", "Type Abonné"),
+      tr("accountStatusShort", "État Cpt"),
+      tr("meterSerialNumber", "N° Série Cpt"),
+      tr("tour", "Tournée"),
+      tr("lastPaymentDate", "Date Dernier Paiement"),
+      tr("unpaidInvoiceCount", "Nb Factures Impayées"),
+      tr("claimAmountDa", "Montant Créance (DA)"),
     ];
-    if (activeTab === "transmis") header.push("Date Transmission");
+    if (activeTab === "transmis") header.push(tr("transmissionDate", "Date Transmission"));
 
     const rowsData = selectedRows.map((r) => {
       const row = [
@@ -606,10 +657,10 @@ export function ServiceContentieuxView({
         <td>${esc(r.bloc)}</td>
         <td>${esc(r.ndom)}</td>
         <td>${esc(r.type_abon)}</td>
-        <td>${esc(r.etat_cpt)}</td>
+        <td>${esc(translateLegalValue(r.etat_cpt, t))}</td>
         <td>${esc(r.numser)}</td>
         <td style="text-align:center;">${esc(r.tournee)}</td>
-        <td>${esc(r.derniere_date_paiement)}</td>
+        <td>${esc(r.derniere_date_paiement === "Aucun" ? tr("none", "Aucun") : r.derniere_date_paiement)}</td>
         <td style="text-align:right;font-weight:700;color:#E11D48;">${fmtP(r.montant_creance || 0)}</td>
         <td style="text-align:center;font-weight:700;">${r.nombre_creance ?? 0}</td>
         ${activeTab === "transmis" ? `<td style="text-align:center;">${r.date_transmission ? new Date(r.date_transmission).toLocaleDateString("fr-DZ") : "—"}</td>` : ""}
@@ -619,7 +670,7 @@ export function ServiceContentieuxView({
 
     const totalRowHtml = `
       <tr style="font-weight:900; background:#F9FAFB;">
-        <td colspan="11" style="text-align:right; padding-top:10px;">Total général</td>
+        <td colspan="11" style="text-align:right; padding-top:10px;">${tr("grandTotal", "Total général")}</td>
         <td style="text-align:right; font-weight:900; color:#E11D48; padding-top:10px;">${fmtP(totalMontant)}</td>
         <td style="text-align:center; font-weight:900; padding-top:10px;">${totalFactures}</td>
         ${activeTab === "transmis" ? `<td style="text-align:center; padding-top:10px;"></td>` : ""}
@@ -627,11 +678,11 @@ export function ServiceContentieuxView({
 
     const win = window.open("", "_blank");
     if (!win) {
-      alert("Veuillez autoriser les popups pour imprimer.");
+      alert(tr("allowPopupsToPrint", "Veuillez autoriser les popups pour imprimer."));
       return;
     }
     win.document.write(`<!DOCTYPE html><html><head>
-      <title>Service Contentieux</title>
+      <title>${tr("litigationService", "Service Contentieux")}</title>
       <style>
         .print-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
         .print-logo { height:48px; width:auto; object-fit:contain; }
@@ -651,22 +702,22 @@ export function ServiceContentieuxView({
       <div class="print-header">
         <img class="print-logo" src="${window.location.origin}/ade.png" alt="ADE" />
         <div style="text-align:right;">
-          <h1>Service Contentieux</h1>
-          <div class="sub">${secteurLabel ? `Centre : ${esc(secteurLabel)}` : "Toute l'unité"} — ${selectedRows.length} abonné(s)</div>
+          <h1>${tr("litigationService", "Service Contentieux")}</h1>
+          <div class="sub">${secteurLabel ? `${tr("center", "Centre")} : ${esc(secteurLabel)}` : tr("wholeUnit", "Toute l'unité")} — ${selectedRows.length} ${tr("subscribersCount", "abonné(s)")}</div>
         </div>
       </div>
       <div class="totals">
-        <div><div class="tot-label">Abonnés</div><div class="tot-val">${selectedRows.length}</div></div>
-        <div><div class="tot-label">Factures impayées</div><div class="tot-val">${selectedRows.reduce((a, s) => a + (s.nombre_creance || 0), 0)}</div></div>
-        <div><div class="tot-label">Montant total</div><div class="tot-val">${fmtP(selectedRows.reduce((a, s) => a + (s.montant_creance || 0), 0))}</div></div>
+        <div><div class="tot-label">${tr("subscribers", "Abonnés")}</div><div class="tot-val">${selectedRows.length}</div></div>
+        <div><div class="tot-label">${tr("unpaidInvoices", "Factures impayées")}</div><div class="tot-val">${selectedRows.reduce((a, s) => a + (s.nombre_creance || 0), 0)}</div></div>
+        <div><div class="tot-label">${tr("totalAmount", "Montant total")}</div><div class="tot-val">${fmtP(selectedRows.reduce((a, s) => a + (s.montant_creance || 0), 0))}</div></div>
       </div>
       <table>
         <thead><tr>
-          <th>#</th><th>Code Abonné</th><th>Raison Sociale</th><th>Adresse</th>
-          <th>Bloc</th><th>N°Dom</th><th>Type Abonné</th><th>État Cpt</th>
-          <th>N° Série Cpt</th><th>Tournée</th><th>Dernier Paiement</th>
-          <th style="text-align:right;">Montant Total</th><th style="text-align:center;">Nb Fact. Impayées</th>
-          ${activeTab === "transmis" ? `<th style="text-align:center;">Date Transmission</th>` : ""}
+          <th>#</th><th>${tr("subscriberCode", "Code Abonné")}</th><th>${tr("companyName", "Raison Sociale")}</th><th>${tr("address", "Adresse")}</th>
+          <th>${tr("block", "Bloc")}</th><th>${tr("homeNumber", "N°Dom")}</th><th>${tr("subscriberType", "Type Abonné")}</th><th>${tr("accountStatusShort", "État Cpt")}</th>
+          <th>${tr("meterSerialNumber", "N° Série Cpt")}</th><th>${tr("tour", "Tournée")}</th><th>${tr("lastPayment", "Dernier Paiement")}</th>
+          <th style="text-align:right;">${tr("totalAmount", "Montant Total")}</th><th style="text-align:center;">${tr("unpaidInvoiceCountShort", "Nb Fact. Impayées")}</th>
+          ${activeTab === "transmis" ? `<th style="text-align:center;">${tr("transmissionDate", "Date Transmission")}</th>` : ""}
         </tr></thead>
         <tbody>${rowsHtml}${totalRowHtml}</tbody>
       </table>
@@ -758,12 +809,12 @@ export function ServiceContentieuxView({
                 backgroundClip: "text",
               }}
             >
-              Service Contentieux
+              {tr("litigationService", "Service Contentieux")}
             </h2>
             <p className="text-sm text-[#667085] mt-1 font-medium">
               {secteurLabel
-                ? `Centre : ${secteurLabel}`
-                : "Toute l'unité — liste des abonnés avec factures impayées"}
+                ? `${tr("center", "Centre")} : ${secteurLabel}`
+                : tr("wholeUnitUnpaidSubscribers", "Toute l'unité — liste des abonnés avec factures impayées")}
             </p>
           </div>
 
@@ -891,8 +942,8 @@ export function ServiceContentieuxView({
             }}
             className={`shrink-0 px-3 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-bold border-b-2 transition-colors inline-flex items-center gap-2 whitespace-nowrap ${activeTab === "transmis" ? "border-rose-500 text-rose-600" : "border-transparent text-[#667085] hover:text-[#344054]"}`}
           >
-            <span className="sm:hidden">Transmis</span>
-            <span className="hidden sm:inline">Transmis Service Juridique</span>
+            <span className="sm:hidden">{tr("transmitted", "Transmis")}</span>
+            <span className="hidden sm:inline">{tr("transmittedLegalService", "Transmis Service Juridique")}</span>
           </button>
           <button
             type="button"
@@ -905,8 +956,8 @@ export function ServiceContentieuxView({
             className={`shrink-0 px-3 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-bold border-b-2 transition-colors inline-flex items-center gap-2 whitespace-nowrap ${activeTab === "dossiers" ? "border-indigo-500 text-indigo-700" : "border-transparent text-[#667085] hover:text-[#344054]"}`}
           >
             <FolderOpen size={15} className="shrink-0" />
-            <span className="sm:hidden">Dossiers</span>
-            <span className="hidden sm:inline">Dossiers Contentieux</span>
+            <span className="sm:hidden">{tr("dossiers", "Dossiers")}</span>
+            <span className="hidden sm:inline">{tr("litigationDossiers", "Dossiers Contentieux")}</span>
           </button>
           <button
             type="button"
@@ -918,8 +969,8 @@ export function ServiceContentieuxView({
             className={`shrink-0 px-3 sm:px-4 py-3 sm:py-4 text-xs sm:text-sm font-bold border-b-2 transition-colors inline-flex items-center gap-2 whitespace-nowrap ${activeTab === "bilan" ? "border-amber-500 text-amber-700" : "border-transparent text-[#667085] hover:text-[#344054]"}`}
           >
             <Printer size={15} className="shrink-0" />
-            <span className="sm:hidden">Bilan</span>
-            <span className="hidden sm:inline">Bilan & Impression</span>
+            <span className="sm:hidden">{tr("report", "Bilan")}</span>
+            <span className="hidden sm:inline">{tr("reportAndPrint", "Bilan & Impression")}</span>
           </button>
         </div>
         {/* ══════════════════════════════════════════════════════════
@@ -1069,9 +1120,9 @@ export function ServiceContentieuxView({
                       <td style="font-weight:700;">${esc(d.name || "—")}</td>
                       <td>${esc(d.adresse || "—")}</td>
                       <td>${esc(d.tournee || "—")}</td>
-                      <td>${esc(d.statut_abonne || "—")}</td>
-                      <td>${esc(d.etape_recouvrement || "—")}</td>
-                      <td>${esc(d.statut_abonne === "Suspendu" ? "" : [d.has_mise_en_demeure ? "Dernière mise en demeure avant les poursuites judiciaires" : "", d.has_echeancier ? (d.has_mise_en_demeure ? " • Échéancier accordé" : "Échéancier accordé") : "", d.transmis_huissier ? (d.has_mise_en_demeure || d.has_echeancier ? " • Transmis au huissier" : "Transmis au huissier") : "", d.transmis_cours ? (d.has_mise_en_demeure || d.has_echeancier || d.transmis_huissier ? " • Enregistrement du dossier au tribunal" : "Enregistrement du dossier au tribunal") : "", d.execution_jugement ? (d.has_mise_en_demeure || d.has_echeancier || d.transmis_huissier || d.transmis_cours ? " • Procédures d'exécution de l'arrêt" : "Procédures d'exécution de l'arrêt") : ""].filter(Boolean).join(""))}</td>
+                      <td>${esc(translateLegalValue(d.statut_abonne || "—", t))}</td>
+                      <td>${esc(translateLegalValue(d.etape_recouvrement || "—", t))}</td>
+                      <td>${esc(d.statut_abonne === "Suspendu" ? "" : [d.has_mise_en_demeure ? tr("lastFormalNotice", "Dernière mise en demeure avant les poursuites judiciaires") : "", d.has_echeancier ? (d.has_mise_en_demeure ? ` • ${tr("installmentGranted", "Échéancier accordé")}` : tr("installmentGranted", "Échéancier accordé")) : "", d.transmis_huissier ? (d.has_mise_en_demeure || d.has_echeancier ? ` • ${tr("transmittedToBailiff", "Transmis au huissier")}` : tr("transmittedToBailiff", "Transmis au huissier")) : "", d.transmis_cours ? (d.has_mise_en_demeure || d.has_echeancier || d.transmis_huissier ? ` • ${tr("courtRegistrationStep", "Enregistrement du dossier au tribunal")}` : tr("courtRegistrationStep", "Enregistrement du dossier au tribunal")) : "", d.execution_jugement ? (d.has_mise_en_demeure || d.has_echeancier || d.transmis_huissier || d.transmis_cours ? ` • ${tr("executionProceedings", "Procédures d'exécution de l'arrêt")}` : tr("executionProceedings", "Procédures d'exécution de l'arrêt")) : ""].filter(Boolean).join(""))}</td>
                       <td>${esc(d.date_transmission ? new Date(d.date_transmission).toLocaleDateString("fr-DZ") : "—")}</td>
                       <td>${esc(d.updated_at ? new Date(d.updated_at).toLocaleDateString("fr-DZ") : "—")}</td>
                     </tr>`,
@@ -1080,12 +1131,12 @@ export function ServiceContentieuxView({
 
               const win = window.open("", "_blank");
               if (!win) {
-                alert("Veuillez autoriser les popups pour imprimer.");
+                alert(tr("allowPopupsToPrint", "Veuillez autoriser les popups pour imprimer."));
                 return;
               }
 
               win.document.write(`<!DOCTYPE html><html><head>
-                <title>Dossiers Contentieux</title>
+                <title>${tr("litigationDossiers", "Dossiers Contentieux")}</title>
                 <style>
                   .print-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
                   .print-logo { height:48px; width:auto; object-fit:contain; }
@@ -1102,15 +1153,15 @@ export function ServiceContentieuxView({
                 <div class="print-header">
                   <img class="print-logo" src="${window.location.origin}/ade.png" alt="ADE" />
                   <div style="text-align:right;">
-                    <h1>Dossiers Contentieux</h1>
-                    <div class="sub">${secteurLabel ? `Centre : ${esc(secteurLabel)}` : "Toute l'unité"}</div>
-                    <div class="sub">${esc(dossierSearch || "Tous les dossiers")}${dossierEtapeFilter ? ` • Étape : ${esc(dossierEtapeFilter)}` : ""}${dossierStatutFilter ? ` • Statut : ${esc(dossierStatutFilter)}` : ""}</div>
-                    <div class="sub">Date d'édition : ${new Date().toLocaleDateString("fr-DZ")}</div>
+                    <h1>${tr("litigationDossiers", "Dossiers Contentieux")}</h1>
+                    <div class="sub">${secteurLabel ? `${tr("center", "Centre")} : ${esc(secteurLabel)}` : tr("wholeUnit", "Toute l'unité")}</div>
+                    <div class="sub">${esc(dossierSearch || tr("allDossiers", "Tous les dossiers"))}${dossierEtapeFilter ? ` • ${tr("step", "Étape")} : ${esc(translateLegalValue(dossierEtapeFilter, t))}` : ""}${dossierStatutFilter ? ` • ${tr("status", "Statut")} : ${esc(translateLegalValue(dossierStatutFilter, t))}` : ""}</div>
+                    <div class="sub">${tr("editionDate", "Date d'édition")} : ${new Date().toLocaleDateString("fr-DZ")}</div>
                   </div>
                 </div>
                 <table>
                   <thead><tr>
-                    <th>#</th><th>Code Abonné</th><th>Nom / Raison Sociale</th><th>Adresse</th><th>Tournée</th><th>Statut Abonné</th><th>Étape Recouvrement</th><th>Démarches</th><th>Date Transmission</th><th>Dernière MàJ</th>
+                    <th>#</th><th>${tr("subscriberCode", "Code Abonné")}</th><th>${tr("nameOrCompany", "Nom / Raison Sociale")}</th><th>${tr("address", "Adresse")}</th><th>${tr("tour", "Tournée")}</th><th>${tr("subscriberStatus", "Statut Abonné")}</th><th>${tr("collectionStep", "Étape Recouvrement")}</th><th>${tr("procedures", "Démarches")}</th><th>${tr("transmissionDate", "Date Transmission")}</th><th>${tr("lastUpdate", "Dernière MàJ")}</th>
                   </tr></thead>
                   <tbody>${rowsHtml}</tbody>
                 </table>
@@ -1172,7 +1223,7 @@ export function ServiceContentieuxView({
                     />
                     <input
                       type="text"
-                      placeholder="Rechercher (code, nom…)"
+                      placeholder={tr("searchCodeName", "Rechercher (code, nom…)")}
                       value={dossierSearch}
                       onChange={(e) => setDossierSearch(e.target.value)}
                       className="w-full pl-9 pr-4 py-2 text-xs font-semibold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
@@ -1184,10 +1235,10 @@ export function ServiceContentieuxView({
                       onChange={(e) => setDossierEtapeFilter(e.target.value)}
                       className="text-xs font-bold px-3 py-2 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                     >
-                      <option value="">Toutes les étapes</option>
+                      <option value="">{tr("allSteps", "Toutes les étapes")}</option>
                       {STEPS.map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {translateLegalValue(s, t)}
                         </option>
                       ))}
                     </select>
@@ -1196,10 +1247,10 @@ export function ServiceContentieuxView({
                       onChange={(e) => setDossierStatutFilter(e.target.value)}
                       className="text-xs font-bold px-3 py-2 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                     >
-                      <option value="">Tous les statuts</option>
+                      <option value="">{tr("allStatuses", "Tous les statuts")}</option>
                       {["Actif", "Suspendu", "Décédé", "Héritier"].map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {translateLegalValue(s, t)}
                         </option>
                       ))}
                     </select>
@@ -1210,11 +1261,11 @@ export function ServiceContentieuxView({
                       disabled={sortedD.length === 0}
                       className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] hover:border-indigo-500 hover:text-indigo-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <Printer size={13} /> Imprimer tableau
+                      <Printer size={13} /> {tr("printTable", "Imprimer tableau")}
                     </button>
                     <button
                       onClick={loadDossiers}
-                      title="Actualiser"
+                      title={tr("refresh", "Actualiser")}
                       className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] hover:border-indigo-500 hover:text-indigo-600 transition-all"
                     >
                       <RefreshCw
@@ -1230,7 +1281,7 @@ export function ServiceContentieuxView({
                   <div className="py-20 flex flex-col items-center gap-4 text-[#98A2B3]">
                     <div className="spinner-premium" />
                     <p className="text-sm font-semibold">
-                      Chargement des dossiers…
+                      {tr("loadingDossiers", "Chargement des dossiers…")}
                     </p>
                   </div>
                 )}
@@ -1238,11 +1289,10 @@ export function ServiceContentieuxView({
                   <div className="py-20 flex flex-col items-center gap-3 text-[#98A2B3]">
                     <FolderOpen size={40} strokeWidth={1.2} />
                     <p className="text-sm font-semibold">
-                      Aucun dossier contentieux
+                      {tr("noLitigationDossiers", "Aucun dossier contentieux")}
                     </p>
                     <p className="text-xs">
-                      Transmettez des abonnés au service juridique depuis
-                      l'onglet "Créances Abonnés".
+                      {tr("transmitSubscribersFromClaims", "Transmettez des abonnés au service juridique depuis l'onglet « Créances Abonnés ».")}
                     </p>
                   </div>
                 )}
@@ -1254,26 +1304,26 @@ export function ServiceContentieuxView({
                           <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3] w-10">
                             #
                           </th>
-                          <ThD label="Code Abonné" field="numab" />
-                          <ThD label="Nom / Raison Sociale" field="name" />
-                          <ThD label="Adresse" field="adresse" />
-                          <ThD label="Tournée" field="tournee" />
+                          <ThD label={tr("subscriberCode", "Code Abonné")} field="numab" />
+                          <ThD label={tr("nameOrCompany", "Nom / Raison Sociale")} field="name" />
+                          <ThD label={tr("address", "Adresse")} field="adresse" />
+                          <ThD label={tr("tour", "Tournée")} field="tournee" />
                           <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3]">
-                            Statut Abonné
+                            {tr("subscriberStatus", "Statut Abonné")}
                           </th>
                           <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3]">
-                            Étape Recouvrement
+                            {tr("collectionStep", "Étape Recouvrement")}
                           </th>
                           <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3]">
-                            Démarches
+                            {tr("procedures", "Démarches")}
                           </th>
                           <ThD
-                            label="Date Transmission"
+                            label={tr("transmissionDate", "Date Transmission")}
                             field="date_transmission"
                           />
-                          <ThD label="Dernière MàJ" field="updated_at" />
+                          <ThD label={tr("lastUpdate", "Dernière MàJ")} field="updated_at" />
                           <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3]">
-                            Dossier
+                            {tr("dossier", "Dossier")}
                           </th>
                         </tr>
                       </thead>
@@ -1314,7 +1364,7 @@ export function ServiceContentieuxView({
                               <span
                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border ${STATUT_COLORS[d.statut_abonne] || "bg-gray-50 text-gray-600 border-gray-200"}`}
                               >
-                                {d.statut_abonne || "Actif"}
+                                {translateLegalValue(d.statut_abonne || "Actif", t)}
                               </span>
                             </td>
                             <td className="py-3 px-3 text-center">
@@ -1323,7 +1373,7 @@ export function ServiceContentieuxView({
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black border ${ETAPE_COLORS[d.etape_recouvrement] || "bg-gray-50 text-gray-600 border-gray-200"}`}
                                 >
-                                  {d.etape_recouvrement || "Amiable"}
+                                  {translateLegalValue(d.etape_recouvrement || "Amiable", t)}
                                 </span>
                                 <div className="flex items-center gap-0.5 mt-0.5">
                                   {STEPS.map((step, idx) => {
@@ -1334,7 +1384,7 @@ export function ServiceContentieuxView({
                                       <div
                                         key={step}
                                         className={`h-1 w-5 rounded-full transition-colors ${idx <= curIdx ? "bg-indigo-500" : "bg-gray-200"}`}
-                                        title={step}
+                                        title={translateLegalValue(step, t)}
                                       />
                                     );
                                   })}
@@ -1358,7 +1408,7 @@ export function ServiceContentieuxView({
                                       key={item.label}
                                       className={`inline-flex items-center gap-1 text-[10px] font-bold ${item.className}`}
                                     >
-                                      <CheckCircle2 size={10} /> {item.label}
+                                      <CheckCircle2 size={10} /> {translateLegalValue(item.label, t)}
                                     </span>
                                   ));
                                 })()}
@@ -1380,7 +1430,7 @@ export function ServiceContentieuxView({
                             </td>
                             <td className="py-3 px-3 text-center">
                               <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition-colors">
-                                <FolderOpen size={11} /> Ouvrir
+                                <FolderOpen size={11} /> {tr("open", "Ouvrir")}
                               </span>
                             </td>
                           </tr>
@@ -1390,7 +1440,7 @@ export function ServiceContentieuxView({
                     {/* Summary footer */}
                     <div className="px-4 sm:px-6 py-4 border-t border-[#F2F4F7] flex items-center justify-between">
                       <p className="text-xs text-[#667085] font-semibold">
-                        {sortedD.length} dossier(s)
+                        {sortedD.length} {tr("dossiersCount", "dossier(s)")}
                       </p>
                       <div className="flex gap-4 text-xs text-[#667085]">
                         {STEPS.map((step) => {
@@ -1409,7 +1459,7 @@ export function ServiceContentieuxView({
                               key={step}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold border ${ETAPE_COLORS[step]}`}
                             >
-                              {badgeLabel}: {count}
+                              {translateLegalValue(badgeLabel, t)}: {count}
                             </span>
                           );
                         })}
@@ -1435,7 +1485,7 @@ export function ServiceContentieuxView({
                 />
                 <input
                   type="text"
-                  placeholder="Rechercher (code, nom, adresse…)"
+                  placeholder={tr("searchCodeNameAddress", "Rechercher (code, nom, adresse…)")}
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -1462,7 +1512,7 @@ export function ServiceContentieuxView({
                   }}
                   className="text-xs font-bold px-3 py-2 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
                 >
-                  <option value="">Type abonné…</option>
+                  <option value="">{tr("subscriberTypeFilter", "Type abonné…")}</option>
                   {filterOptions.types.map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -1484,7 +1534,7 @@ export function ServiceContentieuxView({
                   }}
                   className="text-xs font-bold px-3 py-2 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
                 >
-                  <option value="">État compte…</option>
+                  <option value="">{tr("accountStatusFilter", "État compte…")}</option>
                   {filterOptions.etats.map((e) => (
                     <option key={e} value={e}>
                       {e}
@@ -1506,7 +1556,7 @@ export function ServiceContentieuxView({
                   }}
                   className="text-xs font-bold px-3 py-2 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
                 >
-                  <option value="">Tournée…</option>
+                  <option value="">{tr("tourFilter", "Tournée…")}</option>
                   {filterOptions.tournees.map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -1519,7 +1569,7 @@ export function ServiceContentieuxView({
               <div className="flex gap-2 ml-auto">
                 <button
                   onClick={loadData}
-                  title="Actualiser"
+                  title={tr("refresh", "Actualiser")}
                   className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] hover:border-brand-500 hover:text-brand-600 transition-all"
                 >
                   <RefreshCw
@@ -1532,14 +1582,14 @@ export function ServiceContentieuxView({
                   disabled={sorted.length === 0}
                   className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] hover:border-brand-500 hover:text-brand-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <FileSpreadsheet size={13} /> Exporter CSV
+                  <FileSpreadsheet size={13} /> {tr("exportCsv", "Exporter CSV")}
                 </button>
                 <button
                   onClick={handlePrint}
                   disabled={sorted.length === 0}
                   className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-[#344054] hover:border-brand-500 hover:text-brand-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Printer size={13} /> Imprimer tableau
+                  <Printer size={13} /> {tr("printTable", "Imprimer tableau")}
                 </button>
               </div>
             </div>
@@ -1606,7 +1656,7 @@ export function ServiceContentieuxView({
                   }}
                   className="text-[10px] font-bold text-[#667085] hover:text-rose-600 transition-colors"
                 >
-                  Effacer tout
+                  {tr("clearAll", "Effacer tout")}
                 </button>
               </div>
             )}
@@ -1615,18 +1665,18 @@ export function ServiceContentieuxView({
             {loading && (
               <div className="py-20 flex flex-col items-center gap-4 text-[#98A2B3]">
                 <div className="spinner-premium" />
-                <p className="text-sm font-semibold">Chargement des données…</p>
+                <p className="text-sm font-semibold">{tr("loadingData", "Chargement des données…")}</p>
               </div>
             )}
 
             {!loading && error && (
               <div className="py-16 flex flex-col items-center gap-3 text-rose-500">
-                <p className="text-sm font-bold">Erreur : {error}</p>
+                <p className="text-sm font-bold">{tr("errorPrefix", "Erreur")} : {error}</p>
                 <button
                   onClick={loadData}
                   className="text-xs font-bold underline hover:text-rose-700"
                 >
-                  Réessayer
+                  {tr("retry", "Réessayer")}
                 </button>
               </div>
             )}
@@ -1635,10 +1685,10 @@ export function ServiceContentieuxView({
               <div className="py-20 flex flex-col items-center gap-3 text-[#98A2B3]">
                 <Users size={40} strokeWidth={1.2} />
                 <p className="text-sm font-semibold">
-                  Aucun abonné avec factures impayées
+                  {tr("noSubscribersWithUnpaidInvoices", "Aucun abonné avec factures impayées")}
                 </p>
                 <p className="text-xs">
-                  Vérifiez le centre sélectionné ou l'état des données.
+                  {tr("checkSelectedCenterOrData", "Vérifiez le centre sélectionné ou l'état des données.")}
                 </p>
               </div>
             )}
@@ -1675,49 +1725,49 @@ export function ServiceContentieuxView({
                         <th className="py-4 px-3 text-center text-[11px] font-black uppercase tracking-wider text-[#98A2B3] w-10">
                           #
                         </th>
-                        <Th label="Code Abonné" field="numab" />
-                        <Th label="Raison Sociale" field="name" />
-                        <Th label="Adresse" field="adresse" />
+                        <Th label={tr("subscriberCode", "Code Abonné")} field="numab" />
+                        <Th label={tr("companyName", "Raison Sociale")} field="name" />
+                        <Th label={tr("address", "Adresse")} field="adresse" />
                         <Th
-                          label="Bloc"
+                          label={tr("block", "Bloc")}
                           field="bloc"
                           className="hidden lg:table-cell"
                         />
                         <Th
-                          label="N°Dom"
+                          label={tr("homeNumber", "N°Dom")}
                           field="ndom"
                           className="hidden lg:table-cell"
                         />
                         <Th
-                          label="Type Abonné"
+                          label={tr("subscriberType", "Type Abonné")}
                           field="type_abon"
                           className="hidden md:table-cell"
                         />
-                        <Th label="État Cpt" field="etat_cpt" />
+                        <Th label={tr("accountStatusShort", "État Cpt")} field="etat_cpt" />
                         <Th
-                          label="N° Série Cpt"
+                          label={tr("meterSerialNumber", "N° Série Cpt")}
                           field="numser"
                           className="hidden xl:table-cell"
                         />
-                        <Th label="Tournée" field="tournee" align="center" />
+                        <Th label={tr("tour", "Tournée")} field="tournee" align="center" />
                         <Th
-                          label="Dernier Paiement"
+                          label={tr("lastPayment", "Dernier Paiement")}
                           field="raw_last_payment"
                           className="hidden md:table-cell"
                         />
                         <Th
-                          label="Montant total (DA)"
+                          label={tr("totalAmountDa", "Montant total (DA)")}
                           field="montant_creance"
                           align="right"
                         />
                         <Th
-                          label="Fact. Impayées"
+                          label={tr("unpaidInvoicesShort", "Fact. Impayées")}
                           field="nombre_creance"
                           align="right"
                         />
                         {activeTab === "transmis" && (
                           <Th
-                            label="Date Transmission"
+                            label={tr("transmissionDate", "Date Transmission")}
                             field="date_transmission"
                             align="center"
                           />
@@ -1774,9 +1824,9 @@ export function ServiceContentieuxView({
                                   ) && (
                                     <span
                                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100"
-                                      title="Dossier Contentieux en cours"
+                                      title={tr("ongoingLitigationDossier", "Dossier Contentieux en cours")}
                                     >
-                                      <FolderOpen size={9} strokeWidth={3} /> Dossier
+                                      <FolderOpen size={9} strokeWidth={3} /> {tr("dossier", "Dossier")}
                                     </span>
                                   )}
                               </div>
@@ -1846,7 +1896,7 @@ export function ServiceContentieuxView({
                             <td className="py-3 px-3 hidden md:table-cell text-[#667085] font-medium">
                               {r.derniere_date_paiement === "Aucun" ? (
                                 <span className="text-rose-500 font-bold">
-                                  Aucun
+                                  {tr("none", "Aucun")}
                                 </span>
                               ) : (
                                 r.derniere_date_paiement || "—"
@@ -1891,7 +1941,7 @@ export function ServiceContentieuxView({
                 {/* ── Pagination ── */}
                 <div className="pagination-footer px-4 py-4 sm:px-6 border-t border-[#F2F4F7]">
                   <p className="text-xs text-[#667085] font-semibold">
-                    {sorted.length} abonné(s) — page {safePage}/{totalPages}
+                    {sorted.length} {tr("subscribersCount", "abonné(s)")} — {tr("page", "page")} {safePage}/{totalPages}
                   </p>
                   <div className="pagination-controls">
                     <button
@@ -1983,6 +2033,10 @@ export function BilanImpressionView({
   sectors,
   selectedSecteur,
 }: BilanImpressionViewProps) {
+  const { t } = useTranslation();
+  const tr = (key: string, defaultValue: string) =>
+    t(`legalService.${key}`, { defaultValue });
+
   const [periodType, setPeriodType] = useState<
     "hebdo" | "mensuel" | "annuel" | "perso"
   >("mensuel");
@@ -2220,7 +2274,7 @@ export function BilanImpressionView({
       .map(
         (item) => `
       <tr>
-        <td>${esc(item.type)}</td>
+        <td>${esc(translateLegalValue(item.type, t))}</td>
         <td style="text-align:center">${item.count}</td>
         <td style="text-align:center">${item.prisEnCharge}</td>
         <td style="text-align:center">${item.amiable}</td>
@@ -2239,7 +2293,7 @@ export function BilanImpressionView({
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
-  <title>Bilan Service Contentieux</title>
+  <title>${tr("litigationServiceReport", "Bilan Service Contentieux")}</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 12mm; }
     * { box-sizing: border-box; }
@@ -2364,38 +2418,38 @@ export function BilanImpressionView({
     <div class="header-brand">
       <img class="header-logo" src="${window.location.origin}/ade.png" alt="ADE" />
       <div class="header-title">
-        <div class="title-line">SERVICE CONTENTIEUX</div>
-        <div class="title-line">BILAN D'ACTIVITÉ</div>
-        <div class="sub">${secteurLabel ? `Centre : ${esc(secteurLabel)}` : "Toute l'unité"}</div>
+        <div class="title-line">${tr("litigationService", "SERVICE CONTENTIEUX")}</div>
+        <div class="title-line">${tr("activityReport", "BILAN D'ACTIVITÉ")}</div>
+        <div class="sub">${secteurLabel ? `${tr("center", "Centre")} : ${esc(secteurLabel)}` : tr("wholeUnit", "Toute l'unité")}</div>
       </div>
     </div>
     <div class="header-right">
-      <div>Période : <span>${formatDateString(startDate)}</span> au <span>${formatDateString(endDate)}</span></div>
-      <div>Date d'édition : ${new Date().toLocaleDateString("fr-DZ")}</div>
+      <div>${tr("period", "Période")} : <span>${formatDateString(startDate)}</span> ${tr("to", "au")} <span>${formatDateString(endDate)}</span></div>
+      <div>${tr("editionDate", "Date d'édition")} : ${new Date().toLocaleDateString("fr-DZ")}</div>
     </div>
   </div>
 
   <div class="section">
-    <h2>1. Nouveaux dossiers reçus et montants globaux par type d'abonné</h2>
+    <h2>${tr("reportSection1", "1. Nouveaux dossiers reçus et montants globaux par type d'abonné")}</h2>
     <table>
       <thead>
         <tr>
-          <th>Type d'abonné</th>
-          <th style="text-align:center">Nbr dossiers reçus</th>
-          <th style="text-align:center">Dossier pris en charge</th>
-          <th style="text-align:center">Dossiers traités à l'amiable</th>
-          <th style="text-align:center">Suspendu</th>
-          <th style="text-align:center">Échéancier</th>
-          <th style="text-align:center">Transmis Huissier</th>
-          <th style="text-align:center">Enregistrement du dossier au tribunal</th>
-          <th style="text-align:center">Procédures d'exécution de l'arrêt</th>
-          <th style="text-align:right">Montant global</th>
+          <th>${tr("subscriberType", "Type d'abonné")}</th>
+          <th style="text-align:center">${tr("receivedDossiersCount", "Nbr dossiers reçus")}</th>
+          <th style="text-align:center">${tr("dossierTakenInCharge", "Dossier pris en charge")}</th>
+          <th style="text-align:center">${tr("amicablyProcessedDossiers", "Dossiers traités à l'amiable")}</th>
+          <th style="text-align:center">${tr("suspended", "Suspendu")}</th>
+          <th style="text-align:center">${tr("installmentSchedule", "Échéancier")}</th>
+          <th style="text-align:center">${tr("transmittedToBailiff", "Transmis Huissier")}</th>
+          <th style="text-align:center">${tr("courtRegistrationStep", "Enregistrement du dossier au tribunal")}</th>
+          <th style="text-align:center">${tr("executionProceedings", "Procédures d'exécution de l'arrêt")}</th>
+          <th style="text-align:right">${tr("globalAmount", "Montant global")}</th>
         </tr>
       </thead>
       <tbody>
         ${t1Rows}
         <tr class="total-row">
-          <td>Total général</td>
+          <td>${tr("grandTotal", "Total général")}</td>
           <td style="text-align:center">${table1Data.totalCount}</td>
           <td style="text-align:center">${table1Data.totalPrisEnCharge}</td>
           <td style="text-align:center">${table1Data.totalAmiable}</td>
@@ -2412,7 +2466,7 @@ export function BilanImpressionView({
 
   <div class="sig-row">
     <div>
-      <div>Visa du Responsable Contentieux</div>
+      <div>${tr("litigationManagerApproval", "Visa du Responsable Contentieux")}</div>
       <div class="sig-box"></div>
     </div>
   </div>
@@ -2421,7 +2475,7 @@ export function BilanImpressionView({
 
     const win = window.open("", "_blank");
     if (!win) {
-      alert("Veuillez autoriser les popups pour imprimer.");
+      alert(tr("allowPopupsToPrint", "Veuillez autoriser les popups pour imprimer."));
       return;
     }
     win.document.write(html);
@@ -2490,7 +2544,7 @@ export function BilanImpressionView({
           className="flex items-center justify-center gap-2 bg-[#101828] text-white px-4 py-2.5 text-xs font-black rounded-xl hover:bg-[#1D2939] transition-all shadow-sm border border-[#101828]"
         >
           <Printer size={14} />
-          Imprimer le bilan
+          {tr("printReport", "Imprimer le bilan")}
         </button>
       </div>
 
@@ -2503,67 +2557,67 @@ export function BilanImpressionView({
         <div className="border-b-2 border-gray-900 pb-5 flex justify-between items-start">
           <div>
             <h1 className="text-xl font-black tracking-tight text-gray-900 uppercase">
-              Bilan d'Activité - Service Contentieux
+              {tr("activityReportLitigationService", "Bilan d'Activité - Service Contentieux")}
             </h1>
             <p className="text-xs text-gray-500 font-bold mt-1 uppercase tracking-wider">
               {secteurLabel
-                ? `Centre : ${secteurLabel}`
-                : "Toute l'unité"}
+                ? `${tr("center", "Centre")} : ${secteurLabel}`
+                : tr("wholeUnit", "Toute l'unité")}
             </p>
           </div>
           <div className="text-right text-xs text-gray-600 font-semibold space-y-1">
             <p>
-              Période :{" "}
+              {tr("period", "Période")} :{" "}
               <span className="font-bold text-gray-900">
                 {formatDateString(startDate)}
               </span>{" "}
-              au{" "}
+              {tr("to", "au")}{" "}
               <span className="font-bold text-gray-900">
                 {formatDateString(endDate)}
               </span>
             </p>
-            <p>Date d'édition : {new Date().toLocaleDateString("fr-DZ")}</p>
+            <p>{tr("editionDate", "Date d'édition")} : {new Date().toLocaleDateString("fr-DZ")}</p>
           </div>
         </div>
 
         {/* Section 1: Nouveaux dossiers */}
         <div className="space-y-3">
           <h2 className="text-sm font-black uppercase text-gray-900 tracking-wide border-l-4 border-rose-500 pl-2">
-            1. Nouveaux dossiers reçus et montants globaux par type d'abonné
+            {tr("reportSection1", "1. Nouveaux dossiers reçus et montants globaux par type d'abonné")}
           </h2>
           <div className="table-scroll overflow-x-auto">
             <table className="w-full min-w-[40rem] text-xs text-left border border-gray-200">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider">
-                    Type d'abonné
+                    {tr("subscriberType", "Type d'abonné")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Nbr dossiers reçus
+                    {tr("receivedDossiersCount", "Nbr dossiers reçus")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Dossier pris en charge
+                    {tr("dossierTakenInCharge", "Dossier pris en charge")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Dossiers traités à l'amiable
+                    {tr("amicablyProcessedDossiers", "Dossiers traités à l'amiable")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Suspendu
+                    {tr("suspended", "Suspendu")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Échéancier
+                    {tr("installmentSchedule", "Échéancier")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Transmis Huissier
+                    {tr("transmittedToBailiff", "Transmis Huissier")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Enregistrement du dossier au tribunal
+                    {tr("courtRegistrationStep", "Enregistrement du dossier au tribunal")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-center">
-                    Procédures d'exécution de l'arrêt
+                    {tr("executionProceedings", "Procédures d'exécution de l'arrêt")}
                   </th>
                   <th className="py-2.5 px-4 font-black text-gray-700 uppercase tracking-wider text-right">
-                    Montant global
+                    {tr("globalAmount", "Montant global")}
                   </th>
                 </tr>
               </thead>
@@ -2571,7 +2625,7 @@ export function BilanImpressionView({
                 {table1Data.items.map((item) => (
                   <tr key={item.type} className="hover:bg-gray-50/50">
                     <td className="py-2.5 px-4 font-bold text-gray-900">
-                      {item.type}
+                      {translateLegalValue(item.type, t)}
                     </td>
                     <td className="py-2.5 px-4 font-bold text-center text-gray-700">
                       {item.count}
@@ -2605,7 +2659,7 @@ export function BilanImpressionView({
                 {/* Total Row */}
                 <tr className="bg-gray-50/80 font-black border-t-2 border-gray-300">
                   <td className="py-3 px-4 text-gray-900 uppercase">
-                    Total général
+                    {tr("grandTotal", "Total général")}
                   </td>
                   <td className="py-3 px-4 text-center text-gray-900">
                     {table1Data.totalCount}

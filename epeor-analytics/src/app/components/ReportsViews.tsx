@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import { saveAs } from "file-saver";
 import {
   ChevronRight, ChevronLeft, Search, Printer, FileText, FileSpreadsheet,
@@ -15,6 +16,11 @@ import { formatPeriodLabel, appendSecteurParam, showAlert } from "./utils";
 import { BackButton } from "./ui";
 import { escapeHtml } from "../../lib/escape";
 
+const getReportHtmlLanguage = (language: string) => {
+  const isArabic = language.startsWith("ar");
+  return `lang="${isArabic ? "ar" : "fr"}" dir="${isArabic ? "rtl" : "ltr"}"`;
+};
+
 export function CommuneDrillDownView({
   data,
   targetName,
@@ -24,6 +30,7 @@ export function CommuneDrillDownView({
   onClose,
   selectedSecteur = '',
 }: any) {
+  const { t, i18n } = useTranslation();
   const [communes, setCommunes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +91,7 @@ export function CommuneDrillDownView({
       }));
     } catch {
       setQuartierSubscribers([]);
-      setQuartierSubscribersError('Impossible de charger les abonnés de cette commune.');
+      setQuartierSubscribersError(t("reports.communeSubscribersLoadError", { defaultValue: "Impossible de charger les abonnés de cette commune." }));
     } finally {
       setQuartierSubscribersLoading(false);
     }
@@ -160,13 +167,13 @@ export function CommuneDrillDownView({
         setLoading(false);
       })
       .catch(() => {
-        setError('Erreur de connexion au serveur.');
+        setError(t("reports.connectionError"));
         setLoading(false);
       });
-  }, [data, targetName, section, startDate, endDate, selectedSecteur]);
+  }, [data, targetName, section, startDate, endDate, selectedSecteur, t]);
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
@@ -186,7 +193,7 @@ export function CommuneDrillDownView({
   const handlePrintCommunes = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', { title: 'Autorisation requise', icon: 'warning' });
+      void showAlert(t("reports.allowPopups", { defaultValue: "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer." }), { title: t("reports.permissionRequired", { defaultValue: "Autorisation requise" }), icon: 'warning' });
       return;
     }
 
@@ -202,10 +209,10 @@ export function CommuneDrillDownView({
     `).join('');
 
     printWindow.document.write(`<!doctype html>
-      <html lang="fr">
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <meta charset="utf-8">
-          <title>${escapeHtml(targetName ? `${targetName} par commune` : 'Détail par commune')}</title>
+          <title>${escapeHtml(targetName ? `${targetName} ${t("reports.byCommune", { defaultValue: "par commune" })}` : t("reports.communeDetail", { defaultValue: "Détail par commune" }))}</title>
           <style>
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 24px; }
             h1 { font-size: 20px; margin-bottom: 4px; }
@@ -219,12 +226,12 @@ export function CommuneDrillDownView({
           </style>
         </head>
         <body>
-          <h1>${escapeHtml(targetName ? `${targetName} par commune` : 'Détail par commune')}</h1>
-          <p>${filtered.length} commune${filtered.length !== 1 ? 's' : ''} · Imprimé le ${new Date().toLocaleDateString('fr-FR')}</p>
+          <h1>${escapeHtml(targetName ? `${targetName} ${t("reports.byCommune", { defaultValue: "par commune" })}` : t("reports.communeDetail", { defaultValue: "Détail par commune" }))}</h1>
+          <p>${t(filtered.length === 1 ? "reports.oneCommune" : "reports.manyCommunes", { defaultValue: `${filtered.length} commune${filtered.length === 1 ? "" : "s"}`, count: filtered.length })} · ${t("reports.printedOn", { defaultValue: "Imprimé le" })} ${new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</p>
           <table>
-            <thead><tr><th>Commune</th><th>CA Eau</th><th>CA Prestation</th><th>Recouvrement</th><th>Créance</th><th>Abonnés</th></tr></thead>
+            <thead><tr><th>${t("reports.commune", { defaultValue: "Commune" })}</th><th>${t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th><th>${t("reports.serviceRevenue", { defaultValue: "CA Prestation" })}</th><th>${t("reports.recovery", { defaultValue: "Recouvrement" })}</th><th>${t("reports.debt", { defaultValue: "Créance" })}</th><th>${t("reports.subscribers", { defaultValue: "Abonnés" })}</th></tr></thead>
             <tbody>${rows}</tbody>
-            <tfoot><tr><td>TOTAL</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_eau))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_prestation))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.recouvre))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.creance))}</td><td class="numeric">${communeTotals.subscribers}</td></tr></tfoot>
+            <tfoot><tr><td>${t("reports.total", { defaultValue: "TOTAL" })}</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_eau))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.ca_prestation))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.recouvre))}</td><td class="numeric">${escapeHtml(fmt(communeTotals.creance))}</td><td class="numeric">${communeTotals.subscribers}</td></tr></tfoot>
           </table>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -235,7 +242,7 @@ export function CommuneDrillDownView({
   const handlePrintSubscribers = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', { title: 'Autorisation requise', icon: 'warning' });
+      void showAlert(t("reports.allowPopups", { defaultValue: "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer." }), { title: t("reports.permissionRequired", { defaultValue: "Autorisation requise" }), icon: 'warning' });
       return;
     }
 
@@ -255,10 +262,10 @@ export function CommuneDrillDownView({
     `).join('');
 
     printWindow.document.write(`<!doctype html>
-      <html lang="fr">
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <meta charset="utf-8">
-          <title>Abonnés concernés - ${escapeHtml(selectedCommune?.name || '')}</title>
+          <title>${t("reports.concernedSubscribers", { defaultValue: "Abonnés concernés" })} - ${escapeHtml(selectedCommune?.name || '')}</title>
           <style>
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 24px; }
             h1 { font-size: 20px; margin-bottom: 4px; }
@@ -272,12 +279,12 @@ export function CommuneDrillDownView({
           </style>
         </head>
         <body>
-          <h1>Abonnés concernés — ${escapeHtml(selectedCommune?.name || '')}</h1>
-          <p>${quartierSubscribers.length} abonné${quartierSubscribers.length !== 1 ? 's' : ''} · Imprimé le ${new Date().toLocaleDateString('fr-FR')}</p>
+          <h1>${t("reports.concernedSubscribers", { defaultValue: "Abonnés concernés" })} — ${escapeHtml(selectedCommune?.name || '')}</h1>
+          <p>${t("reports.subscriberCount", { defaultValue: "{{count}} abonné(s)", count: quartierSubscribers.length })} · ${t("reports.printedOn", { defaultValue: "Imprimé le" })} ${new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</p>
           <table>
-            <thead><tr><th>Code Abonné</th><th>Nom / Raison sociale</th><th>Type</th><th>CA Eau</th><th>CA Prestation</th><th>Créance</th><th>Opérations</th></tr></thead>
+            <thead><tr><th>${t("reports.subscriberCode", { defaultValue: "Code Abonné" })}</th><th>${t("reports.nameCompany", { defaultValue: "Nom / Raison sociale" })}</th><th>${t("reports.type", { defaultValue: "Type" })}</th><th>${t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th><th>${t("reports.serviceRevenue", { defaultValue: "CA Prestation" })}</th><th>${t("reports.debt", { defaultValue: "Créance" })}</th><th>${t("reports.operations", { defaultValue: "Opérations" })}</th></tr></thead>
             <tbody>${rows}</tbody>
-            <tfoot><tr><td colspan="3">TOTAL</td><td class="numeric">${escapeHtml(fmt(totalCaEau))}</td><td class="numeric">${escapeHtml(fmt(totalCaPrestation))}</td><td class="numeric">${escapeHtml(fmt(totalAmount))}</td><td class="numeric">${quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.count) || 0), 0)}</td></tr></tfoot>
+            <tfoot><tr><td colspan="3">${t("reports.total", { defaultValue: "TOTAL" })}</td><td class="numeric">${escapeHtml(fmt(totalCaEau))}</td><td class="numeric">${escapeHtml(fmt(totalCaPrestation))}</td><td class="numeric">${escapeHtml(fmt(totalAmount))}</td><td class="numeric">${quartierSubscribers.reduce((total: number, subscriber: any) => total + (Number(subscriber.count) || 0), 0)}</td></tr></tfoot>
           </table>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -300,15 +307,15 @@ export function CommuneDrillDownView({
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden animate-in fade-in duration-300">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
           <div>
-            <BackButton onClick={() => setSelectedCommune(null)}>Retour aux communes</BackButton>
+            <BackButton onClick={() => setSelectedCommune(null)}>{t("reports.backToCommunes", { defaultValue: "Retour aux communes" })}</BackButton>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
                 {selectedCommune.name}
               </span>
             </div>
-            <h2 className="text-xl font-black text-[#101828] tracking-tight">Abonnés concernés</h2>
+            <h2 className="text-xl font-black text-[#101828] tracking-tight">{t("reports.concernedSubscribers", { defaultValue: "Abonnés concernés" })}</h2>
             <p className="text-sm text-[#667085] mt-1 font-medium">
-              {quartierSubscribersLoading ? 'Chargement des abonnés...' : `${quartierSubscribers.length} abonné${quartierSubscribers.length !== 1 ? 's' : ''} trouvé${quartierSubscribers.length !== 1 ? 's' : ''}`}
+              {quartierSubscribersLoading ? t("reports.loadingSubscribers", { defaultValue: "Chargement des abonnés..." }) : t("reports.subscriberFound", { defaultValue: "{{count}} abonné(s) trouvé(s)", count: quartierSubscribers.length })}
             </p>
           </div>
           <button
@@ -318,7 +325,7 @@ export function CommuneDrillDownView({
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-xs font-black hover:bg-brand-700 active:scale-95 transition-all shadow-md shadow-brand-600/10 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Printer size={14} />
-            Imprimer
+            {t("reports.print", { defaultValue: "Imprimer" })}
           </button>
         </div>
 
@@ -326,7 +333,7 @@ export function CommuneDrillDownView({
           {quartierSubscribersLoading ? (
             <div className="flex flex-col items-center justify-center h-56 gap-4">
               <div className="spinner-premium" style={{ width: 40, height: 40 }} />
-              <p className="text-sm font-medium text-[#667085]">Chargement des abonnés...</p>
+              <p className="text-sm font-medium text-[#667085]">{t("reports.loadingSubscribers", { defaultValue: "Chargement des abonnés..." })}</p>
             </div>
           ) : quartierSubscribersError ? (
             <div className="flex flex-col items-center justify-center h-56 gap-3">
@@ -334,20 +341,20 @@ export function CommuneDrillDownView({
             </div>
           ) : quartierSubscribers.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-56 gap-3">
-              <p className="text-sm font-medium text-[#667085]">Aucun abonné trouvé pour cette commune.</p>
+              <p className="text-sm font-medium text-[#667085]">{t("reports.noSubscribersForCommune", { defaultValue: "Aucun abonné trouvé pour cette commune." })}</p>
             </div>
           ) : (
             <>
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
-                    <th className="px-6 py-4">Code Abonné</th>
-                    <th className="px-4 py-4">Nom / Raison sociale</th>
-                    <th className="px-4 py-4">Type</th>
-                    <th className="px-4 py-4 text-right">CA Eau</th>
-                    <th className="px-4 py-4 text-right">CA Prestation</th>
-                    <th className="px-4 py-4 text-right">Créance</th>
-                    <th className="px-4 py-4 text-right">Opérations</th>
+                    <th className="px-6 py-4">{t("reports.subscriberCode", { defaultValue: "Code Abonné" })}</th>
+                    <th className="px-4 py-4">{t("reports.nameCompany", { defaultValue: "Nom / Raison sociale" })}</th>
+                    <th className="px-4 py-4">{t("reports.type", { defaultValue: "Type" })}</th>
+                    <th className="px-4 py-4 text-right">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                    <th className="px-4 py-4 text-right">{t("reports.serviceRevenue", { defaultValue: "CA Prestation" })}</th>
+                    <th className="px-4 py-4 text-right">{t("reports.debt", { defaultValue: "Créance" })}</th>
+                    <th className="px-4 py-4 text-right">{t("reports.operations", { defaultValue: "Opérations" })}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
@@ -365,7 +372,7 @@ export function CommuneDrillDownView({
                 </tbody>
                 <tfoot>
                   <tr className="bg-blue-50/70 border-t-2 border-blue-100">
-                    <td colSpan={3} className="px-6 py-4 text-sm font-black text-[#101828]">TOTAL</td>
+                    <td colSpan={3} className="px-6 py-4 text-sm font-black text-[#101828]">{t("reports.total", { defaultValue: "TOTAL" })}</td>
                     <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(totalCaEau)}</td>
                     <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(totalCaPrestation)}</td>
                     <td className="px-4 py-4 text-right text-sm font-black text-rose-700 whitespace-nowrap">{fmt(totalSubscriberAmount)}</td>
@@ -376,7 +383,7 @@ export function CommuneDrillDownView({
 
               <div className="pagination-footer px-4 py-4 sm:px-6 border-t border-[#F2F4F7] bg-[#F9FAFB]">
                 <div className="text-[11px] font-semibold text-[#475467]">
-                  Affichage {Math.min((quartierPage - 1) * QUARTIER_PAGE_SIZE + 1, quartierSubscribers.length)}-{Math.min(quartierPage * QUARTIER_PAGE_SIZE, quartierSubscribers.length)} sur {quartierSubscribers.length}
+                  {t("reports.paginationRange", { defaultValue: "Affichage {{start}}-{{end}} sur {{total}}", start: Math.min((quartierPage - 1) * QUARTIER_PAGE_SIZE + 1, quartierSubscribers.length), end: Math.min(quartierPage * QUARTIER_PAGE_SIZE, quartierSubscribers.length), total: quartierSubscribers.length })}
                 </div>
                 <div className="pagination-controls">
                   <button
@@ -384,7 +391,7 @@ export function CommuneDrillDownView({
                     onClick={() => setQuartierPage(p => Math.max(1, p - 1))}
                     disabled={quartierPage === 1}
                     className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white text-[#475467] disabled:opacity-40 disabled:cursor-not-allowed hover:border-brand-300 hover:text-brand-600 transition-colors"
-                    aria-label="Page précédente"
+                    aria-label={t("reports.previousPage", { defaultValue: "Page précédente" })}
                   >
                     <ChevronLeft size={15} />
                   </button>
@@ -396,7 +403,7 @@ export function CommuneDrillDownView({
                     onClick={() => setQuartierPage(p => Math.min(quartierTotalPages, p + 1))}
                     disabled={quartierPage >= quartierTotalPages}
                     className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white text-[#475467] disabled:opacity-40 disabled:cursor-not-allowed hover:border-brand-300 hover:text-brand-600 transition-colors"
-                    aria-label="Page suivante"
+                    aria-label={t("reports.nextPage", { defaultValue: "Page suivante" })}
                   >
                     <ChevronRight size={15} />
                   </button>
@@ -413,10 +420,10 @@ export function CommuneDrillDownView({
     <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden animate-in fade-in duration-300">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
         <div className="min-w-0">
-          <BackButton onClick={onClose}>Retour à la ventilation</BackButton>
+          <BackButton onClick={onClose}>{t("reports.backToVentilation", { defaultValue: "Retour à la ventilation" })}</BackButton>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
-              {targetName ? `${targetName} par commune` : 'Détail par commune'}
+              {targetName ? `${targetName} ${t("reports.byCommune", { defaultValue: "par commune" })}` : t("reports.communeDetail", { defaultValue: "Détail par commune" })}
             </span>
             {section && (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-blue-50 text-blue-600 border-blue-100">
@@ -424,9 +431,9 @@ export function CommuneDrillDownView({
               </span>
             )}
           </div>
-          <h2 className="text-xl font-black text-[#101828] tracking-tight">{targetName ? `${targetName} par commune` : 'Détail par commune'}</h2>
+          <h2 className="text-xl font-black text-[#101828] tracking-tight">{targetName ? `${targetName} ${t("reports.byCommune", { defaultValue: "par commune" })}` : t("reports.communeDetail", { defaultValue: "Détail par commune" })}</h2>
           <p className="text-sm text-[#667085] mt-1 font-medium">
-            {loading ? 'Chargement...' : `${filtered.length} commune${filtered.length !== 1 ? 's' : ''} trouvée${filtered.length !== 1 ? 's' : ''}`}
+            {loading ? t("reports.loading", { defaultValue: "Chargement..." }) : t("reports.communeFound", { defaultValue: "{{count}} commune(s) trouvée(s)", count: filtered.length })}
           </p>
         </div>
       </div>
@@ -438,7 +445,7 @@ export function CommuneDrillDownView({
           </div>
           <input
             type="text"
-            placeholder="Rechercher une commune..."
+            placeholder={t("reports.searchCommune", { defaultValue: "Rechercher une commune..." })}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl text-xs font-medium text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-brand-300 focus:ring-2 focus:ring-brand-100/50 transition-all"
@@ -451,7 +458,7 @@ export function CommuneDrillDownView({
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-xs font-black hover:bg-brand-700 active:scale-95 transition-all shadow-md shadow-brand-600/10 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Printer size={14} />
-          Imprimer
+          {t("reports.print", { defaultValue: "Imprimer" })}
         </button>
       </div>
 
@@ -459,7 +466,7 @@ export function CommuneDrillDownView({
         {loading ? (
           <div className="flex flex-col items-center justify-center h-56 gap-4">
             <div className="spinner-premium" style={{ width: 40, height: 40 }} />
-            <p className="text-sm font-medium text-[#667085]">Chargement des communes...</p>
+            <p className="text-sm font-medium text-[#667085]">{t("reports.loadingCommunes", { defaultValue: "Chargement des communes..." })}</p>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center h-56 gap-3">
@@ -467,18 +474,18 @@ export function CommuneDrillDownView({
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-56 gap-3">
-            <p className="text-sm font-medium text-[#667085]">Aucune commune trouvée pour cette catégorie.</p>
+            <p className="text-sm font-medium text-[#667085]">{t("reports.noCommunesForCategory", { defaultValue: "Aucune commune trouvée pour cette catégorie." })}</p>
           </div>
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
-                <th className="px-6 py-4">Commune</th>
-                <th className="px-4 py-4 text-right">Abonnés</th>
-                <th className="px-4 py-4 text-right">CA Eau</th>
-                <th className="px-4 py-4 text-right">CA Prestation</th>
-                <th className="px-4 py-4 text-right">Recouvrement</th>
-                <th className="px-4 py-4 text-right">Créance</th>
+                <th className="px-6 py-4">{t("reports.commune", { defaultValue: "Commune" })}</th>
+                <th className="px-4 py-4 text-right">{t("reports.subscribers", { defaultValue: "Abonnés" })}</th>
+                <th className="px-4 py-4 text-right">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th className="px-4 py-4 text-right">{t("reports.serviceRevenue", { defaultValue: "CA Prestation" })}</th>
+                <th className="px-4 py-4 text-right">{t("reports.recovery", { defaultValue: "Recouvrement" })}</th>
+                <th className="px-4 py-4 text-right">{t("reports.debt", { defaultValue: "Créance" })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -499,7 +506,7 @@ export function CommuneDrillDownView({
             </tbody>
             <tfoot>
               <tr className="bg-blue-50/70 border-t-2 border-blue-100">
-                <td className="px-6 py-4 text-sm font-black text-[#101828]">TOTAL</td>
+                <td className="px-6 py-4 text-sm font-black text-[#101828]">{t("reports.total", { defaultValue: "TOTAL" })}</td>
                 <td className="px-4 py-4 text-right text-xs font-black text-[#475467]">{communeTotals.subscribers}</td>
                 <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(communeTotals.ca_eau)}</td>
                 <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(communeTotals.ca_prestation)}</td>
@@ -515,6 +522,7 @@ export function CommuneDrillDownView({
 }
 
 export function SubscriberDrillDownView({ targetName, column, startDate, endDate, onClose, selectedSecteur = '' }: any) {
+  const { t, i18n } = useTranslation();
   const [subscribers, setSubscribers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -547,11 +555,11 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
         if (data.error) { setError(data.error); } else { setSubscribers(data.subscribers || []); }
         setLoading(false);
       })
-      .catch(() => { setError('Erreur de connexion au serveur.'); setLoading(false); });
-  }, [targetName, column, startDate, endDate, selectedSecteur]);
+      .catch(() => { setError(t("reports.connectionError", { defaultValue: "Erreur de connexion au serveur." })); setLoading(false); });
+  }, [targetName, column, startDate, endDate, selectedSecteur, t]);
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
@@ -576,7 +584,16 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
   );
 
   const exportCSV = () => {
-    const header = ['Code Abonné', 'Nom / Raison Sociale', 'Commune', 'Type Abonné', 'CA Eau', 'CA Prestation', columnLabel, 'Nb Opérations'];
+    const header = [
+      t("reports.subscriberCode", { defaultValue: "Code Abonné" }),
+      t("reports.nameCompany", { defaultValue: "Nom / Raison Sociale" }),
+      t("reports.commune", { defaultValue: "Commune" }),
+      t("reports.subscriberType", { defaultValue: "Type Abonné" }),
+      t("reports.waterRevenue", { defaultValue: "CA Eau" }),
+      t("reports.serviceRevenue", { defaultValue: "CA Prestation" }),
+      columnLabel,
+      t("reports.operationCount", { defaultValue: "Nb Opérations" }),
+    ];
     const rows = filtered.map((s: any) => [
       s.numab,
       s.name,
@@ -601,10 +618,10 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between p-4 sm:p-6 lg:p-8 pb-4 sm:pb-6 border-b border-[#F2F4F7] bg-gradient-to-r from-brand-50/60 to-white flex-shrink-0">
         <div className="min-w-0">
-          <BackButton onClick={onClose}>Retour à la répartition</BackButton>
+          <BackButton onClick={onClose}>{t("reports.backToDistribution", { defaultValue: "Retour à la répartition" })}</BackButton>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-brand-50 text-brand-600 border-brand-100">
-              Détail Abonnés
+              {t("reports.subscriberDetails", { defaultValue: "Détail Abonnés" })}
             </span>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase border bg-blue-50 text-blue-600 border-blue-100">
               {columnLabel}
@@ -612,9 +629,9 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
           </div>
           <h2 className="text-xl font-black text-[#101828] tracking-tight">{targetName}</h2>
           <p className="text-sm text-[#667085] mt-1 font-medium">
-            {loading ? 'Chargement...' : `${filtered.length} abonné${filtered.length !== 1 ? 's' : ''} trouvé${filtered.length !== 1 ? 's' : ''}`}
-            {startDate ? ` · du ${startDate.slice(6,8)}/${startDate.slice(4,6)}/${startDate.slice(0,4)}` : ''}
-            {endDate ? ` au ${endDate.slice(6,8)}/${endDate.slice(4,6)}/${endDate.slice(0,4)}` : ''}
+            {loading ? t("reports.loading", { defaultValue: "Chargement..." }) : t("reports.subscriberFound", { defaultValue: "{{count}} abonné(s) trouvé(s)", count: filtered.length })}
+            {startDate ? ` · ${t("reports.from", { defaultValue: "du" })} ${startDate.slice(6,8)}/${startDate.slice(4,6)}/${startDate.slice(0,4)}` : ''}
+            {endDate ? ` ${t("reports.to", { defaultValue: "au" })} ${endDate.slice(6,8)}/${endDate.slice(4,6)}/${endDate.slice(0,4)}` : ''}
           </p>
         </div>
       </div>
@@ -627,7 +644,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
           </div>
           <input
             type="text"
-            placeholder="Rechercher par code abonné, nom ou commune..."
+            placeholder={t("reports.searchSubscriberOrCommune", { defaultValue: "Rechercher par code abonné, nom ou commune..." })}
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-9 pr-4 py-2.5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl text-sm sm:text-xs font-medium text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-brand-300 focus:ring-2 focus:ring-brand-100/50 transition-all"
@@ -639,7 +656,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
           className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black hover:bg-emerald-700 active:scale-95 transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <FileSpreadsheet size={13} />
-          Exporter CSV
+          {t("reports.exportCsv", { defaultValue: "Exporter CSV" })}
         </button>
       </div>
 
@@ -648,7 +665,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
         {loading ? (
           <div className="flex flex-col items-center justify-center h-56 gap-4">
             <div className="spinner-premium" style={{ width: 40, height: 40 }} />
-            <p className="text-sm font-medium text-[#667085]">Chargement des abonnés...</p>
+            <p className="text-sm font-medium text-[#667085]">{t("reports.loadingSubscribers", { defaultValue: "Chargement des abonnés..." })}</p>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center h-56 gap-3">
@@ -662,21 +679,21 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
             <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center">
               <Users className="text-[#D0D5DD]" size={24} />
             </div>
-            <p className="text-sm font-medium text-[#667085]">Aucun abonné trouvé pour ce filtre.</p>
+            <p className="text-sm font-medium text-[#667085]">{t("reports.noSubscribersForFilter", { defaultValue: "Aucun abonné trouvé pour ce filtre." })}</p>
           </div>
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
                 <th className="px-6 py-4 w-12">#</th>
-                <th className="px-4 py-4">Code Abonn.</th>
-                <th className="px-4 py-4">Nom / Raison Sociale</th>
-                <th className="px-4 py-4">Commune</th>
-                <th className="px-4 py-4">Type</th>
-                <th className="px-4 py-4 text-right text-blue-600">CA Eau</th>
-                <th className="px-4 py-4 text-right text-cyan-600">CA Prestation</th>
+                <th className="px-4 py-4">{t("reports.subscriberCodeShort", { defaultValue: "Code Abonn." })}</th>
+                <th className="px-4 py-4">{t("reports.nameCompany", { defaultValue: "Nom / Raison Sociale" })}</th>
+                <th className="px-4 py-4">{t("reports.commune", { defaultValue: "Commune" })}</th>
+                <th className="px-4 py-4">{t("reports.type", { defaultValue: "Type" })}</th>
+                <th className="px-4 py-4 text-right text-blue-600">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th className="px-4 py-4 text-right text-cyan-600">{t("reports.serviceRevenue", { defaultValue: "CA Prestation" })}</th>
                 <th className="px-4 py-4 text-right text-brand-600">{columnLabel}</th>
-                <th className="px-6 py-4 text-right">Opérations</th>
+                <th className="px-6 py-4 text-right">{t("reports.operations", { defaultValue: "Opérations" })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -699,7 +716,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
             <tfoot>
               <tr className="bg-blue-50/70 border-t-2 border-blue-100">
                 <td colSpan={5} className="px-6 py-4 text-sm font-black text-[#101828]">
-                  TOTAL — {filtered.length} abonné{filtered.length !== 1 ? 's' : ''}
+                  {t("reports.total")} — {t("reports.subscriberCount", { count: filtered.length })}
                 </td>
                 <td className="px-4 py-4 text-right text-sm font-black text-blue-700 whitespace-nowrap">{fmt(subscriberTotals.ca_eau)}</td>
                 <td className="px-4 py-4 text-right text-sm font-black text-cyan-700 whitespace-nowrap">{fmt(subscriberTotals.ca_prestation)}</td>
@@ -715,14 +732,14 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
       {!loading && !error && totalPages > 1 && (
         <div className="pagination-footer px-4 py-4 sm:px-8 border-t border-[#F2F4F7] bg-[#F9FAFB]/50 flex-shrink-0">
           <span className="text-xs text-[#667085] font-medium">
-            Page {page} / {totalPages} · {filtered.length} résultat{filtered.length !== 1 ? 's' : ''}
+            {t("reports.paginationResults", { page, pages: totalPages, count: filtered.length })}
           </span>
           <div className="pagination-controls">
             <button
               disabled={page === 1}
               onClick={() => setPage(p => Math.max(1, p - 1))}
               className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#475467] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
-            >← Préc.</button>
+            >← {t("reports.previous")}</button>
             {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
               let p: number;
               if (totalPages <= 5) p = idx + 1;
@@ -743,7 +760,7 @@ export function SubscriberDrillDownView({ targetName, column, startDate, endDate
               disabled={page === totalPages}
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#475467] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
-            >Suiv. →</button>
+            >{t("reports.next")} →</button>
           </div>
         </div>
       )}
@@ -756,6 +773,7 @@ export function CreanceVentilationView({
   ventilationFilter, setVentilationFilter, onGoToCalculation,
   selectedSecteur = '', sectors = [], endDate = ''
 }: any) {
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dateArrete, setDateArrete] = useState(
@@ -769,12 +787,12 @@ export function CreanceVentilationView({
     : null;
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, '\u00A0') + "\u00A0DA";
 
   const fmtNum = (n: number) =>
-    new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 0 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { maximumFractionDigits: 0 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ');
 
@@ -806,7 +824,7 @@ export function CreanceVentilationView({
         setVentilationFilter('ALL');
       }
     } catch {
-      setError("Erreur de connexion au serveur.");
+      setError(t("reports.connectionError"));
       setVentilationData([]);
     }
     setLoading(false);
@@ -837,14 +855,20 @@ export function CreanceVentilationView({
 
       worksheet.mergeCells('C2:E2');
       const titleCell = worksheet.getCell('C2');
-      titleCell.value = `Détail Ventilation des Créances — Arrêtées au : ${formattedDate}`;
+      titleCell.value = `${t("reports.stoppedDebtDistributionDetail", { defaultValue: "Détail Ventilation des Créances" })} — ${t("reports.stoppedAt", { defaultValue: "Arrêtées au {{date}}", date: formattedDate })}`;
       titleCell.font = { bold: true, size: 12 };
       titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      worksheet.getCell('E4').value = `Edité le : ${printDate}`;
+      worksheet.getCell('E4').value = `${t("reports.editedOn", { defaultValue: "Édité le" })} : ${printDate}`;
       worksheet.getCell('E4').alignment = { horizontal: 'right' };
       worksheet.addRow([]);
 
-      const headerRow = worksheet.addRow(['Section', 'Type', 'Désignation', 'Volume', 'Créance Nette (DA)']);
+      const headerRow = worksheet.addRow([
+        t("reports.section", { defaultValue: "Section" }),
+        t("reports.type", { defaultValue: "Type" }),
+        t("reports.designation", { defaultValue: "Désignation" }),
+        t("reports.volume", { defaultValue: "Volume" }),
+        t("reports.netDebtDa", { defaultValue: "Créance Nette (DA)" }),
+      ]);
       headerRow.font = { bold: true };
       worksheet.getColumn(1).width = 25;
       worksheet.getColumn(2).width = 15;
@@ -873,20 +897,20 @@ export function CreanceVentilationView({
           worksheet.getCell(`A${currentRow}`).font = { bold: true };
         }
         currentRow += rows.length;
-        const subTotalRow = worksheet.addRow([`Sous-total ${section}`, '', '', subTotalVolume, subTotalCreance]);
+        const subTotalRow = worksheet.addRow([`${t("reports.subtotal", { defaultValue: "Sous-total" })} ${section}`, '', '', subTotalVolume, subTotalCreance]);
         subTotalRow.font = { bold: true };
         worksheet.mergeCells(`A${currentRow}:C${currentRow}`);
         currentRow++;
       });
 
-      const globalTotalRow = worksheet.addRow(['TOTAL GÉNÉRAL', '', '', globalTotalVolume, globalTotalCreance]);
+      const globalTotalRow = worksheet.addRow([t("reports.grandTotal", { defaultValue: "TOTAL GÉNÉRAL" }), '', '', globalTotalVolume, globalTotalCreance]);
       globalTotalRow.font = { bold: true };
       worksheet.mergeCells(`A${currentRow}:C${currentRow}`);
 
       const buffer = await workbook.xlsx.writeBuffer();
       saveAs(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `ventilation_${lastVentDate || 'export'}.xlsx`);
     } catch {
-      void showAlert("Une erreur est survenue lors de l'exportation Excel.", { icon: "error" });
+      void showAlert(t("reports.excelExportError", { defaultValue: "Une erreur est survenue lors de l'exportation Excel." }), { icon: "error" });
     }
   };
 
@@ -899,7 +923,7 @@ export function CreanceVentilationView({
       const pageWidth = doc.internal.pageSize.width;
       doc.setFontSize(9.5);
       doc.setTextColor(16, 24, 40);
-      doc.text(`Détail Ventilation des Créances — Arrêtées au : ${formattedDate}`, pageWidth / 2, 20, { align: 'center' });
+      doc.text(`${t("reports.stoppedDebtDistributionDetail", { defaultValue: "Détail Ventilation des Créances" })} — ${t("reports.stoppedAt", { defaultValue: "Arrêtées au {{date}}", date: formattedDate })}`, pageWidth / 2, 20, { align: 'center' });
 
       const bodyData: any[] = [];
       const sections = ventilationFilter === 'ALL' ? ['EAU', 'PRESTATIONS'] : [ventilationFilter];
@@ -933,7 +957,7 @@ export function CreanceVentilationView({
         });
         const fillColor: [number, number, number] = section === 'EAU' ? [239, 246, 255] : [240, 253, 250];
         bodyData.push([
-          { content: `Sous-total ${section}`, colSpan: 3, styles: { fontStyle: 'bold', fillColor, textColor: [16, 24, 40] } },
+          { content: `${t("reports.subtotal", { defaultValue: "Sous-total" })} ${section}`, colSpan: 3, styles: { fontStyle: 'bold', fillColor, textColor: [16, 24, 40] } },
           { content: fmtNum(subTotalVolume), styles: { fontStyle: 'bold', halign: 'right', fillColor, textColor: [71, 84, 103] } },
           { content: fmt(subTotalCreance), styles: { fontStyle: 'bold', halign: 'right', fillColor, textColor: [16, 24, 40] } }
         ]);
@@ -942,7 +966,7 @@ export function CreanceVentilationView({
       // Use a light background for the grand total to match subtotals (no dark background)
       const totalFill: [number, number, number] = [249, 250, 251];
       bodyData.push([
-        { content: 'TOTAL GÉNÉRAL', colSpan: 3, styles: { fontStyle: 'bold', fillColor: totalFill, textColor: [16, 24, 40] } },
+        { content: t("reports.grandTotal", { defaultValue: "TOTAL GÉNÉRAL" }), colSpan: 3, styles: { fontStyle: 'bold', fillColor: totalFill, textColor: [16, 24, 40] } },
         { content: fmtNum(globalTotalVolume), styles: { fontStyle: 'bold', halign: 'right', fillColor: totalFill, textColor: [71, 84, 103] } },
         { content: fmt(globalTotalCreance), styles: { fontStyle: 'bold', halign: 'right', fillColor: totalFill, textColor: [16, 24, 40] } }
       ]);
@@ -950,7 +974,13 @@ export function CreanceVentilationView({
       autoTable(doc, {
         startY: 32,
         margin: { bottom: 12 },
-        head: [['Section', 'Type', 'Désignation', 'Volume', 'Créance Nette']],
+        head: [[
+          t("reports.section", { defaultValue: "Section" }),
+          t("reports.type", { defaultValue: "Type" }),
+          t("reports.designation", { defaultValue: "Désignation" }),
+          t("reports.volume", { defaultValue: "Volume" }),
+          t("reports.netDebt", { defaultValue: "Créance Nette" }),
+        ]],
         body: bodyData,
         theme: 'grid',
         headStyles: { fillColor: [249, 250, 251], textColor: [71, 84, 103], fontStyle: 'bold', lineWidth: 0.1, lineColor: [228, 231, 236] },
@@ -959,23 +989,23 @@ export function CreanceVentilationView({
       });
       doc.save(`ventilation_${lastVentDate || 'export'}.pdf`);
     } catch {
-      alert("Une erreur est survenue lors de l'exportation PDF.");
+      alert(t("reports.pdfExportError", { defaultValue: "Une erreur est survenue lors de l'exportation PDF." }));
     }
   };
 
   const handlePrint = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("reports.allowPopups", { defaultValue: "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer." }));
       return;
     }
 
-    const titleStr = "Détail Ventilation des Créances Arrêtées";
+    const titleStr = t("reports.stoppedDebtDistributionDetail", { defaultValue: "Détail Ventilation des Créances Arrêtées" });
     const subTitleStr = secteurLabel
-      ? "Centre : " + secteurLabel
-      : "Toute l'unité";
-    const dateStr = lastVentDate ? "Arrêtées au " + formatVentDate(lastVentDate) : "";
-    const printDate = new Date().toLocaleDateString('fr-FR', {
+      ? `${t("reports.centerLabel", { defaultValue: "Centre :" })} ${secteurLabel}`
+      : t("reports.entireUnit", { defaultValue: "Toute l'unité" });
+    const dateStr = lastVentDate ? t("reports.stoppedAt", { defaultValue: "Arrêtées au {{date}}", date: formatVentDate(lastVentDate) }) : "";
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -1028,7 +1058,7 @@ export function CreanceVentilationView({
       const globalTotalCreance = ventilationData.reduce((acc: number, r: any) => acc + r.CREANCE, 0);
       tableRowsHtml += `
         <tr style="background: #f8fafc; color: #101828; font-weight: bold; font-size: 9.5px;">
-          <td colspan="3" style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none;">Total Général</td>
+          <td colspan="3" style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none;">${t("reports.grandTotal", { defaultValue: "Total Général" })}</td>
           <td style="padding: 9px 12px; text-align: right; color: #475467; border-bottom: none; font-family: monospace;">${fmtNum(globalTotalVolume)}</td>
           <td style="padding: 9px 12px; text-align: right; color: #101828; border-bottom: none; font-family: monospace;">${fmt(globalTotalCreance)}</td>
         </tr>
@@ -1037,7 +1067,7 @@ export function CreanceVentilationView({
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <title>${titleStr}</title>
           <style>
@@ -1186,27 +1216,27 @@ export function CreanceVentilationView({
           <div class="header">
             <div class="logo-section">
               <div>
-                <h1 class="logo-text">HydroPilot</h1>
-                <div class="company-name">Algérienne des Eaux</div>
+                <h1 class="logo-text">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</h1>
+                <div class="company-name">${t("reports.algerianWaterCompany", { defaultValue: "Algérienne des Eaux" })}</div>
               </div>
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Analyses Financières</p>
+              <p class="subtitle">${t("reports.financialAnalysis", { defaultValue: "Analyses Financières" })}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("reports.scope", { defaultValue: "Périmètre" })}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'Arrêté</span>
+              <span class="meta-label">${t("reports.closingDate", { defaultValue: "Date d'Arrêté" })}</span>
               <span class="meta-value">${dateStr || "—"}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("reports.printDate", { defaultValue: "Date d'édition" })}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -1214,11 +1244,11 @@ export function CreanceVentilationView({
           <table>
             <thead>
               <tr>
-                <th style="width: 50px;">Type</th>
-                <th>Désignation</th>
-                <th style="text-align: center; width: 60px;">Ordre</th>
-                <th style="text-align: right; width: 80px;">Volume</th>
-                <th style="text-align: right; width: 120px;">Créance Nette</th>
+                <th style="width: 50px;">${t("reports.type", { defaultValue: "Type" })}</th>
+                <th>${t("reports.designation", { defaultValue: "Désignation" })}</th>
+                <th style="text-align: center; width: 60px;">${t("reports.order", { defaultValue: "Ordre" })}</th>
+                <th style="text-align: right; width: 80px;">${t("reports.volume", { defaultValue: "Volume" })}</th>
+                <th style="text-align: right; width: 120px;">${t("reports.netDebt", { defaultValue: "Créance Nette" })}</th>
               </tr>
             </thead>
             <tbody>
@@ -1227,8 +1257,8 @@ export function CreanceVentilationView({
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Ventilation des créances</span>
-            <span>Généré automatiquement</span>
+            <span>HydroPilot - ${t("reports.debtDistribution", { defaultValue: "Ventilation des créances" })}</span>
+            <span>${t("reports.generatedAutomatically", { defaultValue: "Généré automatiquement" })}</span>
           </div>
 
           <script>
@@ -1266,14 +1296,14 @@ export function CreanceVentilationView({
           <BarChart3 className="text-brand-600" size={36} />
         </div>
         <div>
-          <p className="text-lg font-black text-[#101828]">Ventilation des créances</p>
+          <p className="text-lg font-black text-[#101828]">{t("reports.debtDistribution", { defaultValue: "Ventilation des créances" })}</p>
           <p className="text-sm text-[#667085] mt-2 max-w-md">
-            Lancez un calcul depuis la <strong>Synthèse Globale</strong>, ou choisissez une date d&apos;arrêté ci-dessous.
+            {t("reports.launchFromSummary", { defaultValue: "Lancez un calcul depuis la Synthèse Globale, ou choisissez une date d'arrêté ci-dessous." })}
           </p>
         </div>
         <div className="flex flex-wrap items-end justify-center gap-3">
           <div className="space-y-1 text-left">
-            <label className="text-[10px] font-bold text-[#98A2B3] uppercase px-1">Date d&apos;arrêté</label>
+            <label className="text-[10px] font-bold text-[#98A2B3] uppercase px-1">{t("reports.closingDate", { defaultValue: "Date d’arrêté" })}</label>
             <input
               type="date"
               value={dateArrete}
@@ -1294,7 +1324,7 @@ export function CreanceVentilationView({
           onClick={onGoToCalculation}
           className="text-xs font-bold text-brand-600 hover:text-brand-800"
         >
-          Aller à la Synthèse Globale →
+          {t("reports.goToGlobalSummary", { defaultValue: "Aller à la Synthèse Globale" })} →
         </button>
       </div>
     );
@@ -1304,16 +1334,16 @@ export function CreanceVentilationView({
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6">
         <div>
-          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Détail Ventilation des Créances Arrêtées</h3>
+          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("reports.stoppedDebtDistributionDetail", { defaultValue: "Détail Ventilation des Créances Arrêtées" })}</h3>
           <p className="text-sm text-[#667085] mt-1 font-medium">
             {lastVentDate
-              ? `Arrêtées au ${formatVentDate(lastVentDate)}`
-              : 'Sélectionnez une date d\'arrêté pour recalculer'}
+              ? t("reports.stoppedAt", { defaultValue: "Arrêtées au {{date}}", date: formatVentDate(lastVentDate) })
+              : t("reports.selectClosingDate", { defaultValue: "Sélectionnez une date d'arrêté pour recalculer" })}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-[#98A2B3] uppercase px-1">Date d&apos;arrêté</label>
+            <label className="text-[10px] font-bold text-[#98A2B3] uppercase px-1">{t("reports.closingDate", { defaultValue: "Date d’arrêté" })}</label>
             <input
               type="date"
               value={dateArrete}
@@ -1328,7 +1358,7 @@ export function CreanceVentilationView({
             className="inline-flex min-h-11 items-center gap-2 px-5 py-2.5 bg-brand-600 text-white rounded-xl text-sm sm:text-xs font-black hover:bg-brand-700 disabled:opacity-50 transition-all"
           >
             <Search size={14} />
-            {loading ? 'Calcul…' : 'Recalculer'}
+            {loading ? t("reports.calculating", { defaultValue: "Calcul…" }) : t("reports.recalculate", { defaultValue: "Recalculer" })}
           </button>
           <div className="flex bg-[#F2F4F7] p-1 rounded-xl gap-1 border border-[#E4E7EC]">
             {(['ALL', 'EAU', 'PRESTATIONS'] as const).map(f => (
@@ -1340,7 +1370,7 @@ export function CreanceVentilationView({
                   ventilationFilter === f ? 'bg-white text-brand-600 shadow-sm' : 'text-[#667085] hover:text-[#101828]'
                 }`}
               >
-                {f === 'ALL' ? 'Tout' : f === 'EAU' ? 'Eau' : 'Prestations'}
+                {f === 'ALL' ? t("reports.all", { defaultValue: "Tout" }) : f === 'EAU' ? t("reports.water", { defaultValue: "Eau" }) : t("reports.services", { defaultValue: "Prestations" })}
               </button>
             ))}
           </div>
@@ -1355,10 +1385,10 @@ export function CreanceVentilationView({
         <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center bg-slate-50/50">
           <div className="min-w-0">
             <h4 className="text-lg sm:text-xl font-black tracking-tight text-[#101828] break-words">
-              Détail Ventilation des Créances Arrêtées au : {lastVentDate ? formatVentDate(lastVentDate) : '—'}
+              {t("reports.stoppedDebtDetailAt", { defaultValue: "Détail Ventilation des Créances Arrêtées au : {{date}}", date: lastVentDate ? formatVentDate(lastVentDate) : '—' })}
             </h4>
             <p className="text-sm text-[#667085] mt-1">
-              Section {ventilationFilter === 'ALL' ? 'Eau & Prestations' : ventilationFilter}
+              {t("reports.section", { defaultValue: "Section" })} {ventilationFilter === 'ALL' ? t("reports.waterAndServices", { defaultValue: "Eau & Prestations" }) : ventilationFilter}
             </p>
           </div>
           {!loading && ventilationData.length > 0 && (
@@ -1379,16 +1409,16 @@ export function CreanceVentilationView({
           <table className="w-full text-left border-separate border-spacing-0">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-[0.15em] font-black border-b border-[#E4E7EC]">
-                <th className="px-8 py-5 border-b border-[#E4E7EC]">Section</th>
-                <th className="px-6 py-5 border-b border-[#E4E7EC]">Type</th>
-                <th className="px-6 py-5 border-b border-[#E4E7EC]">Désignation</th>
-                <th className="px-6 py-5 text-right border-b border-[#E4E7EC]">Volume</th>
-                <th className="px-8 py-5 text-right border-b border-[#E4E7EC]">Créance Nette</th>
+                <th className="px-8 py-5 border-b border-[#E4E7EC]">{t("reports.section", { defaultValue: "Section" })}</th>
+                <th className="px-6 py-5 border-b border-[#E4E7EC]">{t("reports.type", { defaultValue: "Type" })}</th>
+                <th className="px-6 py-5 border-b border-[#E4E7EC]">{t("reports.designation", { defaultValue: "Désignation" })}</th>
+                <th className="px-6 py-5 text-right border-b border-[#E4E7EC]">{t("reports.volume", { defaultValue: "Volume" })}</th>
+                <th className="px-8 py-5 text-right border-b border-[#E4E7EC]">{t("reports.netDebt", { defaultValue: "Créance Nette" })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
               {loading ? (
-                <tr><td colSpan={5} className="px-8 py-12 text-center text-sm font-bold text-[#667085]">Chargement du détail…</td></tr>
+                <tr><td colSpan={5} className="px-8 py-12 text-center text-sm font-bold text-[#667085]">{t("reports.loadingDetails", { defaultValue: "Chargement du détail…" })}</td></tr>
               ) : ventilationData.length > 0 ? (
                 <>
                   {(ventilationFilter === 'ALL' ? ['EAU', 'PRESTATIONS'] : [ventilationFilter]).map(section => {
@@ -1411,7 +1441,7 @@ export function CreanceVentilationView({
                                 {section}
                               </span>
                               <span className="text-[11px] font-bold text-[#667085]">
-                                {isExpanded ? 'Masquer le détail' : `Afficher le détail (${rows.length} lignes)`}
+                                {isExpanded ? t("reports.hideDetails", { defaultValue: "Masquer le détail" }) : t("reports.showDetailsCount", { defaultValue: "Afficher le détail ({{count}} lignes)", count: rows.length })}
                               </span>
                             </div>
                           </td>
@@ -1432,7 +1462,7 @@ export function CreanceVentilationView({
                             </td>
                             <td className="px-6 py-4">
                               <div className="font-bold text-[13px] text-[#101828] uppercase tracking-tight">{row.CATEGORIE}</div>
-                              <div className="text-[9px] text-[#98A2B3] font-medium uppercase mt-0.5">Code: {row.ORDRE}</div>
+                              <div className="text-[9px] text-[#98A2B3] font-medium uppercase mt-0.5">{t("reports.codeLabel", { defaultValue: "Code :" })} {row.ORDRE}</div>
                             </td>
                             <td className="px-6 py-4 text-right">
                               <div className="font-bold text-[13px] text-[#475467] font-mono tabular-nums">{fmtNum(row.NBR_FACTURES)}</div>
@@ -1452,7 +1482,7 @@ export function CreanceVentilationView({
                           <td colSpan={3} className="px-8 py-4">
                             <div className="flex items-center gap-2">
                               <div className={`w-1 h-4 rounded-full ${section === 'EAU' ? 'bg-blue-400' : 'bg-teal-400'} opacity-50`}></div>
-                              <span className="font-black text-[12px] text-[#101828] uppercase tracking-wider">Sous-total {section}</span>
+                              <span className="font-black text-[12px] text-[#101828] uppercase tracking-wider">{t("reports.subtotal", { defaultValue: "Sous-total" })} {section}</span>
                             </div>
                           </td>
                           <td className="px-6 py-4 text-right">
@@ -1469,16 +1499,16 @@ export function CreanceVentilationView({
                     <tr className="bg-slate-950 hover:!bg-slate-950 text-white relative z-20">
                       <td colSpan={3} className="px-8 py-7">
                         <div className="flex flex-col">
-                          <span className="font-black uppercase tracking-[0.3em] text-[10px] text-slate-400 mb-1">Analyse Consolidée</span>
-                          <span className="font-black text-lg text-white">Total Créance Ventilation</span>
+                          <span className="font-black uppercase tracking-[0.3em] text-[10px] text-slate-400 mb-1">{t("reports.consolidatedAnalysis", { defaultValue: "Analyse Consolidée" })}</span>
+                          <span className="font-black text-lg text-white">{t("reports.totalDistributionDebt", { defaultValue: "Total Créance Ventilation" })}</span>
                         </div>
                       </td>
                       <td className="px-6 py-7 text-right align-bottom">
-                        <div className="text-[10px] font-bold text-slate-400 uppercase mb-1">Volume Global</div>
+                        <div className="text-[10px] font-bold text-slate-400 uppercase mb-1">{t("reports.globalVolume", { defaultValue: "Volume Global" })}</div>
                         <div className="font-black text-lg text-slate-200 font-mono">{fmtNum(ventilationData.reduce((acc: number, r: any) => acc + r.NBR_FACTURES, 0))}</div>
                       </td>
                       <td className="px-8 py-7 text-right align-bottom bg-white/5 border-l border-white/10">
-                        <div className="text-[10px] font-bold text-blue-400 uppercase mb-1">Créance Totale Arrêtée</div>
+                        <div className="text-[10px] font-bold text-blue-400 uppercase mb-1">{t("reports.totalDebtAtCutoff", { defaultValue: "Créance Totale Arrêtée" })}</div>
                         <div className="font-black text-2xl tracking-tighter text-white font-mono">{fmt(ventilationData.reduce((acc: number, r: any) => acc + r.CREANCE, 0))}</div>
                       </td>
                     </tr>
@@ -1487,7 +1517,7 @@ export function CreanceVentilationView({
               ) : (
                 <tr>
                   <td colSpan={5} className="px-8 py-12 text-center text-sm font-bold text-[#667085]">
-                    Aucune donnée — lancez un calcul ou choisissez une autre date d&apos;arrêté.
+                    {t("reports.noDataRecalculate", { defaultValue: "Aucune donnée — lancez un calcul ou choisissez une autre date d'arrêté." })}
                   </td>
                 </tr>
               )}
@@ -1500,6 +1530,7 @@ export function CreanceVentilationView({
 }
 
 export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSectionFilter, onGoToCalculation, startDate, endDate, selectedSecteur = '', sectors = [] }: any) {
+  const { t, i18n } = useTranslation();
   const [expandedTypes, setExpandedTypes] = useState<string[]>(['EAU', 'PRESTATIONS']);
   const [communeDrillDown, setCommuneDrillDown] = useState<{targetName: string, section: string} | null>(null);
   const [subscriberDrillDown, setSubscriberDrillDown] = useState<{targetName: string, section: string} | null>(null);
@@ -1509,7 +1540,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
     : null;
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
@@ -1531,7 +1562,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
   const handlePrint = () => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+      alert(t("reports.allowPopups", { defaultValue: "Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer." }));
       return;
     }
 
@@ -1548,14 +1579,14 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
       return d;
     };
 
-    const titleStr = "Répartition par Type d'Abonné";
+    const titleStr = t("reports.distributionBySubscriberType", { defaultValue: "Répartition par Type d'Abonné" });
     const subTitleStr = secteurLabel
-      ? "Centre : " + secteurLabel
-      : "Toute l'unité";
+      ? `${t("reports.centerLabel", { defaultValue: "Centre :" })} ${secteurLabel}`
+      : t("reports.entireUnit", { defaultValue: "Toute l'unité" });
     const formattedStart = formatDateStr(startDate);
     const formattedEnd = formatDateStr(endDate);
-    const dateStr = formattedStart && formattedEnd ? "Période du " + formattedStart + " au " + formattedEnd : "";
-    const printDate = new Date().toLocaleDateString('fr-FR', {
+    const dateStr = formattedStart && formattedEnd ? t("reports.periodRange", { defaultValue: "Période du {{start}} au {{end}}", start: formattedStart, end: formattedEnd }) : "";
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -1585,7 +1616,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
         <tr class="group-header">
           <td colspan="13" style="padding: 8px 12px; font-weight: bold; background: ${isEau ? '#eff6ff' : '#f0fdf4'};">
             <span class="badge ${isEau ? 'badge-blue' : 'badge-green'}">${section}</span>
-            <span style="margin-left: 6px; font-size: 9px; color: #475467;">(${sectionRows.length} types d'abonnés)</span>
+            <span style="margin-left: 6px; font-size: 9px; color: #475467;">${t("reports.subscriberTypesCount", { defaultValue: "{{count}} types d’abonnés", count: sectionRows.length })}</span>
           </td>
         </tr>
       `;
@@ -1632,7 +1663,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
       const totalTaux = data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100) : 0;
       tableRowsHtml += `
         <tr style="background: #f1f5f9; color: #101828; font-weight: bold; font-size: 9.5px; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8;">
-          <td colspan="2" style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">Total Général</td>
+          <td colspan="2" style="padding: 9px 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: none; color: #101828;">${t("reports.grandTotal", { defaultValue: "Total Général" })}</td>
           <td style="padding: 9px 12px; text-align: right; color: #475467; border-bottom: none;">${data.total_sub_count || 0}</td>
           <td style="padding: 9px 12px; text-align: right; color: #c2410c; border-bottom: none;">${data.total_forfait_count || 0}</td>
           <td style="padding: 9px 12px; text-align: right; color: #6d28d9; border-bottom: none;">${data.total_sc_count || 0}</td>
@@ -1650,7 +1681,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <title>${titleStr}</title>
           <style>
@@ -1799,27 +1830,27 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
           <div class="header">
             <div class="logo-section">
               <div>
-                <h1 class="logo-text">HydroPilot</h1>
-                <div class="company-name">Algérienne des Eaux</div>
+                <h1 class="logo-text">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</h1>
+                <div class="company-name">${t("reports.algerianWaterCompany", { defaultValue: "Algérienne des Eaux" })}</div>
               </div>
             </div>
             <div class="title-section">
               <h2 class="title">${titleStr}</h2>
-              <p class="subtitle">Analyses Financières</p>
+              <p class="subtitle">${t("reports.financialAnalysis", { defaultValue: "Analyses Financières" })}</p>
             </div>
           </div>
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Périmètre</span>
+              <span class="meta-label">${t("reports.scope", { defaultValue: "Périmètre" })}</span>
               <span class="meta-value">${subTitleStr}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Période</span>
+              <span class="meta-label">${t("reports.period", { defaultValue: "Période" })}</span>
               <span class="meta-value">${dateStr || "Toutes les dates"}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date d'édition</span>
+              <span class="meta-label">${t("reports.printDate", { defaultValue: "Date d'édition" })}</span>
               <span class="meta-value">${printDate}</span>
             </div>
           </div>
@@ -1827,19 +1858,19 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
           <table>
             <thead>
               <tr>
-                <th style="width: 50px;">Code</th>
-                <th>Type d'Abonné</th>
-                <th style="text-align: right;">Nombre d'abonnés</th>
-                <th style="text-align: right; color: #e67e22;">Forfait</th>
-                <th style="text-align: right; color: #7c3aed;">Sans Compteur</th>
-                <th style="text-align: right; color: #e67e22;">Taux Forfait</th>
-                <th style="text-align: right;">CA Eau</th>
-                <th style="text-align: right;">CA Prest.</th>
-                <th style="text-align: right;">Total CA</th>
-                <th style="text-align: right;">CA Recouvré</th>
-                <th style="text-align: right;">Encaissement</th>
-                <th style="text-align: right;">Créance</th>
-                <th style="text-align: right; width: 80px;">Taux Recov.</th>
+                <th style="width: 50px;">${t("reports.code", { defaultValue: "Code" })}</th>
+                <th>${t("reports.subscriberType", { defaultValue: "Type d'Abonné" })}</th>
+                <th style="text-align: right;">${t("reports.subscriberCountLabel", { defaultValue: "Nombre d'abonnés" })}</th>
+                <th style="text-align: right; color: #e67e22;">${t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                <th style="text-align: right; color: #7c3aed;">${t("reports.withoutMeter", { defaultValue: "Sans Compteur" })}</th>
+                <th style="text-align: right; color: #e67e22;">${t("reports.flatRateRate", { defaultValue: "Taux Forfait" })}</th>
+                <th style="text-align: right;">${t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th style="text-align: right;">${t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                <th style="text-align: right;">${t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                <th style="text-align: right;">${t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })}</th>
+                <th style="text-align: right;">${t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                <th style="text-align: right;">${t("reports.debt", { defaultValue: "Créance" })}</th>
+                <th style="text-align: right; width: 80px;">${t("reports.recoveryRate", { defaultValue: "Taux Recov." })}</th>
               </tr>
             </thead>
             <tbody>
@@ -1848,8 +1879,8 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
           </table>
 
           <div class="footer-info">
-            <span>HydroPilot - Système d'analyse financière</span>
-            <span>Page 1 sur 1</span>
+            <span>HydroPilot - ${t("reports.financialSystem", { defaultValue: "Système d'analyse financière" })}</span>
+            <span>${t("reports.pageOfPages", { defaultValue: "Page 1 sur 1" })}</span>
           </div>
 
           <script>
@@ -1873,15 +1904,15 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
         <div className="w-20 h-20 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-brand-100 shadow-inner">
           <BarChart3 className="text-brand-600" size={36} />
         </div>
-        <h3 className="text-2xl font-black text-[#101828] mb-3">Aucune donnée disponible</h3>
+        <h3 className="text-2xl font-black text-[#101828] mb-3">{t("reports.noDataAvailable", { defaultValue: "Aucune donnée disponible" })}</h3>
         <p className="text-sm text-[#667085] leading-relaxed max-w-md mx-auto mb-8 font-medium">
-          Les calculs financiers n'ont pas encore été lancés pour la période actuelle. Veuillez vous rendre sur la Synthèse Globale pour charger les données.
+          {t("reports.noFinancialCalculations", { defaultValue: "Les calculs financiers n'ont pas encore été lancés pour la période actuelle. Veuillez vous rendre sur la Synthèse Globale pour charger les données." })}
         </p>
         <button
           onClick={onGoToCalculation}
           className="inline-flex items-center justify-center px-6 py-3.5 bg-brand-600 text-white rounded-2xl text-sm font-black hover:bg-brand-700 active:scale-95 transition-all shadow-lg shadow-brand-600/25 border border-brand-500/10"
         >
-          Aller à la Synthèse Globale
+          {t("reports.goToGlobalSummary", { defaultValue: "Aller à la Synthèse Globale" })}
         </button>
       </div>
     );
@@ -1919,11 +1950,11 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
       {/* Filters and Context */}
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition par Type d'Abonné</h3>
+          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("reports.distributionBySubscriberType", { defaultValue: "Répartition par Type d'Abonné" })}</h3>
           <p className="text-sm text-[#667085] mt-1 font-medium">
             {secteurLabel
-              ? `Centre ${secteurLabel} — cliquez sur un montant pour le détail abonnés`
-              : "Cliquez sur un montant pour voir le détail des abonnés concernés"}
+              ? t("reports.clickAmountForSubscribersAtCenter", { defaultValue: "Centre {{name}} — cliquez sur un montant pour le détail abonnés", name: secteurLabel })
+              : t("reports.clickAmountForSubscribers", { defaultValue: "Cliquez sur un montant pour voir le détail des abonnés concernés" })}
           </p>
           {formatPeriodLabel(startDate, endDate) && (
             <p className="text-sm text-[#334155] mt-2 font-medium">{formatPeriodLabel(startDate, endDate)}</p>
@@ -1932,7 +1963,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
         
         {/* Modern Tab Filters & Print Button */}
         <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-          <div className="flex bg-[#F2F4F7] p-1.5 rounded-2xl gap-1 border border-[#E4E7EC]" role="tablist" aria-label="Affichage de la répartition">
+          <div className="flex bg-[#F2F4F7] p-1.5 rounded-2xl gap-1 border border-[#E4E7EC]" role="tablist" aria-label={t("reports.distributionDisplay", { defaultValue: "Affichage de la répartition" })}>
             <button
               type="button"
               role="tab"
@@ -1976,17 +2007,17 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                   : 'text-[#667085] border-transparent hover:text-[#101828]'
               }`}
             >
-              Graphique des créances
+              {t("reports.debtChart", { defaultValue: "Graphique des créances" })}
             </button>
           </div>
 
           <button
             onClick={handlePrint}
             className="flex items-center gap-2 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-brand-600/10 border border-brand-500/10 h-[38px]"
-            title="Imprimer cette répartition par type d'abonné"
+            title={t("reports.printTypeDistribution", { defaultValue: "Imprimer cette répartition par type d'abonné" })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("reports.print", { defaultValue: "Imprimer" })}</span>
           </button>
         </div>
       </div>
@@ -1998,20 +2029,20 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
           <table className="w-full min-w-[80rem] text-left border-collapse">
             <thead>
               <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
-                <th className="px-4 sm:px-8 py-4 sm:py-5">Section</th>
-                <th className="px-6 py-5">Type</th>
-                <th className="px-8 py-5">Type d'Abonné</th>
-                <th className="px-6 py-5 text-right">Nombre d'abonnés</th>
-                <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                <th className="px-6 py-5 text-right text-violet-600">Sans Compteur</th>
-                <th className="px-6 py-5 text-right text-orange-500">Taux Forfait</th>
-                <th className="px-6 py-5 text-right">CA Eau</th>
-                <th className="px-6 py-5 text-right">CA Prest.</th>
-                <th className="px-6 py-5 text-right">Total CA</th>
-                <th className="px-6 py-5 text-right text-teal-600">CA Recouvré</th>
-                <th className="px-6 py-5 text-right text-emerald-600">Encaissement</th>
-                <th className="px-6 py-5 text-right text-rose-600">Créance</th>
-                <th className="px-8 py-5 text-right">Taux Recov.</th>
+                <th className="px-4 sm:px-8 py-4 sm:py-5">{t("reports.section", { defaultValue: "Section" })}</th>
+                <th className="px-6 py-5">{t("reports.type", { defaultValue: "Type" })}</th>
+                <th className="px-8 py-5">{t("reports.subscriberType", { defaultValue: "Type d'Abonné" })}</th>
+                <th className="px-6 py-5 text-right">{t("reports.subscriberCountLabel", { defaultValue: "Nombre d'abonnés" })}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                <th className="px-6 py-5 text-right text-violet-600">{t("reports.withoutMeter", { defaultValue: "Sans Compteur" })}</th>
+                <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRateRate", { defaultValue: "Taux Forfait" })}</th>
+                <th className="px-6 py-5 text-right">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th className="px-6 py-5 text-right">{t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                <th className="px-6 py-5 text-right">{t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                <th className="px-6 py-5 text-right text-teal-600">{t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })}</th>
+                <th className="px-6 py-5 text-right text-emerald-600">{t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                <th className="px-6 py-5 text-right text-rose-600">{t("reports.debt", { defaultValue: "Créance" })}</th>
+                <th className="px-8 py-5 text-right">{t("reports.recoveryRate", { defaultValue: "Taux Recov." })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2F4F7]">
@@ -2049,7 +2080,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                             {section}
                           </span>
                           <span className="text-[11px] font-bold text-[#667085]">
-                            {isExpanded ? 'Masquer le détail' : `Afficher le détail (${sectionRows.length} types d'abonnés)`}
+                            {isExpanded ? t("reports.hideDetails", { defaultValue: "Masquer le détail" }) : t("reports.showDetailsTypes", { defaultValue: "Afficher le détail ({{count}} types d’abonnés)", count: sectionRows.length })}
                           </span>
                         </div>
                       </td>
@@ -2067,7 +2098,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                           }
                         }}
                         tabIndex={0}
-                        title={`Afficher les abonnés de ${t.name}`}
+                        title={t("reports.showSubscribersOf", { defaultValue: "Afficher les abonnés de {{name}}", name: t.name })}
                         className={`${isEau ? 'hover:bg-blue-50/30' : 'hover:bg-teal-50/30'} cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500`}
                       >
                         <td colSpan={3} className="px-8 py-4">
@@ -2080,22 +2111,22 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                           {(t.sub_count > 0 ? (t.forfait_count / t.sub_count * 100) : 0).toFixed(2)}%
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-blue-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-blue-50/60 hover:text-blue-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.ca_eau)}</span>
+                          <span className="cursor-pointer hover:bg-blue-50/60 hover:text-blue-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes", { defaultValue: "Voir les communes concernées" })}>{fmt(t.ca_eau)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-cyan-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-cyan-50/60 hover:text-cyan-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.ca_prestation)}</span>
+                          <span className="cursor-pointer hover:bg-cyan-50/60 hover:text-cyan-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca_prestation)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-black text-[13px] text-brand-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-brand-50/60 hover:text-brand-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.ca)}</span>
+                          <span className="cursor-pointer hover:bg-brand-50/60 hover:text-brand-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-teal-600 bg-teal-50/5 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-teal-50/60 hover:text-teal-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.ca_recouvre || 0)}</span>
+                          <span className="cursor-pointer hover:bg-teal-50/60 hover:text-teal-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca_recouvre || 0)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-emerald-600 bg-emerald-50/5 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-emerald-50/60 hover:text-emerald-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.recouvre)}</span>
+                          <span className="cursor-pointer hover:bg-emerald-50/60 hover:text-emerald-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.recouvre)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-black text-[13px] text-rose-600 bg-rose-50/10 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-rose-50/60 hover:text-rose-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title="Voir les communes concernées">{fmt(t.creance)}</span>
+                          <span className="cursor-pointer hover:bg-rose-50/60 hover:text-rose-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.creance)}</span>
                         </td>
                         <td className="px-8 py-4 text-right font-black text-[13px] text-[#475467] whitespace-nowrap">{t.taux.toFixed(2)}%</td>
                       </tr>
@@ -2136,7 +2167,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
             {typeSectionFilter === 'ALL' && (
               <tfoot className="sticky bottom-0 z-10">
                 <tr className="bg-slate-900 text-white font-black shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
-                   <td colSpan={3} className="px-8 py-5 text-sm uppercase tracking-widest">TOTAL GÉNÉRAL</td>
+                   <td colSpan={3} className="px-8 py-5 text-sm uppercase tracking-widest">{t("reports.grandTotal")}</td>
                    <td className="px-6 py-5 text-right text-slate-300 font-mono whitespace-nowrap">{data.total_sub_count || 0}</td>
                    <td className="px-6 py-5 text-right text-orange-400 font-mono whitespace-nowrap">{data.total_forfait_count || 0}</td>
                    <td className="px-6 py-5 text-right text-violet-400 font-mono whitespace-nowrap">{data.total_sc_count || 0}</td>
@@ -2160,13 +2191,13 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
         <section className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden">
           <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <h4 className="text-xl font-black tracking-tight text-[#101828]">Répartition des créances par Type d'Abonné</h4>
+              <h4 className="text-xl font-black tracking-tight text-[#101828]">{t("reports.debtsBySubscriberType", { defaultValue: "Répartition des créances par Type d'Abonné" })}</h4>
               <p className="text-sm text-[#667085] mt-1 font-medium">
-                Survolez une barre pour consulter le montant, ou cliquez dessus pour afficher le détail.
+                {t("reports.chartInstructions", { defaultValue: "Survolez une barre pour consulter le montant, ou cliquez dessus pour afficher le détail." })}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">Créance totale affichée</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">{t("reports.displayedTotalDebt", { defaultValue: "Créance totale affichée" })}</p>
               <p className="text-lg font-black text-brand-600">{fmt(chartTotal)}</p>
             </div>
           </div>
@@ -2190,16 +2221,16 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                   <YAxis
                     type="number"
                     tick={{ fontSize: 11 }}
-                    tickFormatter={(value) => Number(value).toLocaleString('fr-FR')}
+                    tickFormatter={(value) => Number(value).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                   />
                   <Tooltip
                     cursor={{ fill: '#EFF6FF' }}
                     labelFormatter={(label) => `Type : ${label}`}
-                    formatter={(value) => [fmt(Number(value ?? 0)), 'Créance']}
+                    formatter={(value) => [fmt(Number(value ?? 0)), t("reports.debt", { defaultValue: "Créance" })]}
                   />
                   <Bar
                     dataKey="value"
-                    name="Créance"
+                    name={t("reports.debt", { defaultValue: "Créance" })}
                     radius={[6, 6, 0, 0]}
                     cursor="pointer"
                     onClick={(entry: any) => {
@@ -2218,7 +2249,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
             </div>
           ) : (
             <p className="p-12 text-center text-sm font-medium text-[#667085]">
-              Aucune créance à afficher pour le filtre sélectionné.
+              {t("reports.noDebtForFilter", { defaultValue: "Aucune créance à afficher pour le filtre sélectionné." })}
             </p>
           )}
         </section>
@@ -2229,13 +2260,14 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
 
 
 export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = '', sectors = [], startDate = '', endDate = '' }: any) {
+  const { t, i18n } = useTranslation();
   const [isTableCollapsed, setIsTableCollapsed] = useState(false);
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: { code: string; libelle: string }) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
     : null;
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
@@ -2243,12 +2275,12 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
     if (!data || !data.by_commune || data.by_commune.length === 0) return;
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fen\u00eatres pop-up pour pouvoir imprimer.");
+      alert(t("reports.allowPopups"));
       return;
     }
 
     const fmtP = (n: number) =>
-      new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         .format(n).replace(/[\u202F\u00A0]/g, '\u00a0') + '\u00A0DA';
 
     const formatDateStr = (d: string) => {
@@ -2262,12 +2294,12 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
       return d;
     };
 
-    const titleStr = 'R\u00e9partition des Cr\u00e9ances par Commune';
-    const subTitleStr = secteurLabel ? 'Centre\u00a0: ' + secteurLabel : "Toute l'unit\u00e9";
+    const titleStr = t("reports.debtsByCommune");
+    const subTitleStr = secteurLabel ? `${t("reports.centerLabel")} ${secteurLabel}` : t("reports.entireUnit");
     const formattedStart = formatDateStr(startDate);
     const formattedEnd = formatDateStr(endDate);
-    const dateStr = formattedStart && formattedEnd ? 'P\u00e9riode du ' + formattedStart + ' au ' + formattedEnd : '';
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const dateStr = formattedStart && formattedEnd ? t("reports.periodRange", { start: formattedStart, end: formattedEnd }) : '';
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
 
     let tableRowsHtml = '';
     data.by_commune.forEach((c: any) => {
@@ -2288,7 +2320,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
           <td style="padding:5px 8px;text-align:right;font-weight:700;color:#475467;">${taux.toFixed(2)}%</td>
         </tr>
         <tr class="sub-row">
-          <td style="padding:3px 8px 3px 22px;font-size:8px;color:#245a83;">\u21b3\u00a0Eau</td>
+          <td style="padding:3px 8px 3px 22px;font-size:8px;color:#245a83;">\u21b3\u00a0${t("reports.water")}</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#475467;">${c.sub_count || 0}</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#94a3b8;">-</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#94a3b8;">-</td>
@@ -2302,7 +2334,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#1d4ed8;">${(c.taux_eau ?? 0).toFixed(2)}%</td>
         </tr>
         <tr class="sub-row">
-          <td style="padding:3px 8px 3px 22px;font-size:8px;color:#0891b2;">\u21b3\u00a0Prestations</td>
+          <td style="padding:3px 8px 3px 22px;font-size:8px;color:#0891b2;">\u21b3\u00a0${t("reports.services")}</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#94a3b8;">-</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#94a3b8;">-</td>
           <td style="padding:3px 8px;text-align:right;font-size:8px;color:#94a3b8;">-</td>
@@ -2321,7 +2353,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
     const totalTaux = data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100) : 0;
     tableRowsHtml += `
       <tr style="background:#f1f5f9;color:#101828;font-weight:700;font-size:9px;border-top:1px solid #94a3b8;border-bottom:1px solid #94a3b8;">
-        <td style="padding:8px;text-transform:uppercase;letter-spacing:0.5px;border-bottom:none;color:#101828;">Total Général</td>
+        <td style="padding:8px;text-transform:uppercase;letter-spacing:0.5px;border-bottom:none;color:#101828;">${t("reports.grandTotal")}</td>
         <td style="padding:8px;text-align:right;color:#475467;border-bottom:none;">${data.total_sub_count || 0}</td>
         <td style="padding:8px;text-align:right;color:#c2410c;border-bottom:none;">${data.total_forfait_count || 0}</td>
         <td style="padding:8px;text-align:right;color:#6d28d9;border-bottom:none;">${data.total_sc_count || 0}</td>
@@ -2338,7 +2370,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <title>${titleStr}</title>
           <style>
@@ -2387,40 +2419,40 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
         <body>
           <div class="header">
             <div>
-              <div class="logo-text">HydroPilot</div>
-              <div class="company-name">Alg\u00e9rienne des Eaux</div>
+              <div class="logo-text">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</div>
+              <div class="company-name">${t("reports.algerianWaterCompany")}</div>
             </div>
             <div class="title-section">
               <div class="title">${titleStr}</div>
-              <div class="subtitle">Analyses Financi\u00e8res</div>
+              <div class="subtitle">${t("reports.financialAnalysis")}</div>
             </div>
           </div>
           <div class="meta-grid">
-            <div class="meta-item"><span class="meta-label">P\u00e9rim\u00e8tre</span><span class="meta-value">${subTitleStr}</span></div>
-            <div class="meta-item"><span class="meta-label">P\u00e9riode</span><span class="meta-value">${dateStr || '\u2014'}</span></div>
-            <div class="meta-item"><span class="meta-label">Date d'\u00e9dition</span><span class="meta-value">${printDate}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.scope")}</span><span class="meta-value">${subTitleStr}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.period")}</span><span class="meta-value">${dateStr || '\u2014'}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.printDate")}</span><span class="meta-value">${printDate}</span></div>
           </div>
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th style="text-align:right;color:#475467;">Nombre d'abonnés</th>
-                <th style="text-align:right;color:#e67e22;">Forfait</th>
-                <th style="text-align:right;color:#7c3aed;">Sans Compteur</th>
-                <th style="text-align:right;color:#e67e22;">Taux Forfait</th>
-                <th style="text-align:right;color:#245a83;">CA Eau</th>
-                <th style="text-align:right;color:#0891b2;">CA Prest.</th>
-                <th style="text-align:right;">Total CA</th>
-                <th style="text-align:right;color:#0d9488;">CA Recouv.</th>
-                <th style="text-align:right;color:#059669;">Encaissement</th>
-                <th style="text-align:right;color:#e11d48;">Cr\u00e9ance</th>
-                <th style="text-align:right;">Taux Recov. (%)</th>
+                <th>${t("reports.commune", { defaultValue: "Commune" })}</th>
+                <th style="text-align:right;color:#475467;">${t("reports.subscriberCountLabel")}</th>
+                <th style="text-align:right;color:#e67e22;">${t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                <th style="text-align:right;color:#7c3aed;">${t("reports.withoutMeter", { defaultValue: "Sans Compteur" })}</th>
+                <th style="text-align:right;color:#e67e22;">${t("reports.flatRateRate", { defaultValue: "Taux Forfait" })}</th>
+                <th style="text-align:right;color:#245a83;">${t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th style="text-align:right;color:#0891b2;">${t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                <th style="text-align:right;">${t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                <th style="text-align:right;color:#0d9488;">${t("reports.recoveredRevenueShort", { defaultValue: "CA Recouv." })}</th>
+                <th style="text-align:right;color:#059669;">${t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                <th style="text-align:right;color:#e11d48;">${t("reports.debt")}</th>
+                <th style="text-align:right;">${t("reports.recoveryRatePercent", { defaultValue: "Taux Recov. (%)" })}</th>
               </tr>
             </thead>
             <tbody>${tableRowsHtml}</tbody>
           </table>
           <div class="footer-info">
-            <span>HydroPilot \u2014 Analyses Financi\u00e8res / R\u00e9partition par Commune</span>
+            <span>HydroPilot — ${t("reports.financialAnalysis")} / ${t("reports.debtsByCommune")}</span>
             <span>${printDate}</span>
           </div>
           <script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>
@@ -2437,15 +2469,15 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
         <div className="w-20 h-20 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-brand-100 shadow-inner">
           <MapPin className="text-brand-600" size={36} />
         </div>
-        <h3 className="text-2xl font-black text-[#101828] mb-3">Aucune donnée disponible</h3>
+        <h3 className="text-2xl font-black text-[#101828] mb-3">{t("reports.noDataAvailable", { defaultValue: "Aucune donnée disponible" })}</h3>
         <p className="text-sm text-[#667085] leading-relaxed max-w-md mx-auto mb-8 font-medium">
-          Les calculs financiers n'ont pas encore été lancés pour la période actuelle. Veuillez vous rendre sur la Synthèse Globale pour charger les données.
+          {t("reports.noFinancialCalculations", { defaultValue: "Les calculs financiers n'ont pas encore été lancés pour la période actuelle. Veuillez vous rendre sur la Synthèse Globale pour charger les données." })}
         </p>
         <button
           onClick={onGoToCalculation}
           className="inline-flex items-center justify-center px-6 py-3.5 bg-brand-600 text-white rounded-2xl text-sm font-black hover:bg-brand-700 active:scale-95 transition-all shadow-lg shadow-brand-600/25 border border-brand-500/10"
         >
-          Aller à la Synthèse Globale
+          {t("reports.goToGlobalSummary", { defaultValue: "Aller à la Synthèse Globale" })}
         </button>
       </div>
     );
@@ -2456,11 +2488,11 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
       {/* Header and Controls */}
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">Répartition par Commune</h3>
+          <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[#101828]">{t("reports.distributionByCommune", { defaultValue: "Répartition par Commune" })}</h3>
           <p className="text-sm text-[#667085] mt-1 font-medium">
             {secteurLabel
-              ? `Données du centre ${secteurLabel} (même périmètre que la synthèse)`
-              : "Détails du Chiffre d'Affaire Eau et Prestation par commune — toute l'unité"}
+              ? t("reports.centerData", { defaultValue: "Données du centre {{name}} (même périmètre que la synthèse)", name: secteurLabel })
+              : t("reports.communeRevenueDetails", { defaultValue: "Détails du Chiffre d'Affaire Eau et Prestation par commune — toute l'unité" })}
           </p>
         </div>
         
@@ -2473,17 +2505,17 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
-            {isTableCollapsed ? 'Déplier le Tableau' : 'Plier le Tableau'}
+            {isTableCollapsed ? t("reports.expandTable", { defaultValue: "Déplier le Tableau" }) : t("reports.collapseTable", { defaultValue: "Plier le Tableau" })}
           </button>
 
           <div className="w-[1px] h-6 bg-[#E4E7EC] mx-1 hidden sm:block"></div>
           <button
             onClick={handlePrint}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10"
-            title="Imprimer la répartition par commune"
+            title={t("reports.printCommuneDistribution", { defaultValue: "Imprimer la répartition par commune" })}
           >
             <Printer size={13} />
-            <span>Imprimer</span>
+            <span>{t("reports.print", { defaultValue: "Imprimer" })}</span>
           </button>
         </div>
       </div>
@@ -2495,18 +2527,18 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
             <table className="w-full min-w-[80rem] text-left border-collapse">
               <thead>
                 <tr className="bg-[#F9FAFB] text-[#475467] text-[10px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
-                  <th className="px-4 sm:px-8 py-4 sm:py-5 text-center">Commune</th>
-                  <th className="px-6 py-5 text-right">Nombre d'abonnés</th>
-                  <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                  <th className="px-6 py-5 text-right text-violet-600">Sans Compteur</th>
-                  <th className="px-6 py-5 text-right text-orange-500">Taux Forfait</th>
-                  <th className="px-6 py-5 text-right">CA Eau</th>
-                  <th className="px-6 py-5 text-right">CA Prest.</th>
-                  <th className="px-6 py-5 text-right">Total CA</th>
-                  <th className="px-6 py-5 text-right text-teal-600">CA Recouvré</th>
-                  <th className="px-6 py-5 text-right text-emerald-600">Encaissement</th>
-                  <th className="px-6 py-5 text-right text-rose-600">Créance</th>
-                  <th className="px-8 py-5 text-right">Taux Recov. (%)</th>
+                  <th className="px-4 sm:px-8 py-4 sm:py-5 text-center">{t("reports.commune", { defaultValue: "Commune" })}</th>
+                  <th className="px-6 py-5 text-right">{t("reports.subscriberCountLabel", { defaultValue: "Nombre d'abonnés" })}</th>
+                  <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                  <th className="px-6 py-5 text-right text-violet-600">{t("reports.withoutMeter", { defaultValue: "Sans Compteur" })}</th>
+                  <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRateRate", { defaultValue: "Taux Forfait" })}</th>
+                  <th className="px-6 py-5 text-right">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                  <th className="px-6 py-5 text-right">{t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                  <th className="px-6 py-5 text-right">{t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                  <th className="px-6 py-5 text-right text-teal-600">{t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })}</th>
+                  <th className="px-6 py-5 text-right text-emerald-600">{t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                  <th className="px-6 py-5 text-right text-rose-600">{t("reports.debt", { defaultValue: "Créance" })}</th>
+                  <th className="px-8 py-5 text-right">{t("reports.recoveryRatePercent", { defaultValue: "Taux Recov. (%)" })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
@@ -2535,7 +2567,7 @@ export function CreanceCommuneView({ data, onGoToCalculation, selectedSecteur = 
               </tbody>
               <tfoot className="sticky bottom-0 z-10">
                 <tr className="bg-slate-900 text-white font-black shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
-                  <td className="px-8 py-5 text-sm uppercase tracking-widest">TOTAL GÉNÉRAL</td>
+                  <td className="px-8 py-5 text-sm uppercase tracking-widest">{t("reports.grandTotal", { defaultValue: "TOTAL GÉNÉRAL" })}</td>
                   <td className="px-6 py-5 text-right text-slate-300 font-mono">{data.total_sub_count || 0}</td>
                   <td className="px-6 py-5 text-right text-orange-400 font-mono">{data.total_forfait_count || 0}</td>
                   <td className="px-6 py-5 text-right text-violet-400 font-mono">{data.total_sc_count || 0}</td>
@@ -2569,12 +2601,13 @@ export function BilanActiviteView({
   selectedSecteur = '',
   sectors = [],
 }: any) {
+  const { t, i18n } = useTranslation();
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: { code: string; libelle: string }) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
-    : 'Toute l\'unité';
+    : t("reports.entireUnit", { defaultValue: "Toute l'unité" });
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0]/g, ' ');
 
@@ -2685,7 +2718,7 @@ export function BilanActiviteView({
     if (!filteredCommunes.length) return;
 
     const fmtP = (n: number) =>
-      new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         .format(n).replace(/[\u202F\u00A0]/g, '\u00a0');
 
     // Utiliser escapeHtml centralisé (&, <, >, ", ', /) — importé depuis lib/escape
@@ -2731,7 +2764,7 @@ export function BilanActiviteView({
     };
 
     const buildTypeCell = (type: any, level: 1 | 2 = 1) => {
-      const name = escapeHtml(type.name || type.label || type.type || "Type d'Abonn\u00e9");
+      const name = escapeHtml(type.name || type.label || type.type || t("reports.subscriberType"));
       const code = type.type_code
         ? `<span style="font-family:monospace;font-size:5.5px;font-weight:700;color:#475467;background:#f1f5f9;padding:1px 3px;border-radius:2px;margin-right:2px;border:1px solid #e2e8f0;">${escapeHtml(type.type_code)}</span>`
         : '';
@@ -2760,7 +2793,7 @@ export function BilanActiviteView({
         `<td rowspan="${rs}" style="padding:4px 5px;font-weight:700;color:#101828;text-align:center;vertical-align:middle;border-right:1px solid #E4E7EC;background:#fff;font-size:7.5px;white-space:nowrap;">${communeName}</td>`;
 
       if (typeRows.length === 0) {
-        tableRowsHtml += `<tr class="commune-row">${communeTd(1)}<td style="padding:2px 4px;font-size:7px;font-weight:700;color:#0369a1;background:#e0f2fe;">Total</td>${buildDataCells(c, { bg: 'background:#f0f9ff;', fontSize: '7px' })}</tr>`;
+        tableRowsHtml += `<tr class="commune-row">${communeTd(1)}<td style="padding:2px 4px;font-size:7px;font-weight:700;color:#0369a1;background:#e0f2fe;">${t("reports.total", { defaultValue: "Total" })}</td>${buildDataCells(c, { bg: 'background:#f0f9ff;', fontSize: '7px' })}</tr>`;
         return;
       }
 
@@ -2784,14 +2817,14 @@ export function BilanActiviteView({
           });
         }
       });
-      tableRowsHtml += `<tr class="total-row"><td style="padding:2px 4px;font-size:7px;font-weight:700;color:#0369a1;background:#e0f2fe;text-transform:uppercase;">Total</td>${buildDataCells(c, { bg: 'background:#e0f2fe;', fontSize: '7px' })}</tr>`;
+      tableRowsHtml += `<tr class="total-row"><td style="padding:2px 4px;font-size:7px;font-weight:700;color:#0369a1;background:#e0f2fe;text-transform:uppercase;">${t("reports.total", { defaultValue: "Total" })}</td>${buildDataCells(c, { bg: 'background:#e0f2fe;', fontSize: '7px' })}</tr>`;
     });
 
     const totalTaux = totals.ca > 0 ? ((totals.recouvre / totals.ca) * 100) : 0;
     const totalForfaitPct = (data?.total_sub_count > 0 ? (data.total_forfait_count / data.total_sub_count * 100) : 0).toFixed(2);
     tableRowsHtml += `
       <tr style="background:#f1f5f9;color:#101828;font-weight:700;font-size:7px;border-top:1px solid #94a3b8;border-bottom:1px solid #94a3b8;">
-        <td colspan="2" style="padding:6px 5px;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;color:#101828;">Total G\u00e9n\u00e9ral</td>
+        <td colspan="2" style="padding:6px 5px;text-transform:uppercase;letter-spacing:0.4px;white-space:nowrap;color:#101828;">${t("reports.grandTotal")}</td>
         <td style="padding:6px 4px;text-align:right;color:#475467;">${data?.total_sub_count || 0}</td>
         <td style="padding:6px 4px;text-align:right;color:#c2410c;">${data?.total_forfait_count || 0}</td>
         <td style="padding:6px 4px;text-align:right;color:#6d28d9;">${data?.total_sc_count || 0}</td>
@@ -2808,15 +2841,15 @@ export function BilanActiviteView({
       </tr>
     `;
 
-    const titleStr = "Bilan d'activit\u00e9 \u2014 Communes associ\u00e9es";
-    const subTitleStr = selectedSecteur ? 'Centre\u00a0: ' + secteurLabel : "Toute l'unit\u00e9";
+    const titleStr = t("reports.activityReportAssociatedCommunes");
+    const subTitleStr = selectedSecteur ? `${t("reports.centerLabel")} ${secteurLabel}` : t("reports.entireUnit");
     const formattedStart = formatDateStr(startDate);
     const formattedEnd = formatDateStr(endDate);
-    const dateStr = formattedStart && formattedEnd ? 'P\u00e9riode du ' + formattedStart + ' au ' + formattedEnd : '';
-    const printDate = new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const dateStr = formattedStart && formattedEnd ? t("reports.periodRange", { start: formattedStart, end: formattedEnd }) : '';
+    const printDate = new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' });
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <title>${titleStr}</title>
           <style>
@@ -2869,44 +2902,44 @@ export function BilanActiviteView({
             <div class="logo-section">
               <img src="${window.location.origin}/ade.png" alt="ADE Logo" style="height: 25px; width: auto;" />
               <div style="display: flex; flex-direction: column;">
-                <div class="logo-text">HydroPilot</div>
-                <div class="company-name">Alg\u00e9rienne des Eaux</div>
+                <div class="logo-text">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</div>
+                <div class="company-name">${t("reports.algerianWaterCompany")}</div>
               </div>
             </div>
             <div class="title-section">
               <div class="title">${titleStr}</div>
-              <div class="subtitle">Analyses Financi\u00e8res</div>
+              <div class="subtitle">${t("reports.financialAnalysis")}</div>
             </div>
           </div>
           <div class="meta-grid">
-            <div class="meta-item"><span class="meta-label">P\u00e9rim\u00e8tre</span><span class="meta-value">${escapeHtml(subTitleStr)}</span></div>
-            <div class="meta-item"><span class="meta-label">P\u00e9riode</span><span class="meta-value">${dateStr || '\u2014'}</span></div>
-            <div class="meta-item"><span class="meta-label">Date d'\u00e9dition</span><span class="meta-value">${printDate}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.scope")}</span><span class="meta-value">${escapeHtml(subTitleStr)}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.period")}</span><span class="meta-value">${dateStr || '\u2014'}</span></div>
+            <div class="meta-item"><span class="meta-label">${t("reports.printDate")}</span><span class="meta-value">${printDate}</span></div>
           </div>
           <table>
             <thead>
               <tr>
-                <th>Commune</th>
-                <th>Type d'abonn\u00e9</th>
-                <th style="text-align:right;">Nb. abonn\u00e9s</th>
-                <th style="text-align:right;color:#e67e22;">Forfait</th>
-                <th style="text-align:right;color:#7c3aed;">Sans Cpt.</th>
-                <th style="text-align:right;color:#e67e22;">Taux Forf.</th>
-                <th style="text-align:right;color:#ef4444;">R\u00e9sili\u00e9s</th>
-                <th style="text-align:right;color:#b91c1c;">Cr\u00e9. R\u00e9s.</th>
-                <th style="text-align:right;color:#245a83;">CA Eau</th>
-                <th style="text-align:right;color:#0891b2;">CA Prest.</th>
-                <th style="text-align:right;">Total CA</th>
-                <th style="text-align:right;color:#0d9488;">CA Recouv.</th>
-                <th style="text-align:right;color:#059669;">Encaissement</th>
-                <th style="text-align:right;color:#e11d48;">Cr\u00e9ance</th>
-                <th style="text-align:right;">Taux Recov.</th>
+                <th>${t("reports.commune", { defaultValue: "Commune" })}</th>
+                <th>${t("reports.subscriberType")}</th>
+                <th style="text-align:right;">${t("reports.subscriberCountLabel")}</th>
+                <th style="text-align:right;color:#e67e22;">${t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                <th style="text-align:right;color:#7c3aed;">${t("reports.withoutMeter")}</th>
+                <th style="text-align:right;color:#e67e22;">${t("reports.flatRateRate")}</th>
+                <th style="text-align:right;color:#ef4444;">${t("reports.resigned")}</th>
+                <th style="text-align:right;color:#b91c1c;">${t("reports.resignedDebtShort")}</th>
+                <th style="text-align:right;color:#245a83;">${t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                <th style="text-align:right;color:#0891b2;">${t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                <th style="text-align:right;">${t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                <th style="text-align:right;color:#0d9488;">${t("reports.recoveredRevenueShort", { defaultValue: "CA Recouv." })}</th>
+                <th style="text-align:right;color:#059669;">${t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                <th style="text-align:right;color:#e11d48;">${t("reports.debt")}</th>
+                <th style="text-align:right;">${t("reports.recoveryRate", { defaultValue: "Taux Recov." })}</th>
               </tr>
             </thead>
             <tbody>${tableRowsHtml}</tbody>
           </table>
           <div class="footer-info">
-            <span>HydroPilot \u2014 Bilan d'activit\u00e9 / Communes associ\u00e9es \u2014 ${filteredCommunes.length} commune${filteredCommunes.length > 1 ? 's' : ''}</span>
+            <span>HydroPilot — ${t("reports.activityReportAssociatedCommunes")} — ${t("reports.communeCount", { count: filteredCommunes.length })}</span>
             <span>${printDate}</span>
           </div>
         </body>
@@ -2925,7 +2958,7 @@ export function BilanActiviteView({
       const frameWindow = printFrame.contentWindow;
       if (!frameWindow) {
         printFrame.remove();
-        void showAlert("Impossible d'ouvrir l'aperçu d'impression.", { icon: 'error' });
+        void showAlert(t("reports.printPreviewError", { defaultValue: "Impossible d'ouvrir l'aperçu d'impression." }), { icon: 'error' });
         return;
       }
 
@@ -2938,13 +2971,13 @@ export function BilanActiviteView({
   };
 
   const formatPDFInt = (n: number) => {
-    return new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 0 })
+    return new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { maximumFractionDigits: 0 })
       .format(n)
       .replace(/[\u202F\u00A0\s]/g, ' ');
   };
 
   const formatPDFDec = (n: number) => {
-    return new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    return new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n)
       .replace(/[\u202F\u00A0\s]/g, ' ');
   };
@@ -2991,17 +3024,17 @@ export function BilanActiviteView({
       // Title
       doc.setFontSize(12);
       doc.setTextColor(16, 24, 40);
-      doc.text("Bilan d'activité — Communes associées", pageWidth / 2, 25, { align: "center" });
+      doc.text(t("reports.activityReportAssociatedCommunes", { defaultValue: "Bilan d'activité — Communes associées" }), pageWidth / 2, 25, { align: "center" });
       
       doc.setFontSize(8.5);
       doc.setTextColor(102, 112, 133);
       const subTitleStr = selectedSecteur
         ? "Centre : " + (sectors.find((s: any) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
-        : "Toute l'unité";
+        : t("reports.entireUnit", { defaultValue: "Toute l'unité" });
       
       const formatPeriodLabelText = (start: string, end: string) => {
         if (!start || !end) return '';
-        return `Période du ${start} au ${end}`;
+        return t("reports.periodRange", { defaultValue: "Période du {{start}} au {{end}}", start, end });
       };
       const periodStr = formatPeriodLabelText(startDate, endDate);
       const headerSub = periodStr ? `${subTitleStr} | ${periodStr}` : subTitleStr;
@@ -3039,7 +3072,7 @@ export function BilanActiviteView({
 
         const firstRowCells = [
           { content: communeName, rowSpan: totalRows, styles: { fontStyle: 'bold', halign: 'center', valign: 'middle' } },
-          { content: (firstType.type_code ? `[${firstType.type_code}] ` : '') + (firstType.name || "Type d'Abonné"), styles: { fontStyle: isFirstGrouped ? 'bold' : 'normal' } },
+          { content: (firstType.type_code ? `[${firstType.type_code}] ` : '') + (firstType.name || t("reports.subscriberType", { defaultValue: "Type d'Abonné" })), styles: { fontStyle: isFirstGrouped ? 'bold' : 'normal' } },
           ...buildPdfDataCells(firstType)
         ];
         bodyData.push(firstRowCells);
@@ -3047,7 +3080,7 @@ export function BilanActiviteView({
         if (isFirstExpanded && Array.isArray(firstType.children)) {
           firstType.children.forEach((child: any) => {
             bodyData.push([
-              { content: `   ↳ [${child.type_code}] ${child.name || "Type d'Abonné"}`, styles: { textColor: [102, 112, 133], fontSize: 7.5 } },
+              { content: `   ↳ [${child.type_code}] ${child.name || t("reports.subscriberType", { defaultValue: "Type d'Abonné" })}`, styles: { textColor: [102, 112, 133], fontSize: 7.5 } },
               ...buildPdfDataCells(child, false, true)
             ]);
           });
@@ -3058,14 +3091,14 @@ export function BilanActiviteView({
           const isExpanded = isGrouped && expandedGroupedTypes.includes(`${communeId}-AUTRES_TRAVAUX`);
 
           bodyData.push([
-            { content: (type.type_code ? `[${type.type_code}] ` : '') + (type.name || "Type d'Abonné"), styles: { fontStyle: isGrouped ? 'bold' : 'normal' } },
+            { content: (type.type_code ? `[${type.type_code}] ` : '') + (type.name || t("reports.subscriberType", { defaultValue: "Type d'Abonné" })), styles: { fontStyle: isGrouped ? 'bold' : 'normal' } },
             ...buildPdfDataCells(type)
           ]);
 
           if (isExpanded && Array.isArray(type.children)) {
             type.children.forEach((child: any) => {
               bodyData.push([
-                { content: `   ↳ [${child.type_code}] ${child.name || "Type d'Abonné"}`, styles: { textColor: [102, 112, 133], fontSize: 7.5 } },
+                { content: `   ↳ [${child.type_code}] ${child.name || t("reports.subscriberType", { defaultValue: "Type d'Abonné" })}`, styles: { textColor: [102, 112, 133], fontSize: 7.5 } },
                 ...buildPdfDataCells(child, false, true)
               ]);
             });
@@ -3083,7 +3116,7 @@ export function BilanActiviteView({
       const totalFill: [number, number, number] = [241, 245, 249];
       
       bodyData.push([
-        { content: "TOTAL GÉNÉRAL", colSpan: 2, styles: { fontStyle: 'bold', fillColor: totalFill } },
+        { content: t("reports.grandTotal", { defaultValue: "TOTAL GÉNÉRAL" }), colSpan: 2, styles: { fontStyle: 'bold', fillColor: totalFill } },
         { content: formatPDFInt(data?.total_sub_count || 0), styles: { fontStyle: 'bold', halign: 'right', fillColor: totalFill, textColor: [71, 84, 103] } },
         { content: formatPDFInt(data?.total_forfait_count || 0), styles: { fontStyle: 'bold', halign: 'right', fillColor: totalFill, textColor: [194, 65, 12] } },
         { content: formatPDFInt(data?.total_sc_count || 0), styles: { fontStyle: 'bold', halign: 'right', fillColor: totalFill, textColor: [109, 40, 217] } },
@@ -3103,21 +3136,21 @@ export function BilanActiviteView({
         startY: 55,
         margin: { top: 40, bottom: 25, left: 15, right: 15 },
         head: [[
-          { content: 'Commune', styles: { halign: 'center' } },
-          'Type d\'abonné',
-          { content: 'Nb. abonnés', styles: { halign: 'right' } },
-          { content: 'Forfait', styles: { halign: 'right', textColor: [194, 65, 12] } },
+          { content: t("reports.commune", { defaultValue: "Commune" }), styles: { halign: 'center' } },
+          t("reports.subscriberType", { defaultValue: "Type d'abonné" }),
+          { content: t("reports.subscriberCountShort", { defaultValue: 'Nb. abonnés' }), styles: { halign: 'right' } },
+          { content: t("reports.flatRate", { defaultValue: "Forfait" }), styles: { halign: 'right', textColor: [194, 65, 12] } },
           { content: 'Sans Cpt.', styles: { halign: 'right', textColor: [109, 40, 217] } },
           { content: 'Taux Forf.', styles: { halign: 'right', textColor: [194, 65, 12] } },
-          { content: 'Résiliés', styles: { halign: 'right', textColor: [185, 28, 28] } },
-          { content: 'Cré. Rés.', styles: { halign: 'right', textColor: [185, 28, 28] } },
-          { content: 'CA Eau', styles: { halign: 'right', textColor: [29, 78, 216] } },
-          { content: 'CA Prest.', styles: { halign: 'right', textColor: [14, 116, 144] } },
-          { content: 'Total CA', styles: { halign: 'right', textColor: [13, 131, 222] } },
-          { content: 'CA Recouv.', styles: { halign: 'right', textColor: [15, 118, 110] } },
-          { content: 'Encaissement', styles: { halign: 'right', textColor: [6, 95, 70] } },
-          { content: 'Créance', styles: { halign: 'right', textColor: [159, 18, 57] } },
-          { content: 'Taux Recov.', styles: { halign: 'right' } }
+          { content: t("reports.resigned", { defaultValue: 'Résiliés' }), styles: { halign: 'right', textColor: [185, 28, 28] } },
+          { content: t("reports.resignedDebtShort", { defaultValue: 'Cré. Rés.' }), styles: { halign: 'right', textColor: [185, 28, 28] } },
+          { content: t("reports.waterRevenue", { defaultValue: "CA Eau" }), styles: { halign: 'right', textColor: [29, 78, 216] } },
+          { content: t("reports.serviceRevenueShort", { defaultValue: "CA Prest." }), styles: { halign: 'right', textColor: [14, 116, 144] } },
+          { content: t("reports.totalRevenue", { defaultValue: "Total CA" }), styles: { halign: 'right', textColor: [13, 131, 222] } },
+          { content: t("reports.recoveredRevenueShort", { defaultValue: "CA Recouv." }), styles: { halign: 'right', textColor: [15, 118, 110] } },
+          { content: t("reports.collection", { defaultValue: "Encaissement" }), styles: { halign: 'right', textColor: [6, 95, 70] } },
+          { content: t("reports.debt", { defaultValue: 'Créance' }), styles: { halign: 'right', textColor: [159, 18, 57] } },
+          { content: t("reports.recoveryRate", { defaultValue: "Taux Recov." }), styles: { halign: 'right' } }
         ]],
         body: bodyData,
         theme: 'grid',
@@ -3145,23 +3178,23 @@ export function BilanActiviteView({
           doc.setTextColor(102, 112, 133);
           const pageCount = doc.getNumberOfPages();
           doc.text(`Page ${dataDraw.pageNumber} sur ${pageCount}`, pageWidth - 40, doc.internal.pageSize.height - 15, { align: 'right' });
-          doc.text(`HydroPilot — Bilan d'activité — Généré le ${new Date().toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, 25, doc.internal.pageSize.height - 15);
+          doc.text(`HydroPilot — ${t("reports.activityReport", { defaultValue: "Bilan d'activité" })} — ${t("reports.generatedOn", { defaultValue: "Généré le" })} ${new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { hour: '2-digit', minute: '2-digit' })}`, 25, doc.internal.pageSize.height - 15);
         }
       });
 
       doc.save(`bilan_activite_${selectedSecteur || 'tout'}_${new Date().toISOString().slice(0,10)}.pdf`);
     } catch (err) {
       console.error(err);
-      alert("Une erreur est survenue lors de l'exportation PDF.");
+      alert(t("reports.pdfExportError", { defaultValue: "Une erreur est survenue lors de l'exportation PDF." }));
     }
   };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-12 text-center">
-        <h3 className="text-3xl font-black tracking-tight text-[#101828]">Bilan d'activité</h3>
+        <h3 className="text-3xl font-black tracking-tight text-[#101828]">{t("reports.activityReport", { defaultValue: "Bilan d'activité" })}</h3>
         <p className="text-sm text-[#667085] mt-4 max-w-2xl mx-auto">
-          {selectedSecteur ? `Centre : ${secteurLabel}` : 'Vue d’ensemble de l’activité financière.'}
+          {selectedSecteur ? `${t("reports.centerLabel", { defaultValue: "Centre :" })} ${secteurLabel}` : t("reports.activityOverview", { defaultValue: "Vue d’ensemble de l’activité financière." })}
         </p>
         {formatPeriodLabel(startDate, endDate) && (
           <p className="text-sm text-[#334155] mt-3 font-medium">{formatPeriodLabel(startDate, endDate)}</p>
@@ -3171,10 +3204,10 @@ export function BilanActiviteView({
       <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
           <div>
-            <h4 className="text-xl font-black text-[#101828]">Communes associées</h4>
+            <h4 className="text-xl font-black text-[#101828]">{t("reports.associatedCommunes", { defaultValue: "Communes associées" })}</h4>
             <p className="text-sm text-[#667085] mt-2">
               {selectedSecteur
-                ? 'Liste des communes du centre sélectionné.'
+                ? t("reports.selectedCenterCommunes", { defaultValue: "Liste des communes du centre sélectionné." })
                 : 'Liste des communes couvertes par l’analyse.'}
             </p>
           </div>
@@ -3189,19 +3222,19 @@ export function BilanActiviteView({
                   type="button"
                   onClick={handlePrint}
                   className="flex items-center gap-2 px-4 py-2.5 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-blue-600/10 border border-blue-500/10"
-                  title="Imprimer le tableau (A4 paysage)"
+                  title={t("reports.printTableA4")}
                 >
                   <Printer size={13} />
-                  <span>Imprimer</span>
+                  <span>{t("reports.print", { defaultValue: "Imprimer" })}</span>
                 </button>
                 <button
                   type="button"
                   onClick={exportToPDF}
                   className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-100 rounded-xl text-xs font-black transition-all shadow-sm"
-                  title="Exporter au format PDF"
+                  title={t("reports.exportPdf")}
                 >
                   <FileText size={13} />
-                  <span>Exporter PDF</span>
+                  <span>{t("reports.exportPdf", { defaultValue: "Exporter PDF" })}</span>
                 </button>
               </>
             )}
@@ -3211,8 +3244,8 @@ export function BilanActiviteView({
         {filteredCommunes.length === 0 ? (
           <div className="rounded-[1.5rem] border border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-8 text-center text-sm text-[#667085]">
             {selectedSecteur
-              ? 'Aucune commune associée à ce centre dans les données disponibles.'
-              : 'Aucune commune disponible pour le bilan d’activité.'}
+              ? t("reports.noCommunesForCenter", { defaultValue: "Aucune commune associée à ce centre dans les données disponibles." })
+              : t("reports.noCommunesForActivity", { defaultValue: "Aucune commune disponible pour le bilan d’activité." })}
           </div>
         ) : (
           <>
@@ -3220,21 +3253,21 @@ export function BilanActiviteView({
               <table className="w-max min-w-full text-left border-collapse text-xs sm:text-[11px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td>div]:flex-nowrap [&_td]:tabular-nums [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-2">
                 <thead>
                   <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-black border-b border-[#F2F4F7]">
-                    <th className="px-3 py-2 text-center">Commune</th>
-                    <th className="px-6 py-5">Type d'abonné</th>
-                    <th className="px-6 py-5 text-right">Nombre d'abonnés</th>
-                    <th className="px-6 py-5 text-right text-orange-500">Forfait</th>
-                    <th className="px-6 py-5 text-right text-violet-600">Sans Compteur</th>
-                    <th className="px-6 py-5 text-right text-orange-500">Taux Forfait</th>
-                    <th className="px-6 py-5 text-right text-red-500">Nb. Résiliés</th>
-                    <th className="px-6 py-5 text-right text-red-700">Créance Résilié</th>
-                    <th className="px-6 py-5 text-right">CA Eau</th>
-                    <th className="px-6 py-5 text-right">CA Prest.</th>
-                    <th className="px-6 py-5 text-right">Total CA</th>
-                    <th className="px-6 py-5 text-right text-teal-600">CA Recouvré</th>
-                    <th className="px-6 py-5 text-right text-emerald-600">Encaissement</th>
-                    <th className="px-6 py-5 text-right text-rose-600">Créance</th>
-                    <th className="px-8 py-5 text-right">Taux Recov. (%)</th>
+                    <th className="px-3 py-2 text-center">{t("reports.commune", { defaultValue: "Commune" })}</th>
+                    <th className="px-6 py-5">{t("reports.subscriberType", { defaultValue: "Type d'abonné" })}</th>
+                    <th className="px-6 py-5 text-right">{t("reports.subscriberCountLabel", { defaultValue: "Nombre d'abonnés" })}</th>
+                    <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRate", { defaultValue: "Forfait" })}</th>
+                    <th className="px-6 py-5 text-right text-violet-600">{t("reports.withoutMeter", { defaultValue: "Sans Compteur" })}</th>
+                    <th className="px-6 py-5 text-right text-orange-500">{t("reports.flatRateRate", { defaultValue: "Taux Forfait" })}</th>
+                    <th className="px-6 py-5 text-right text-red-500">{t("reports.resignedCount", { defaultValue: "Nb. Résiliés" })}</th>
+                    <th className="px-6 py-5 text-right text-red-700">{t("reports.resignedDebt", { defaultValue: "Créance Résilié" })}</th>
+                    <th className="px-6 py-5 text-right">{t("reports.waterRevenue", { defaultValue: "CA Eau" })}</th>
+                    <th className="px-6 py-5 text-right">{t("reports.serviceRevenueShort", { defaultValue: "CA Prest." })}</th>
+                    <th className="px-6 py-5 text-right">{t("reports.totalRevenue", { defaultValue: "Total CA" })}</th>
+                    <th className="px-6 py-5 text-right text-teal-600">{t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })}</th>
+                    <th className="px-6 py-5 text-right text-emerald-600">{t("reports.collection", { defaultValue: "Encaissement" })}</th>
+                    <th className="px-6 py-5 text-right text-rose-600">{t("reports.debt", { defaultValue: "Créance" })}</th>
+                    <th className="px-8 py-5 text-right">{t("reports.recoveryRatePercent", { defaultValue: "Taux Recov. (%)" })}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
@@ -3267,7 +3300,7 @@ export function BilanActiviteView({
                           {typeRows.length === 0 ? (
                             /* No types: show Total directly on the commune row */
                             <>
-                              <td className="px-6 py-4 text-xs font-semibold text-sky-700 bg-sky-50">Total</td>
+                              <td className="px-6 py-4 text-xs font-semibold text-sky-700 bg-sky-50">{t("reports.total", { defaultValue: "Total" })}</td>
                               <td className="px-6 py-4 text-right font-bold text-[13px] text-[#475467] bg-sky-50">{c.sub_count || 0}</td>
                               <td className="px-6 py-4 text-right font-bold text-[13px] text-orange-500 bg-sky-50">{c.forfait_count || 0}</td>
                               <td className="px-6 py-4 text-right font-bold text-[13px] text-violet-600 bg-sky-50">{c.sc_count || 0}</td>
@@ -3502,7 +3535,7 @@ export function BilanActiviteView({
                         {/* Total row – at the bottom with sky-blue background */}
                         {typeRows.length > 0 && (
                           <tr className="bg-sky-100 hover:bg-sky-200/70 transition-colors border-t-2 border-sky-300">
-                            <td className="px-6 py-4 text-xs font-black text-sky-700 uppercase tracking-wide">Total</td>
+                            <td className="px-6 py-4 text-xs font-black text-sky-700 uppercase tracking-wide">{t("reports.total", { defaultValue: "Total" })}</td>
                             <td className="px-6 py-4 text-right font-black text-[13px] text-sky-700">{c.sub_count || 0}</td>
                             <td className="px-6 py-4 text-right font-black text-[13px] text-orange-600">{c.forfait_count || 0}</td>
                             <td className="px-6 py-4 text-right font-black text-[13px] text-violet-700">{c.sc_count || 0}</td>
@@ -3526,7 +3559,7 @@ export function BilanActiviteView({
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10">
                   <tr className="bg-slate-900 text-white font-black shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
-                    <td colSpan={2} className="px-8 py-5 text-sm uppercase tracking-widest">TOTAL GÉNÉRAL</td>
+                    <td colSpan={2} className="px-8 py-5 text-sm uppercase tracking-widest">{t("reports.grandTotal")}</td>
                     <td className="px-6 py-5 text-right text-slate-300 font-mono">{data.total_sub_count || 0}</td>
                     <td className="px-6 py-5 text-right text-orange-400 font-mono">{data.total_forfait_count || 0}</td>
                     <td className="px-6 py-5 text-right text-violet-400 font-mono">{data.total_sc_count || 0}</td>
@@ -3560,6 +3593,7 @@ export function Type7SubscriberReport({
   startDate?: string;
   endDate?: string;
 }) {
+  const { t, i18n } = useTranslation();
   const groups = Array.isArray(data?.by_commune_type) ? data.by_commune_type : [];
   const [selectedSubscriber, setSelectedSubscriber] = useState<any>(null);
   const [subscriberInvoices, setSubscriberInvoices] = useState<any[]>([]);
@@ -3590,19 +3624,19 @@ export function Type7SubscriberReport({
         if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
         const result = await response.json();
         if (result?.error || !Array.isArray(result)) {
-          throw new Error(String(result?.error || 'Réponse de factures invalide.'));
+          throw new Error(String(result?.error || t("reports.invalidInvoiceResponse", { defaultValue: 'Réponse de factures invalide.' })));
         }
         if (active) setSubscriberInvoices(result);
       })
       .catch(() => {
-        if (active) setSubscriberInvoicesError('Impossible de charger les factures de cet abonné.');
+        if (active) setSubscriberInvoicesError(t("reports.subscriberInvoicesLoadError", { defaultValue: 'Impossible de charger les factures de cet abonné.' }));
       })
       .finally(() => {
         if (active) setSubscriberInvoicesLoading(false);
       });
 
     return () => { active = false; };
-  }, [selectedSubscriber?.numab, selectedSubscriber?.datfact, selectedSubscriber?.settledPreviousCut, startDate, endDate]);
+  }, [selectedSubscriber?.numab, selectedSubscriber?.datfact, selectedSubscriber?.settledPreviousCut, startDate, endDate, t]);
 
   const communeGroups = groups.reduce((communes: any[], group: any) => {
     let communeGroup = communes.find((item) => item.commune_id === group.commune_id);
@@ -3766,11 +3800,11 @@ export function Type7SubscriberReport({
     hasOutsidePeriodPayment
   ).length;
   const paymentFilterOptions = [
-    { value: 'all', label: 'Tous les règlements', count: matchingInvoices.length },
-    { value: 'unpaid', label: 'Sans règlement', count: unpaidInvoiceCount },
-    { value: 'in_period', label: 'Règlements dans la période', count: inPeriodInvoiceCount },
-    { value: 'outside_period', label: 'Règlements hors période', count: outsidePeriodInvoiceCount },
-    { value: 'previous_cut_settled', label: 'Coupures antérieures réglées', count: previousCutSettledCount },
+    { value: 'all', label: t("reports.allPayments", { defaultValue: 'Tous les règlements' }), count: matchingInvoices.length },
+    { value: 'unpaid', label: t("reports.withoutPayment", { defaultValue: 'Sans règlement' }), count: unpaidInvoiceCount },
+    { value: 'in_period', label: t("reports.paymentsInPeriod", { defaultValue: 'Règlements dans la période' }), count: inPeriodInvoiceCount },
+    { value: 'outside_period', label: t("reports.paymentsOutsidePeriod", { defaultValue: 'Règlements hors période' }), count: outsidePeriodInvoiceCount },
+    { value: 'previous_cut_settled', label: t("reports.previousCutsSettled", { defaultValue: 'Coupures antérieures réglées' }), count: previousCutSettledCount },
   ] as const;
   const activePaymentFilter = paymentFilterOptions.find((option) => option.value === paymentFilter)
     ?? paymentFilterOptions[0];
@@ -3822,8 +3856,8 @@ export function Type7SubscriberReport({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
-        title: 'Autorisation requise',
+      void showAlert(t("reports.allowPopups", { defaultValue: 'Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.' }), {
+        title: t("reports.permissionRequired", { defaultValue: "Autorisation requise" }),
         icon: 'warning',
       });
       return;
@@ -3874,16 +3908,16 @@ export function Type7SubscriberReport({
         <td>${cell(subscriber.bloc || '—')}</td>
         <td>${cell(subscriber.ndom || '—')}</td>
         <td class="numeric">${cell(formatAmount(subscriber.creance))}</td>
-        <td class="numeric">${subscriber.settledPreviousCut ? '<strong>Coupure antérieure réglée</strong><br>' : ''}<span${Number(subscriber.paidAmountOutsidePeriod || 0) > 0 && Number(subscriber.paidAmountInPeriod || 0) === 0 ? ' class="outside-period-amount"' : ''}>${cell(formatAmount(subscriber.paidAmount))}</span>${Number(subscriber.paidAmountOutsidePeriod || 0) > 0 && Number(subscriber.paidAmountInPeriod || 0) > 0 ? `<br><span class="outside-period-amount">Dont hors période : ${cell(formatAmount(subscriber.paidAmountOutsidePeriod))}</span>` : ''}</td>
+        <td class="numeric">${subscriber.settledPreviousCut ? `<strong>${t("reports.previousCutSettled", { defaultValue: "Coupure antérieure réglée" })}</strong><br>` : ''}<span${Number(subscriber.paidAmountOutsidePeriod || 0) > 0 && Number(subscriber.paidAmountInPeriod || 0) === 0 ? ' class="outside-period-amount"' : ''}>${cell(formatAmount(subscriber.paidAmount))}</span>${Number(subscriber.paidAmountOutsidePeriod || 0) > 0 && Number(subscriber.paidAmountInPeriod || 0) > 0 ? `<br><span class="outside-period-amount">${t("reports.includingOutsidePeriod", { defaultValue: "Dont hors période :" })} ${cell(formatAmount(subscriber.paidAmountOutsidePeriod))}</span>` : ''}</td>
         <td>${cell(formatDate(subscriber.paidDate))}</td>
       </tr>
     `).join('');
 
     printWindow.document.write(`<!doctype html>
-      <html lang="fr">
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <meta charset="utf-8">
-          <title>Abonnés sélectionnés — Répartition des Coupures &amp; Rétablissements</title>
+          <title>${t("reports.selectedSubscribersCutsTitle", { defaultValue: "Abonnés sélectionnés — Répartition des Coupures & Rétablissements" })}</title>
           <style>
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 24px; font-size: 9px; }
             .print-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #F2F4F7; padding-bottom: 12px; margin-bottom: 14px; }
@@ -3914,52 +3948,52 @@ export function Type7SubscriberReport({
             <div class="logo-section">
               <img src="${window.location.origin}/ade.png" alt="Logo ADE">
               <div>
-                <div class="brand-name">HydroPilot</div>
-                <div class="company-name">Algérienne Des Eaux</div>
+                <div class="brand-name">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</div>
+                <div class="company-name">${t("reports.algerianWaterCompany", { defaultValue: "Algérienne Des Eaux" })}</div>
               </div>
             </div>
             <div class="title-section">
-              <h1>Répartition des Coupures &amp; Rétablissements</h1>
-              <p>Abonnés sélectionnés : ${selectedSubscriberRows.length}</p>
-              <p>${startDate || endDate ? `Période : ${cell(startDate ? formatDate(startDate) : '—')} au ${cell(endDate ? formatDate(endDate) : '—')} · ` : ''}Édité le ${new Date().toLocaleDateString('fr-FR')}</p>
+              <h1>${t("reports.cutsAndRestorations", { defaultValue: "Répartition des Coupures & Rétablissements" })}</h1>
+              <p>${t("reports.selectedSubscribersLabel", { defaultValue: "Abonnés sélectionnés :" })} ${selectedSubscriberRows.length}</p>
+              <p>${startDate || endDate ? `${t("reports.periodLabel", { defaultValue: "Période :" })} ${cell(startDate ? formatDate(startDate) : '—')} ${t("reports.to", { defaultValue: "au" })} ${cell(endDate ? formatDate(endDate) : '—')} · ` : ''}${t("reports.editedOn", { defaultValue: "Édité le" })} ${new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</p>
             </div>
           </div>
           <table>
             <thead>
               <tr>
-                <th>N°</th><th>Commune</th><th>Type</th><th>Tournée</th><th>N° abonné</th>
-                <th>Nom / raison sociale</th><th>Adresse</th><th>Bloc</th><th>Ndom</th>
-                <th>Créance</th><th>Créance réglée</th><th>Date de règlement</th>
+                <th>${t("reports.numberSymbol", { defaultValue: "N°" })}</th><th>${t("reports.commune", { defaultValue: "Commune" })}</th><th>${t("reports.type", { defaultValue: "Type" })}</th><th>${t("reports.tour", { defaultValue: "Tournée" })}</th><th>${t("reports.subscriberNumber", { defaultValue: "N° abonné" })}</th>
+                <th>${t("reports.nameCompany", { defaultValue: "Nom / raison sociale" })}</th><th>${t("reports.address", { defaultValue: "Adresse" })}</th><th>${t("reports.block", { defaultValue: "Bloc" })}</th><th>${t("reports.ndom", { defaultValue: "Ndom" })}</th>
+                <th>${t("reports.debt", { defaultValue: "Créance" })}</th><th>${t("reports.settledDebt", { defaultValue: "Créance réglée" })}</th><th>${t("reports.paymentDate", { defaultValue: "Date de règlement" })}</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
             <tfoot>
               <tr>
-                <td colspan="4">Total général</td>
+                <td colspan="4">${t("reports.grandTotal", { defaultValue: "Total général" })}</td>
                 <td class="numeric">${selectedSubscriberRows.length}</td>
-                <td colspan="4">abonné(s) sélectionné(s)</td>
+                <td colspan="4">${t("reports.selectedSubscriberCount", { defaultValue: "abonné(s) sélectionné(s)" })}</td>
                 <td class="numeric">${cell(formatAmount(totalCreance))}</td>
                 <td class="numeric">${cell(formatAmount(totalPaidAmount))}</td>
                 <td>—</td>
               </tr>
               <tr class="out-of-range">
-                <td colspan="4">Règlements hors période</td>
+                <td colspan="4">${t("reports.paymentsOutsidePeriod", { defaultValue: "Règlements hors période" })}</td>
                 <td class="numeric">${outOfRangePaidSubscribers.length}</td>
-                <td colspan="5">abonné(s) concerné(s)</td>
+                <td colspan="5">${t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                 <td class="numeric">${cell(formatAmount(totalPaidOutsideRange))}</td>
                 <td>—</td>
               </tr>
               <tr class="in-range">
-                <td colspan="4">Règlements dans la période</td>
+                <td colspan="4">${t("reports.paymentsInPeriod", { defaultValue: "Règlements dans la période" })}</td>
                 <td class="numeric">${inRangePaidSubscribers.length}</td>
-                <td colspan="5">abonné(s) concerné(s)</td>
+                <td colspan="5">${t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                 <td class="numeric">${cell(formatAmount(totalPaidInsideRange))}</td>
                 <td>—</td>
               </tr>
               <tr class="previous-cut-settlement">
-                <td colspan="4">Coupures antérieures réglées</td>
+                <td colspan="4">${t("reports.previousCutsSettled", { defaultValue: "Coupures antérieures réglées" })}</td>
                 <td class="numeric">${selectedPreviousCutSettlements.length}</td>
-                <td colspan="5">abonné(s) concerné(s)</td>
+                <td colspan="5">${t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                 <td class="numeric">${cell(formatAmount(totalPreviousCutSettlements))}</td>
                 <td>—</td>
               </tr>
@@ -3991,7 +4025,7 @@ export function Type7SubscriberReport({
     .reduce((total, [, amount]) => total + amount, 0);
   const formatPaymentRate = (paidAmount: number, creance: number) => (
     creance > 0
-      ? `${((paidAmount / creance) * 100).toLocaleString('fr-FR', {
+      ? `${((paidAmount / creance) * 100).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         })} %`
@@ -4099,14 +4133,14 @@ export function Type7SubscriberReport({
     return date || '—';
   };
   const formatAmount = (value: number) =>
-    new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(Number(value || 0))
       .replace(/[\u202F\u00A0]/g, ' ');
   const handlePrintSummary = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
-        title: 'Autorisation requise',
+      void showAlert(t("reports.allowPopups"), {
+        title: t("reports.permissionRequired", { defaultValue: "Autorisation requise" }),
         icon: 'warning',
       });
       return;
@@ -4121,11 +4155,11 @@ export function Type7SubscriberReport({
         const communeCell = index === 0
           ? `<td class="commune-name" rowspan="${communeGroup.groups.length + 1}">${cell(communeGroup.commune)}</td>`
           : '';
-        return `<tr>${communeCell}<td>${cell(group.subscriber_type)}</td><td class="numeric">${Number(group.count || 0).toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(creance))}</td><td class="numeric">${Number(group.paid_with_cut_count || 0).toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(Number(group.paid_with_cut_amount || 0)))}</td></tr>`;
+        return `<tr>${communeCell}<td>${cell(group.subscriber_type)}</td><td class="numeric">${Number(group.count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(creance))}</td><td class="numeric">${Number(group.paid_with_cut_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(Number(group.paid_with_cut_amount || 0)))}</td></tr>`;
       });
       return [
         ...typeRows,
-        `<tr class="subtotal"><td>Sous-total</td><td class="numeric">${communeSummary.count.toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(communeSummary.creance))}</td><td class="numeric">${communeSummary.paidCount.toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(communeSummary.paidAmount))}</td></tr>`,
+        `<tr class="subtotal"><td>${t("reports.subtotal", { defaultValue: "Sous-total" })}</td><td class="numeric">${communeSummary.count.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(communeSummary.creance))}</td><td class="numeric">${communeSummary.paidCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(communeSummary.paidAmount))}</td></tr>`,
       ];
     }).join('');
     const totalCreance = communeGroups.reduce(
@@ -4133,14 +4167,14 @@ export function Type7SubscriberReport({
       0
     );
     const period = startDate || endDate
-      ? `Période : ${cell(startDate ? formatDate(startDate) : '—')} au ${cell(endDate ? formatDate(endDate) : '—')}`
-      : 'Toutes les dates';
+      ? `${t("reports.periodLabel", { defaultValue: "Période :" })} ${cell(startDate ? formatDate(startDate) : '—')} ${t("reports.to", { defaultValue: "au" })} ${cell(endDate ? formatDate(endDate) : '—')}`
+      : t("reports.allDates", { defaultValue: "Toutes les dates" });
 
     printWindow.document.write(`<!doctype html>
-      <html lang="fr">
+      <html ${getReportHtmlLanguage(i18n.language)}>
         <head>
           <meta charset="utf-8">
-          <title>Bilan commercial — récapitulatif</title>
+          <title>${t("reports.commercialSummary", { defaultValue: "Bilan commercial — récapitulatif" })}</title>
           <style>
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 24px; font-size: 9px; }
             .print-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #F2F4F7; padding-bottom: 12px; margin-bottom: 14px; }
@@ -4173,19 +4207,19 @@ export function Type7SubscriberReport({
             <div class="logo-section">
               <img src="${window.location.origin}/ade.png" alt="Logo ADE">
               <div>
-                <div class="brand-name">HydroPilot</div>
-                <div class="company-name">Algérienne Des Eaux</div>
+                <div class="brand-name">${t("reports.hydropilot", { defaultValue: "HydroPilot" })}</div>
+                <div class="company-name">${t("reports.algerianWaterCompany", { defaultValue: "Algérienne Des Eaux" })}</div>
               </div>
             </div>
             <div class="title-section">
-              <h1>Répartition des Coupures &amp; Rétablissements</h1>
-              <p>${communeGroups.length} commune${communeGroups.length !== 1 ? 's' : ''}</p>
-              <p>${period} · Édité le ${new Date().toLocaleDateString('fr-FR')}</p>
+              <h1>${t("reports.cutsAndRestorations", { defaultValue: "Répartition des Coupures & Rétablissements" })}</h1>
+              <p>${t("reports.communeCount", { defaultValue: "{{count}} commune(s)", count: communeGroups.length })}</p>
+              <p>${period} · ${t("reports.editedOn", { defaultValue: "Édité le" })} ${new Date().toLocaleDateString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</p>
             </div>
           </div>
           <table>
-            <thead><tr><th>Commune</th><th>Type d’abonné</th><th class="numeric">Nbr</th><th class="numeric">Créances</th><th class="numeric">Nbr</th><th class="numeric">Règlement</th></tr></thead>
-            <tbody>${rows}<tr class="grand-total"><td colspan="2">Total général</td><td class="numeric">${Number(data?.total_subscriber_count || 0).toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(totalCreance))}</td><td class="numeric">${Number(data?.total_paid_with_cut_count || 0).toLocaleString('fr-FR')}</td><td class="numeric">${cell(formatAmount(Number(data?.total_paid_with_cut_amount || 0)))}</td></tr></tbody>
+            <thead><tr><th>${t("reports.commune", { defaultValue: "Commune" })}</th><th>${t("reports.subscriberType", { defaultValue: "Type d’abonné" })}</th><th class="numeric">${t("reports.numberShort", { defaultValue: "Nbr" })}</th><th class="numeric">${t("reports.debts", { defaultValue: "Créances" })}</th><th class="numeric">${t("reports.numberShort", { defaultValue: "Nbr" })}</th><th class="numeric">${t("reports.payment", { defaultValue: "Règlement" })}</th></tr></thead>
+            <tbody>${rows}<tr class="grand-total"><td colspan="2">${t("reports.grandTotal", { defaultValue: "Total général" })}</td><td class="numeric">${Number(data?.total_subscriber_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(totalCreance))}</td><td class="numeric">${Number(data?.total_paid_with_cut_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}</td><td class="numeric">${cell(formatAmount(Number(data?.total_paid_with_cut_amount || 0)))}</td></tr></tbody>
           </table>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -4216,7 +4250,7 @@ export function Type7SubscriberReport({
     return `${match[3]}/${match[2]}/${match[1]}`;
   };
   const formatInvoiceAmount = (value: unknown) =>
-    `${Number(value || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0DA`;
+    `${Number(value || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0DA`;
   const isInvoicePaid = (invoice: any) => {
     const paymentDate = String(invoice.DATREG || '').trim();
     return paymentDate !== '' && paymentDate !== '00000000' && paymentDate !== '19000101';
@@ -4243,32 +4277,32 @@ export function Type7SubscriberReport({
       <section className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm sm:p-5">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F2F4F7] pb-4">
           <div>
-            <h3 className="text-lg font-black text-[#101828]">Créances de l’abonné</h3>
+            <h3 className="text-lg font-black text-[#101828]">{t("reports.subscriberDebts", { defaultValue: "Créances de l’abonné" })}</h3>
             <p className="mt-1 text-sm text-[#667085]">
-              Tournée : {selectedSubscriber.tournee || '—'} · Créances impayées au {formatDate(selectedSubscriber.datfact)}
+              {t("reports.tour", { defaultValue: "Tournée" })} : {selectedSubscriber.tournee || '—'} · {t("reports.unpaidDebtsAsOf", { defaultValue: "Créances impayées au" })} {formatDate(selectedSubscriber.datfact)}
             </p>
           </div>
           <BackButton onClick={() => setSelectedSubscriber(null)} className="mb-0 shrink-0">
-            Retour au bilan
+            {t("reports.backToReport", { defaultValue: "Retour au bilan" })}
           </BackButton>
         </header>
 
         {!subscriberInvoicesLoading && !subscriberInvoicesError && (
           <div className="grid grid-cols-1 gap-3 border-b border-[#E4E7EC] pb-4 sm:grid-cols-4">
             <div>
-              <span className="block text-xs font-semibold text-[#667085]">Créances au {formatDate(selectedSubscriber.datfact)}</span>
+              <span className="block text-xs font-semibold text-[#667085]">{t("reports.debtsAsOf", { defaultValue: "Créances au" })} {formatDate(selectedSubscriber.datfact)}</span>
               <strong className="text-lg font-black tabular-nums text-[#245A83]">{formatInvoiceAmount(receivableTotal)}</strong>
             </div>
             <div>
-              <span className="block text-xs font-semibold text-[#667085]">Règlements dans la période</span>
+              <span className="block text-xs font-semibold text-[#667085]">{t("reports.paymentsInPeriod", { defaultValue: "Règlements dans la période" })}</span>
               <strong className="text-lg font-black tabular-nums text-[#245A83]">{formatInvoiceAmount(paidInPeriodTotal)}</strong>
             </div>
             <div>
-              <span className="block text-xs font-semibold text-[#667085]">Règlements hors période</span>
+              <span className="block text-xs font-semibold text-[#667085]">{t("reports.paymentsOutsidePeriod", { defaultValue: "Règlements hors période" })}</span>
               <strong className="text-lg font-black tabular-nums text-emerald-700">{formatInvoiceAmount(paidOutsidePeriodTotal)}</strong>
             </div>
             <div>
-              <span className="block text-xs font-semibold text-[#667085]">Taux de règlement</span>
+              <span className="block text-xs font-semibold text-[#667085]">{t("reports.paymentRate", { defaultValue: "Taux de règlement" })}</span>
               <strong className="text-lg font-black tabular-nums text-[#475467]">
                 {formatPaymentRate(paidInPeriodTotal + paidOutsidePeriodTotal, receivableTotal)}
               </strong>
@@ -4277,7 +4311,7 @@ export function Type7SubscriberReport({
         )}
 
         {subscriberInvoicesLoading ? (
-          <p role="status" className="py-10 text-center text-sm font-semibold text-[#667085]">Chargement des factures…</p>
+          <p role="status" className="py-10 text-center text-sm font-semibold text-[#667085]">{t("reports.loadingInvoices", { defaultValue: "Chargement des factures…" })}</p>
         ) : subscriberInvoicesError ? (
           <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{subscriberInvoicesError}</p>
         ) : (
@@ -4285,14 +4319,14 @@ export function Type7SubscriberReport({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7EC] bg-[#F9FAFB] text-xs font-black uppercase text-[#475467]">
-                  <th className="px-4 py-3">N° abonné</th>
-                  <th className="px-4 py-3">Nom / raison sociale</th>
-                  <th className="px-4 py-3">Adresse</th>
-                  <th className="px-4 py-3">Bloc</th>
-                  <th className="px-4 py-3">Ndom</th>
-                  <th className="px-4 py-3 text-right">Créance</th>
-                  <th className="px-4 py-3 text-right">Créance réglée</th>
-                  <th className="px-4 py-3">Date de règlement</th>
+                  <th className="px-4 py-3">{t("reports.subscriberNumber", { defaultValue: "N° abonné" })}</th>
+                  <th className="px-4 py-3">{t("reports.nameCompany", { defaultValue: "Nom / raison sociale" })}</th>
+                  <th className="px-4 py-3">{t("reports.address", { defaultValue: "Adresse" })}</th>
+                  <th className="px-4 py-3">{t("reports.block", { defaultValue: "Bloc" })}</th>
+                  <th className="px-4 py-3">{t("reports.ndom", { defaultValue: "Ndom" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.debt", { defaultValue: "Créance" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.settledDebt", { defaultValue: "Créance réglée" })}</th>
+                  <th className="px-4 py-3">{t("reports.paymentDate", { defaultValue: "Date de règlement" })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
@@ -4315,7 +4349,7 @@ export function Type7SubscriberReport({
                   );
                 })}
                 {sortedSubscriberInvoices.length === 0 && (
-                  <tr><td colSpan={8} className="px-4 py-8 text-center text-[#667085]">Aucune facture trouvée pour cet abonné.</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-[#667085]">{t("reports.noInvoicesForSubscriber", { defaultValue: "Aucune facture trouvée pour cet abonné." })}</td></tr>
                 )}
               </tbody>
             </table>
@@ -4329,27 +4363,27 @@ export function Type7SubscriberReport({
     <section className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-black text-[#101828]">Répartition des Coupures &amp; Rétablissements</h3>
+          <h3 className="text-xl font-black text-[#101828]">{t("reports.cutsAndRestorations", { defaultValue: "Répartition des Coupures & Rétablissements" })}</h3>
           <p className="mt-1 text-sm text-[#667085]">
-            Créance hors frais de coupure de la période, incluant les factures réglées pendant le mois de fin ou le suivant.
-            Les coupures antérieures réglées dans la période sont affichées en violet, sans être comptées dans les créances ni les coupures de la période.
+            {t("reports.debtExcludingCutFees", { defaultValue: "Créance hors frais de coupure de la période, incluant les factures réglées pendant le mois de fin ou le suivant." })}
+            {" "}{t("reports.previousCutExplanation", { defaultValue: "Les coupures antérieures réglées dans la période sont affichées en violet, sans être comptées dans les créances ni les coupures de la période." })}
           </p>
         </div>
         <button
           type="button"
           onClick={handlePrintSummary}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm font-bold text-[#344054] transition-colors hover:bg-[#F9FAFB]"
-          title="Imprimer le tableau récapitulatif"
+          title={t("reports.printSummaryTable", { defaultValue: "Imprimer le tableau récapitulatif" })}
         >
           <Printer size={15} />
-          Imprimer le tableau
+          {t("reports.printTable", { defaultValue: "Imprimer le tableau" })}
         </button>
       </header>
 
       <div className="flex flex-wrap gap-3 text-xs font-medium text-[#667085]">
         {startDate && <span>Du {formatDate(startDate)}</span>}
         {endDate && <span>Au {formatDate(endDate)}</span>}
-        {!startDate && !endDate && <span>Toutes les dates</span>}
+        {!startDate && !endDate && <span>{t("reports.allDates", { defaultValue: "Toutes les dates" })}</span>}
       </div>
 
       {groups.length > 0 || previousCutSettlements.length > 0 ? (
@@ -4358,12 +4392,12 @@ export function Type7SubscriberReport({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7EC] bg-[#F9FAFB] text-xs font-black uppercase tracking-wide text-[#475467]">
-                  <th className="px-4 py-3">Commune</th>
-                  <th className="px-4 py-3">Type d’abonné</th>
-                  <th className="px-4 py-3 text-right">Nbr</th>
-                  <th className="px-4 py-3 text-right">Créances</th>
-                  <th className="px-4 py-3 text-right">Nbr</th>
-                  <th className="px-4 py-3 text-right">Règlement</th>
+                  <th className="px-4 py-3">{t("reports.commune", { defaultValue: "Commune" })}</th>
+                  <th className="px-4 py-3">{t("reports.subscriberType", { defaultValue: "Type d’abonné" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.numberShort", { defaultValue: "Nbr" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.debts", { defaultValue: "Créances" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.numberShort", { defaultValue: "Nbr" })}</th>
+                  <th className="px-4 py-3 text-right">{t("reports.payment", { defaultValue: "Règlement" })}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
@@ -4382,7 +4416,7 @@ export function Type7SubscriberReport({
                         )}
                         <td className="px-4 py-3 text-[#475467]">{group.subscriber_type}</td>
                         <td className="px-4 py-3 text-right font-black tabular-nums text-[#245A83]">
-                          {Number(group.count || 0).toLocaleString('fr-FR')}
+                          {Number(group.count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#101828]">
                           {formatAmount(
@@ -4391,7 +4425,7 @@ export function Type7SubscriberReport({
                           )}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#101828]">
-                          {Number(group.paid_with_cut_count || 0).toLocaleString('fr-FR')}
+                          {Number(group.paid_with_cut_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#101828]">
                           {formatAmount(Number(group.paid_with_cut_amount || 0))}
@@ -4401,13 +4435,13 @@ export function Type7SubscriberReport({
                     <tr key={`subtotal-${communeGroup.commune_id}`} className="border-t-2 border-[#245A83] bg-[#EFF6FA] font-bold text-[#245A83] dark:border-sky-700 dark:bg-slate-800 dark:text-sky-200">
                       <td colSpan={2} className="px-4 py-3">Sous-total {communeGroup.commune}</td>
                       <td className="px-4 py-3 text-right tabular-nums">
-                        {communeSummary.count.toLocaleString('fr-FR')}
+                        {communeSummary.count.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {formatAmount(communeSummary.creance)}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
-                        {communeSummary.paidCount.toLocaleString('fr-FR')}
+                        {communeSummary.paidCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {formatAmount(communeSummary.paidAmount)}
@@ -4416,9 +4450,9 @@ export function Type7SubscriberReport({
                   ];
                 })}
                 <tr className="grand-total-row border-t-2 border-[#173F5B] bg-[#245A83] font-black text-white dark:border-slate-700 dark:bg-slate-950">
-                  <td className="px-4 py-3" colSpan={2}>Total général</td>
+                  <td className="px-4 py-3" colSpan={2}>{t("reports.grandTotal", { defaultValue: "Total général" })}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-white">
-                    {Number(data?.total_subscriber_count || 0).toLocaleString('fr-FR')}
+                    {Number(data?.total_subscriber_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-white">
                     {formatAmount(
@@ -4428,7 +4462,7 @@ export function Type7SubscriberReport({
                     )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-white">
-                    {Number(data?.total_paid_with_cut_count || 0).toLocaleString('fr-FR')}
+                    {Number(data?.total_paid_with_cut_count || 0).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-white">
                     {formatAmount(Number(data?.total_paid_with_cut_amount || 0))}
@@ -4444,13 +4478,13 @@ export function Type7SubscriberReport({
               onClick={handlePrintSelectedSubscribers}
               disabled={selectedSubscriberRows.length === 0}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#245A83] px-4 text-sm font-bold text-white transition-colors hover:bg-[#1F4D70] disabled:cursor-not-allowed disabled:opacity-50"
-              title={selectedSubscriberRows.length > 0 ? 'Imprimer les abonnés sélectionnés' : 'Sélectionnez au moins un abonné'}
+              title={selectedSubscriberRows.length > 0 ? t("reports.printSelectedSubscribers", { defaultValue: "Imprimer les abonnés sélectionnés" }) : t("reports.selectAtLeastOneSubscriber", { defaultValue: "Sélectionnez au moins un abonné" })}
             >
               <Printer size={15} />
-              Imprimer la sélection ({selectedSubscriberRows.length})
+              {t("reports.printSelection", { defaultValue: "Imprimer la sélection" })} ({selectedSubscriberRows.length})
             </button>
             <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold text-[#475467]">
-              Rechercher un abonné
+              {t("reports.searchSubscriber", { defaultValue: "Rechercher un abonné" })}
               <span className="relative block">
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" aria-hidden="true" />
                 <input
@@ -4460,13 +4494,13 @@ export function Type7SubscriberReport({
                     setSubscriberSearch(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Code, nom, prénom ou raison sociale"
+                  placeholder={t("reports.subscriberSearchPlaceholder", { defaultValue: "Code, nom, prénom ou raison sociale" })}
                   className="h-10 w-full rounded-lg border border-[#D0D5DD] bg-white pl-9 pr-3 text-sm font-normal text-[#101828] placeholder:text-[#98A2B3]"
                 />
               </span>
             </label>
             <label className="flex min-w-44 flex-col gap-1 text-xs font-semibold text-[#475467]">
-              Commune
+              {t("reports.commune", { defaultValue: "Commune" })}
               <select
                 value={communeFilter}
                 onChange={(event) => {
@@ -4475,12 +4509,12 @@ export function Type7SubscriberReport({
                 }}
                 className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm font-normal text-[#101828]"
               >
-                <option value="">Toutes les communes</option>
+                <option value="">{t("reports.allCommunes", { defaultValue: "Toutes les communes" })}</option>
                 {communeOptions.map((commune) => <option key={commune} value={commune}>{commune}</option>)}
               </select>
             </label>
             <label className="flex min-w-44 flex-col gap-1 text-xs font-semibold text-[#475467]">
-              Type d’abonné
+              {t("reports.subscriberType", { defaultValue: "Type d’abonné" })}
               <select
                 value={typeFilter}
                 onChange={(event) => {
@@ -4489,12 +4523,12 @@ export function Type7SubscriberReport({
                 }}
                 className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm font-normal text-[#101828]"
               >
-                <option value="">Tous les types</option>
+                <option value="">{t("reports.allSubscriberTypes", { defaultValue: "Tous les types" })}</option>
                 {typeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
             </label>
             <label className="flex min-w-44 flex-col gap-1 text-xs font-semibold text-[#475467]">
-              Tournée
+              {t("reports.tour", { defaultValue: "Tournée" })}
               <select
                 value={tourneeFilter}
                 onChange={(event) => {
@@ -4503,12 +4537,12 @@ export function Type7SubscriberReport({
                 }}
                 className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm font-normal text-[#101828]"
               >
-                <option value="">Toutes les tournées</option>
+                <option value="">{t("reports.allTours", { defaultValue: "Toutes les tournées" })}</option>
                 {tourneeOptions.map((tournee) => <option key={tournee} value={tournee}>{tournee}</option>)}
               </select>
             </label>
             <label className="flex min-w-56 flex-col gap-1 text-xs font-semibold text-[#475467]">
-              Statut de règlement
+              {t("reports.paymentStatus", { defaultValue: "Statut de règlement" })}
               <span className="flex items-center gap-2">
                 <select
                   value={paymentFilter}
@@ -4535,7 +4569,7 @@ export function Type7SubscriberReport({
                 >
                   {paymentFilterOptions.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label} ({option.count.toLocaleString('fr-FR')})
+                      {option.label} ({option.count.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")})
                     </option>
                   ))}
                 </select>
@@ -4553,7 +4587,7 @@ export function Type7SubscriberReport({
                           : 'bg-[#F2F4F7] text-[#667085]'
                   }`}
                 >
-                  {activePaymentFilter.count.toLocaleString('fr-FR')}
+                  {activePaymentFilter.count.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                 </span>
               </span>
             </label>
@@ -4573,7 +4607,7 @@ export function Type7SubscriberReport({
             </button>
             <span className="ml-auto pb-2 text-xs text-[#667085]">
               {filteredInvoices.length > 0
-                ? `${((currentPage - 1) * PAGE_SIZE + 1).toLocaleString('fr-FR')}-${Math.min(currentPage * PAGE_SIZE, filteredInvoices.length).toLocaleString('fr-FR')} sur ${filteredInvoices.length.toLocaleString('fr-FR')} facture(s)`
+                ? `${((currentPage - 1) * PAGE_SIZE + 1).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}-${Math.min(currentPage * PAGE_SIZE, filteredInvoices.length).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")} sur ${filteredInvoices.length.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")} facture(s)`
                 : '0 facture'}
             </span>
           </div>
@@ -4585,7 +4619,7 @@ export function Type7SubscriberReport({
                   <th className="w-10 px-3 py-3 text-center">
                     <input
                       type="checkbox"
-                      aria-label="Sélectionner tous les abonnés filtrés, toutes pages confondues"
+                      aria-label={t("reports.selectAllFilteredSubscribers", { defaultValue: "Sélectionner tous les abonnés filtrés, toutes pages confondues" })}
                       checked={allFilteredSubscribersSelected}
                       disabled={filteredSubscriberIds.length === 0}
                       onChange={toggleFilteredSubscribersSelection}
@@ -4593,18 +4627,18 @@ export function Type7SubscriberReport({
                     />
                   </th>
                   {sortableHeader('N°', 'order', 'right')}
-                  {sortableHeader('Commune', 'commune')}
-                  {sortableHeader('Type d’abonné', 'subscriberType')}
-                  {sortableHeader('Tournée', 'tournee')}
-                  {sortableHeader('N° abonné', 'numab')}
-                  {sortableHeader('Nom / raison sociale', 'name')}
-                  {sortableHeader('Adresse', 'address')}
-                  {sortableHeader('Bloc', 'bloc')}
-                  {sortableHeader('Ndom', 'ndom')}
-                  {sortableHeader('Créance', 'creance', 'right')}
-                  {sortableHeader('Créance réglée', 'paidAmount', 'right')}
-                  {sortableHeader('Taux réglé', 'paymentRate', 'right')}
-                  {sortableHeader('Date de règlement', 'paidDate')}
+                  {sortableHeader(t("reports.commune", { defaultValue: "Commune" }), 'commune')}
+                  {sortableHeader(t("reports.subscriberType", { defaultValue: 'Type d’abonné' }), 'subscriberType')}
+                  {sortableHeader(t("reports.tour", { defaultValue: 'Tournée' }), 'tournee')}
+                  {sortableHeader(t("reports.subscriberNumber", { defaultValue: 'N° abonné' }), 'numab')}
+                  {sortableHeader(t("reports.nameCompany", { defaultValue: "Nom / raison sociale" }), 'name')}
+                  {sortableHeader(t("reports.address", { defaultValue: "Adresse" }), 'address')}
+                  {sortableHeader(t("reports.block", { defaultValue: "Bloc" }), 'bloc')}
+                  {sortableHeader(t("reports.ndom", { defaultValue: "Ndom" }), 'ndom')}
+                  {sortableHeader(t("reports.debt", { defaultValue: 'Créance' }), 'creance', 'right')}
+                  {sortableHeader(t("reports.settledDebt", { defaultValue: 'Créance réglée' }), 'paidAmount', 'right')}
+                  {sortableHeader(t("reports.paymentRate", { defaultValue: 'Taux réglé' }), 'paymentRate', 'right')}
+                  {sortableHeader(t("reports.paymentDate", { defaultValue: 'Date de règlement' }), 'paidDate')}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
@@ -4649,7 +4683,7 @@ export function Type7SubscriberReport({
                     <td className="px-4 py-3 whitespace-nowrap text-right font-bold tabular-nums text-[#101828]">
                       {invoice.settledPreviousCut && (
                         <span className="mb-1 block text-xs font-black text-violet-700">
-                          Coupure antérieure réglée
+                          {t("reports.previousCutSettled", { defaultValue: "Coupure antérieure réglée" })}
                         </span>
                       )}
                       <span className={Number(invoice.paidAmountOutsidePeriod || 0) > 0 && Number(invoice.paidAmountInPeriod || 0) === 0 ? 'text-emerald-700' : ''}>
@@ -4657,7 +4691,7 @@ export function Type7SubscriberReport({
                       </span>
                       {Number(invoice.paidAmountOutsidePeriod || 0) > 0 && Number(invoice.paidAmountInPeriod || 0) > 0 && (
                         <span className="mt-1 block text-xs font-semibold text-emerald-700">
-                          Dont hors période : {formatAmount(invoice.paidAmountOutsidePeriod)}
+                          {t("reports.includingOutsidePeriod", { defaultValue: "Dont hors période :" })} {formatAmount(invoice.paidAmountOutsidePeriod)}
                         </span>
                       )}
                     </td>
@@ -4670,7 +4704,7 @@ export function Type7SubscriberReport({
                 {filteredInvoices.length === 0 && (
                   <tr>
                     <td colSpan={14} className="px-4 py-8 text-center text-sm text-[#667085]">
-                      Aucune facture ne correspond aux filtres sélectionnés.
+                      {t("reports.noInvoicesForFilters", { defaultValue: "Aucune facture ne correspond aux filtres sélectionnés." })}
                     </td>
                   </tr>
                 )}
@@ -4678,11 +4712,11 @@ export function Type7SubscriberReport({
               {filteredInvoices.length > 0 && (
                 <tfoot>
                   <tr className="border-t-2 border-[#D0D5DD] bg-[#F9FAFB] font-black">
-                    <td colSpan={5} className="px-4 py-3">Total général</td>
+                    <td colSpan={5} className="px-4 py-3">{t("reports.grandTotal", { defaultValue: "Total général" })}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-[#101828]">
-                      {filteredSubscriberCount.toLocaleString('fr-FR')}
+                      {filteredSubscriberCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                     </td>
-                    <td colSpan={4} className="px-4 py-3">abonné(s) coupé(s) dans la période</td>
+                    <td colSpan={4} className="px-4 py-3">{t("reports.cutSubscribersInPeriod", { defaultValue: "abonné(s) coupé(s) dans la période" })}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-right tabular-nums text-[#101828]">
                       {formatAmount(filteredCreanceTotal)}
                     </td>
@@ -4695,11 +4729,11 @@ export function Type7SubscriberReport({
                     <td className="px-4 py-3 text-right tabular-nums text-[#101828]">—</td>
                   </tr>
                   <tr className="border-t border-[#D0D5DD] bg-emerald-50 font-bold">
-                    <td colSpan={5} className="px-4 py-3 text-emerald-800">Règlements hors période</td>
+                    <td colSpan={5} className="px-4 py-3 text-emerald-800">{t("reports.paymentsOutsidePeriod", { defaultValue: "Règlements hors période" })}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-emerald-800">
-                      {outOfRangePaidSubscriberCount.toLocaleString('fr-FR')}
+                      {outOfRangePaidSubscriberCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                     </td>
-                    <td colSpan={5} className="px-4 py-3 text-emerald-800">abonné(s) concerné(s)</td>
+                    <td colSpan={5} className="px-4 py-3 text-emerald-800">{t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-right tabular-nums text-emerald-800">
                       {formatAmount(outOfRangePaidTotal)}
                     </td>
@@ -4709,11 +4743,11 @@ export function Type7SubscriberReport({
                     <td className="px-4 py-3">—</td>
                   </tr>
                   <tr className="border-t border-[#D0D5DD] bg-blue-50 font-bold">
-                    <td colSpan={5} className="px-4 py-3 text-[#245A83]">Règlements dans la période</td>
+                    <td colSpan={5} className="px-4 py-3 text-[#245A83]">{t("reports.paymentsInPeriod", { defaultValue: "Règlements dans la période" })}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-[#245A83]">
-                      {inRangePaidSubscriberCount.toLocaleString('fr-FR')}
+                      {inRangePaidSubscriberCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                     </td>
-                    <td colSpan={5} className="px-4 py-3 text-[#245A83]">abonné(s) concerné(s)</td>
+                    <td colSpan={5} className="px-4 py-3 text-[#245A83]">{t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-right tabular-nums text-[#245A83]">
                       {formatAmount(inRangePaidTotal)}
                     </td>
@@ -4724,11 +4758,11 @@ export function Type7SubscriberReport({
                   </tr>
                   {previousCutSettlementCount > 0 && (
                     <tr className="border-t-2 border-violet-200 bg-violet-50 font-black text-violet-800">
-                      <td colSpan={5} className="px-4 py-3">Coupures antérieures réglées</td>
+                      <td colSpan={5} className="px-4 py-3">{t("reports.previousCutsSettled", { defaultValue: "Coupures antérieures réglées" })}</td>
                       <td className="px-4 py-3 text-right tabular-nums">
-                        {previousCutSettlementCount.toLocaleString('fr-FR')}
+                        {previousCutSettlementCount.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                       </td>
-                      <td colSpan={5} className="px-4 py-3">abonné(s) concerné(s)</td>
+                      <td colSpan={5} className="px-4 py-3">{t("reports.affectedSubscriberCount", { defaultValue: "abonné(s) concerné(s)" })}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-right tabular-nums">
                         {formatAmount(previousCutSettlementTotal)}
                       </td>
@@ -4742,11 +4776,11 @@ export function Type7SubscriberReport({
           </div>
           {pageCount > 1 && (
             <nav
-              aria-label="Pagination du tableau des règlements"
+              aria-label={t("reports.paymentTablePagination", { defaultValue: "Pagination du tableau des règlements" })}
               className="pagination-footer border-t border-[#F2F4F7] px-2 py-4"
             >
               <span className="text-xs font-medium text-[#667085]">
-                Page {currentPage} / {pageCount} · {filteredInvoices.length.toLocaleString('fr-FR')} résultats
+                {t("reports.paginationResults", { defaultValue: "Page {{page}} / {{pages}} · {{count}} résultats", page: currentPage, pages: pageCount, count: filteredInvoices.length.toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR") })}
               </span>
               <div className="pagination-controls">
                 <button
@@ -4755,7 +4789,7 @@ export function Type7SubscriberReport({
                   disabled={currentPage === 1}
                   className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-bold text-[#475467] hover:border-[#D0D5DD] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  ← Préc.
+                  ← {t("reports.previous", { defaultValue: "Préc." })}
                 </button>
                 {Array.from({ length: Math.min(5, pageCount) }, (_, index) => {
                   let pageNumber: number;
@@ -4785,19 +4819,19 @@ export function Type7SubscriberReport({
                   disabled={currentPage === pageCount}
                   className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-bold text-[#475467] hover:border-[#D0D5DD] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Suiv. →
+                  {t("reports.next", { defaultValue: "Suiv." })} →
                 </button>
               </div>
             </nav>
           )}
           <section className="space-y-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
             <header>
-              <h4 className="text-sm font-black text-[#101828] dark:text-slate-100">Coupures, créances et règlements</h4>
+              <h4 className="text-sm font-black text-[#101828] dark:text-slate-100">{t("reports.cutsDebtsPayments", { defaultValue: "Coupures, créances et règlements" })}</h4>
               <p className="mt-1 text-xs text-[#667085] dark:text-slate-400">
-                Montants en DA et nombre d’abonnés pour la période sélectionnée.
+                {t("reports.amountsAndSubscribersInPeriod", { defaultValue: "Montants en DA et nombre d’abonnés pour la période sélectionnée." })}
               </p>
             </header>
-            <div className="h-[320px] w-full" role="img" aria-label="Graphique des créances et règlements par période">
+            <div className="h-[320px] w-full" role="img" aria-label={t("reports.debtsPaymentsChartByPeriod", { defaultValue: "Graphique des créances et règlements par période" })}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} margin={{ top: 12, right: 12, bottom: 8, left: 8 }}>
                   <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" vertical={false} />
@@ -4821,28 +4855,28 @@ export function Type7SubscriberReport({
                   />
                   <Tooltip
                     labelFormatter={(_label: unknown, payload: readonly any[]) =>
-                      `${payload?.[0]?.payload?.label || String(_label)} · Créances filtrées : ${formatAmount(chartReceivableTotal)}\u00A0DA`
+                      `${payload?.[0]?.payload?.label || String(_label)} · ${t("reports.filteredDebts", { defaultValue: "Créances filtrées" })} : ${formatAmount(chartReceivableTotal)}\u00A0DA`
                     }
                     formatter={(value: TooltipValueType | undefined, name: string | number | undefined) => [
                       name === 'Abonnés'
-                        ? `${Number(value).toLocaleString('fr-FR')} abonné(s)`
+                        ? t("reports.subscriberCount", { defaultValue: "{{count}} abonné(s)", count: Number(value).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR") })
                         : `${formatAmount(Number(value))}\u00A0DA`,
                       name ?? '',
                     ]}
                     contentStyle={{ borderRadius: 8, borderColor: '#D0D5DD', fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, cursor: 'pointer' }} />
-                  <Bar yAxisId="amount" dataKey="paidInPeriod" name="Réglées période" fill="#3B82F6" stackId="amount" maxBarSize={68}>
+                  <Bar yAxisId="amount" dataKey="paidInPeriod" name={t("reports.settledInPeriod", { defaultValue: "Réglées période" })} fill="#3B82F6" stackId="amount" maxBarSize={68}>
                     <LabelList dataKey="paidInPeriodRate" position="center" fill="#FFFFFF" fontSize={10} fontWeight={700} />
                   </Bar>
-                  <Bar yAxisId="amount" dataKey="paidOutsidePeriod" name="Hors période" fill="#059669" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]}>
+                  <Bar yAxisId="amount" dataKey="paidOutsidePeriod" name={t("reports.outsidePeriod", { defaultValue: "Hors période" })} fill="#059669" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]}>
                     <LabelList dataKey="paidOutsidePeriodRate" position="center" fill="#FFFFFF" fontSize={10} fontWeight={700} />
                   </Bar>
-                  <Bar yAxisId="amount" dataKey="remainingAmount" name="Reste à régler" fill="#B42318" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]}>
+                  <Bar yAxisId="amount" dataKey="remainingAmount" name={t("reports.remainingToPay", { defaultValue: "Reste à régler" })} fill="#B42318" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]}>
                     <LabelList dataKey="remainingRate" position="center" fill="#FFFFFF" fontSize={10} fontWeight={700} />
                   </Bar>
-                  <Bar yAxisId="amount" dataKey="previousCutAmount" name="Antérieures réglées" fill="#7C3AED" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]} />
-                  <Line yAxisId="count" type="monotone" dataKey="count" name="Abonnés" stroke="#D97706" strokeWidth={2.5} dot={{ r: 4, fill: '#D97706' }} activeDot={{ r: 6 }} />
+                  <Bar yAxisId="amount" dataKey="previousCutAmount" name={t("reports.previousSettled", { defaultValue: "Antérieures réglées" })} fill="#7C3AED" stackId="amount" maxBarSize={68} radius={[4, 4, 0, 0]} />
+                  <Line yAxisId="count" type="monotone" dataKey="count" name={t("reports.subscribers", { defaultValue: "Abonnés" })} stroke="#D97706" strokeWidth={2.5} dot={{ r: 4, fill: '#D97706' }} activeDot={{ r: 6 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -4850,7 +4884,7 @@ export function Type7SubscriberReport({
         </>
       ) : (
         <p className="rounded-xl border border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-6 text-center text-sm text-[#667085]">
-          Aucune facture de type 7 / sous-classe 0005 pour le centre et la période sélectionnés.
+          {t("reports.noType7Invoices", { defaultValue: "Aucune facture de type 7 / sous-classe 0005 pour le centre et la période sélectionnés." })}
         </p>
       )}
     </section>

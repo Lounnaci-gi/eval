@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 
 interface Props {
   secondsLeft: number;
@@ -14,6 +16,7 @@ function formatTime(s: number) {
 }
 
 export default function Countdown({ secondsLeft, totalSeconds }: Props) {
+  const { t } = useTranslation();
   const clamped = Math.max(0, Math.min(secondsLeft, totalSeconds));
   const progress = Math.max(0, Math.min(1, (totalSeconds - clamped) / totalSeconds));
 
@@ -59,7 +62,7 @@ export default function Countdown({ secondsLeft, totalSeconds }: Props) {
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
-              <p className="text-xs font-black uppercase tracking-wider text-slate-500 mb-1">Compte à rebours</p>
+              <p className="text-xs font-black uppercase tracking-wider text-slate-500 mb-1">{t("countdown.title")}</p>
               <div
                 className={`text-3xl md:text-4xl font-black ${urgent ? 'text-rose-700' : 'text-slate-800'} font-mono tracking-tighter`}
                 aria-live="polite"
@@ -78,10 +81,10 @@ export default function Countdown({ secondsLeft, totalSeconds }: Props) {
         />
       </div>
 
-      <p className="text-xs text-slate-700 text-center font-medium">Veuillez attendre avant de réessayer</p>
+      <p className="text-xs text-slate-700 text-center font-medium">{t("countdown.wait")}</p>
 
       <div className="sr-only" role="progressbar" aria-valuemin={0} aria-valuemax={totalSeconds} aria-valuenow={secondsLeft}>
-        {`Temps restant: ${formatTime(clamped)}`}
+        {t("countdown.remaining", { time: formatTime(clamped) })}
       </div>
     </div>
   );

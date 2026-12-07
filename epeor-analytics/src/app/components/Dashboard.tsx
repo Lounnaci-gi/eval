@@ -447,9 +447,9 @@ export default function Dashboard() {
       <div className="status-screen flex min-h-screen flex-col items-center justify-center p-4 sm:p-8">
         <div className="status-card flex w-full max-w-md flex-col items-center gap-6 p-6 text-center sm:p-10">
           <Ban size={48} className="text-rose-500" />
-          <h1 className="text-2xl font-black text-[#101828]">Connexion impossible</h1>
-          <p className="text-sm text-[#475467] font-medium">{stats.error}</p>
-          <p className="text-xs text-[#98A2B3]">Démarrez le backend : port 8000 (voir start.bat ou README)</p>
+          <h1 className="text-2xl font-black text-[#101828]">{t('dashboard.connectionFailed')}</h1>
+          <p className="text-sm text-[#475467] font-medium">{t('dashboard.backendUnavailable')}</p>
+          <p className="text-xs text-[#98A2B3]">{t('dashboard.startBackend')}</p>
         </div>
       </div>
     );
@@ -473,7 +473,7 @@ export default function Dashboard() {
             
             <h1 className="text-2xl font-bold tracking-tight text-[#26313A] dark:text-slate-100">HydroPilot</h1>
             <p className="mt-2 text-sm font-medium text-[#56636D] dark:text-slate-400">
-              Accédez au tableau de bord en toute sécurité.
+              {t('dashboard.loginIntro')}
             </p>
           </div>
 
@@ -498,7 +498,7 @@ export default function Dashboard() {
               {loginRemainingAttempts !== null && loginRemainingAttempts > 0 && (
                 <div className="space-y-3 pt-3 border-t border-rose-200/50 dark:border-rose-900/20">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-400">Tentatives restantes</p>
+                    <p className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-400">{t('dashboard.remainingAttemptsLabel')}</p>
                     <p className="text-lg font-black text-rose-700 dark:text-rose-400">{loginRemainingAttempts} / 3</p>
                   </div>
                   <div className="flex gap-2">
@@ -535,14 +535,14 @@ export default function Dashboard() {
 
               // Validation client anti-XSS et format pour l'identifiant
               if (!/^[a-zA-Z0-9_]{3,32}$/.test(trimmedUsername)) {
-                setLoginError("Le nom d'utilisateur doit contenir entre 3 et 32 caractères (lettres, chiffres et tirets bas uniquement).");
+                setLoginError(t('dashboard.invalidUsername'));
                 setLoginPending(false);
                 return;
               }
 
               // Validation client anti-XSS pour le mot de passe
               if (/<[a-zA-Z/]/i.test(loginPassword) || /javascript:/i.test(loginPassword)) {
-                setLoginError("Le mot de passe contient des caractères ou structures HTML non autorisés (anti-XSS).");
+                setLoginError(t('dashboard.invalidPassword'));
                 setLoginPending(false);
                 return;
               }
@@ -556,16 +556,16 @@ export default function Dashboard() {
                 });
                 if (!res.ok) {
                   const errorJson = await res.json().catch(() => null);
-                  const errorMsg = errorJson?.detail || 'Erreur inconnue';
+                  const errorMsg = errorJson?.detail || 'Unknown error';
                   
                   if (res.status === 401) {
-                    setLoginError(errorMsg);
+                    setLoginError(t('auth.loginError'));
                     const remainingMatch = String(errorMsg).match(/Tentatives restantes:\s*(\d+)/i);
                     if (remainingMatch) {
                       setLoginRemainingAttempts(Number(remainingMatch[1]));
                     }
                   } else if (res.status === 429) {
-                    setLoginError(errorMsg);
+                    setLoginError(t('dashboard.loginBlocked'));
                     const retryAfterHeader = res.headers.get('Retry-After');
                     if (retryAfterHeader) {
                       const retryAfter = Number(retryAfterHeader);
@@ -573,7 +573,8 @@ export default function Dashboard() {
                       setLoginCountdown(retryAfter);
                     }
                   } else {
-                    setLoginError(errorMsg || 'Échec de la connexion. Vérifiez le backend et réessayez.');
+                    console.error('Login request failed.', errorMsg);
+                    setLoginError(t('dashboard.loginFailure'));
                   }
                   return;
                 }
@@ -596,8 +597,9 @@ export default function Dashboard() {
                 setLoginRetryAfter(null);
                 setLoginCountdown(null);
                 setAuthChecked(true);
-            } catch {
-                setLoginError('Impossible de contacter le serveur backend.');
+            } catch (error) {
+               console.error('Unable to contact the backend during login.', error);
+               setLoginError(t('dashboard.backendUnavailable'));
               } finally {
                 setLoginPending(false);
               }
@@ -660,10 +662,10 @@ export default function Dashboard() {
               {loginPending ? (
                 <div className="spinner-premium" style={{ width: 20, height: 20 }} />
               ) : loginCountdown !== null && loginCountdown > 0 ? (
-                'Temporairement bloqué'
+                t('dashboard.loginLocked')
               ) : (
                 <>
-                  <span>Se connecter</span>
+                  <span>{t('auth.loginButton')}</span>
                 </>
               )}
             </button>
@@ -689,20 +691,17 @@ export default function Dashboard() {
             </div>
             <div>
               <h1 className="text-lg font-black tracking-tight">HydroPilot</h1>
-              <p className="text-xs text-[#667085] font-medium">Configuration du dossier de données requise</p>
+              <p className="text-xs text-[#667085] font-medium">{t('dashboard.dataPathConfigRequired')}</p>
             </div>
           </div>
         </div>
         <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
           <div className="mb-8 p-6 bg-amber-50 border border-amber-200 rounded-[2rem] text-sm text-amber-950">
-            <p className="font-black mb-1">Dossier de données introuvable ou incomplet</p>
-            <p className="font-medium text-amber-900/90">
-              {sanitizeUserFacingMessage(dataPathInfo?.diagnostic || stats?.message || stats?.error) ||
-                "Indiquez le chemin du dossier contenant les fichiers de données, puis appliquez le changement."}
-            </p>
+            <p className="font-black mb-1">{t('dashboard.dataPathMissing')}</p>
+            <p className="font-medium text-amber-900/90">{t('dashboard.dataPathInstructions')}</p>
             {dataPathInfo?.data_dir && (
               <p className="mt-3 text-xs font-mono text-amber-800/80 bg-white/60 px-3 py-2 rounded-lg border border-amber-100">
-                Chemin actuel : {dataPathInfo.data_dir}
+                {t('dashboard.currentDataPath', { path: dataPathInfo.data_dir })}
               </p>
             )}
           </div>
@@ -905,7 +904,7 @@ export default function Dashboard() {
             role="status"
             className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
           >
-            <p className="font-bold">Certaines données n’ont pas pu être chargées.</p>
+            <p className="font-bold">{t('dashboard.partialDataWarning')}</p>
             <p className="mt-1 text-xs">
               {stats.data_quality.issues.map((issue: { file: string; error?: string }) =>
                 `${issue.file}${issue.error ? ` : ${issue.error}` : ''}`
@@ -1345,25 +1344,25 @@ export default function Dashboard() {
                           <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <p className="font-bold text-[#101828]">Préparation du bilan commercial</p>
+                          <p className="font-bold text-[#101828]">{t('dashboard.commercialReportPreparing')}</p>
                           <p className="mt-1 text-xs text-[#667085]">
-                            Analyse des factures et des règlements selon les filtres sélectionnés.
+                            {t('dashboard.commercialReportPreparingDescription')}
                           </p>
                         </div>
                       </div>
                       <span className="inline-flex items-center gap-2 rounded-full border border-[#D0D5DD] px-3 py-1.5 text-xs font-semibold text-[#475467]">
                         <span className="h-2 w-2 animate-pulse rounded-full bg-[#245A83]" aria-hidden="true" />
-                        Calcul en cours
+                        {t('financialReport.calculating')}
                       </span>
                     </div>
                     <div className="overflow-x-auto" aria-hidden="true">
                       <div className="min-w-[620px]">
                         <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] gap-4 border-b border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 text-[10px] font-bold uppercase text-[#667085]">
-                          <span>Abonné</span>
-                          <span>Commune</span>
-                          <span className="text-right">Créance</span>
-                          <span className="text-right">Réglée</span>
-                          <span>Date de règlement</span>
+                          <span>{t('recoveryQueue.subscriber')}</span>
+                          <span>{t('common.commune')}</span>
+                          <span className="text-right">{t('recoveryQueue.debt')}</span>
+                          <span className="text-right">{t('dashboard.paid')}</span>
+                          <span>{t('recoveryQueue.date')}</span>
                         </div>
                         {[0, 1, 2].map((row) => (
                           <div key={row} className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] items-center gap-4 border-b border-[#F2F4F7] px-5 py-4 last:border-b-0">

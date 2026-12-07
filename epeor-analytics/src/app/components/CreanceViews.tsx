@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ChevronRight, Search, Printer, MapPin, Calendar, Database,
 } from "lucide-react";
@@ -34,11 +35,15 @@ export function CreanceDetailView({
   ventilationFilter, setVentilationFilter, onNavigateToRepartition, onNavigateToVentilation,
   onCalcDateChange, selectedSecteur = '', sectors = []
 }: any) {
+  const { t, i18n } = useTranslation();
 
   const data = creanceData;
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: { code: string; libelle: string }) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
     : null;
+  const historyPerimeter = secteurLabel
+    ? ` — ${t('financialReport.center', { name: secteurLabel })}`
+    : ` — ${t('financialReport.allUnit')}`;
   const setData = setCreanceData;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,20 +78,28 @@ export function CreanceDetailView({
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   const requestedCalcStepName =
-    calcStep || calcSteps[Math.min(calcStepIndex, calcSteps.length - 1)] || "Préparation du calcul...";
+    calcStep || calcSteps[Math.min(calcStepIndex, calcSteps.length - 1)] || t('financialReport.preparing');
   const { displayedStep: displayedCalcStep, phase: calcStepCurtain } =
     useCurtainStep(calcStepIndex, requestedCalcStepName);
+  const displayedCalcStepIndex = FINANCIAL_CALC_STEPS.indexOf(displayedCalcStep.name);
+  const calcStepStatusKeys: Record<string, string> = {
+    "Préparation du calcul...": "financialReport.preparing",
+    "Suivi du calcul interrompu.": "financialReport.trackingInterrupted",
+    "Calcul annulé.": "financialReport.cancelled",
+    "Annulation en cours...": "financialReport.cancelCalculation",
+  };
+  const translatedCalcStep = displayedCalcStepIndex >= 0
+    ? t(`financialReport.step${displayedCalcStepIndex + 1}`)
+    : calcStepStatusKeys[displayedCalcStep.name]
+      ? t(calcStepStatusKeys[displayedCalcStep.name])
+      : displayedCalcStep.name;
 
   const formatMonthFr = (m: string) => {
-    const months: Record<string, string> = {
-      '01': 'Janvier', '02': 'Février', '03': 'Mars', '04': 'Avril', '05': 'Mai', '06': 'Juin',
-      '07': 'Juillet', '08': 'Août', '09': 'Septembre', '10': 'Octobre', '11': 'Novembre', '12': 'Décembre'
-    };
-    return months[m] || m;
+    return t(`months.${Number(m)}`, { defaultValue: m });
   };
 
   const formatPeriodLabel = (start: string, end: string) => {
-    if (!start && !end) return 'Période calculée';
+    if (!start && !end) return t('financialReport.periodCalculated');
     if (start && end && start === end) {
       return `${formatMonthFr(start.slice(4, 6))} ${start.slice(0, 4)}`;
     }
@@ -94,9 +107,9 @@ export function CreanceDetailView({
       return `${formatMonthFr(start.slice(4, 6))} ${start.slice(0, 4)} → ${formatMonthFr(end.slice(4, 6))} ${end.slice(0, 4)}`;
     }
     if (end) {
-      return `Jusqu'au ${formatMonthFr(end.slice(4, 6))} ${end.slice(0, 4)}`;
+      return t('financialReport.periodUntil', { period: `${formatMonthFr(end.slice(4, 6))} ${end.slice(0, 4)}` });
     }
-    return `À partir de ${formatMonthFr(start.slice(4, 6))} ${start.slice(0, 4)}`;
+    return t('financialReport.periodFrom', { period: `${formatMonthFr(start.slice(4, 6))} ${start.slice(0, 4)}` });
   };
 
   const loadCategoryCounts = async (start = '', end = '', signal?: AbortSignal) => {
@@ -143,7 +156,7 @@ export function CreanceDetailView({
       setPeriodSubscriberTotal(Number(json.total ?? ordered.reduce((sum, category) => sum + category.value, 0)));
     } catch (error: any) {
       if (error?.name === 'AbortError') return;
-      console.error('Erreur chargement abonnés par catégorie :', error);
+      console.error('Failed to load subscriber category totals.', error);
     } finally {
       setCategoryCountsLoading(false);
     }
@@ -170,7 +183,7 @@ export function CreanceDetailView({
     setCalcTotal(0);
     setCalcStepIndex(0);
     setCalcSteps(FINANCIAL_CALC_STEPS);
-    setCalcStep("Préparation du calcul...");
+    setCalcStep(t('financialReport.preparing'));
     loadCategoryCounts(start, end, controller.signal).catch(() => {});
 
     const targetFilter = ventilationFilter || 'ALL';
@@ -193,7 +206,7 @@ export function CreanceDetailView({
       const progressStart = await progressStartResponse.json();
       const progressId = String(progressStart.progress_id || "");
       if (!progressId || !Array.isArray(progressStart.steps)) {
-        throw new Error("Réponse de suivi du calcul invalide");
+        throw new Error(t('financialReport.invalidProgress'));
       }
       setCalcSteps(progressStart.steps);
 
@@ -223,7 +236,7 @@ export function CreanceDetailView({
       })().catch((pollError: any) => {
         if (pollError?.name !== "AbortError") {
           progressPollingFailed = true;
-          console.error("Erreur de suivi du calcul financier :", pollError);
+          console.error("Financial calculation progress polling failed.", pollError);
           controller.abort();
         }
       });
@@ -251,7 +264,7 @@ export function CreanceDetailView({
       }
       const d1 = await res1.json();
       if (d1?.error) {
-        throw new Error("Le calcul des indicateurs financiers a échoué.");
+        throw new Error(t('financialReport.indicatorsFailed'));
       }
       setData(d1);
 
@@ -266,7 +279,7 @@ export function CreanceDetailView({
 
       const d2 = await res2.json();
       if (d2?.error) {
-        throw new Error("Le calcul de la ventilation des créances a échoué.");
+        throw new Error(t('financialReport.breakdownFailed'));
       }
       setVentilationData(d2);
 
@@ -275,20 +288,24 @@ export function CreanceDetailView({
       // Automatic JSON export is disabled as requested by the user (ne pas exporter de json en fin de traitement)
       if (progressPollTask) await progressPollTask;
       if (progressPollingFailed) {
-        throw new Error("Impossible de suivre l'avancement des calculs.");
+        throw new Error(t('financialReport.trackingError'));
       }
 
     } catch (error: any) {
       if (error?.name === 'AbortError') {
         if (progressPollingFailed) {
-          setCalcStep("Suivi du calcul interrompu.");
-          setError("Impossible de suivre l'avancement des calculs.");
+          setCalcStep(t('financialReport.trackingInterrupted'));
+          setError(t('financialReport.trackingError'));
         } else {
-          setCalcStep("Calcul annulé.");
-          setError("Calcul annulé par l'utilisateur.");
+          setCalcStep(t('financialReport.cancelled'));
+          setError(t('financialReport.cancelledByUser'));
         }
       } else {
-        setError(error instanceof Error ? error.message : "Erreur de connexion au serveur.");
+        console.error('Failed to calculate financial indicators.', error);
+        const status = error instanceof Error ? error.message.match(/^HTTP (\d+)$/)?.[1] : undefined;
+        setError(status
+          ? t('financialReport.httpError', { status })
+          : t('financialReport.connectionFailure'));
       }
     } finally {
       progressPollController?.abort();
@@ -445,7 +462,7 @@ export function CreanceDetailView({
 
   const handlePrintAllCharts = () => {
     if (!data?.history || data.history.length === 0) {
-      void showAlert("Aucune donnée historique disponible. Veuillez d'abord lancer un calcul.", { icon: "warning" });
+      void showAlert(t('financialReport.noHistoryBeforeCalculation'), { icon: "warning" });
       return;
     }
 
@@ -510,9 +527,9 @@ export function CreanceDetailView({
           <div style="font-family:Manrope,sans-serif;font-size:10px;font-weight:900;color:#101828;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
             <span>${title}</span>
             <span style="display:flex;gap:8px;font-size:8px;font-weight:700;color:#667085;align-items:center;">
-              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:2px;background:#245A83;border-radius:2px;"></span>Eau</span>
-              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:2px;background:${colorPrest};border-radius:2px;"></span>Prestations</span>
-              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #10B981;"></span>Total</span>
+              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:2px;background:#245A83;border-radius:2px;"></span>${t('financialReport.water')}</span>
+              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:2px;background:${colorPrest};border-radius:2px;"></span>${t('financialReport.services')}</span>
+              <span style="display:flex;align-items:center;gap:2px;"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #10B981;"></span>${t('financialReport.total')}</span>
             </span>
           </div>
           <svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible;display:block;">
@@ -559,7 +576,7 @@ export function CreanceDetailView({
 
       const y90 = yOf(90).toFixed(1);
       const refLine = `<line x1="${PAD.left}" y1="${y90}" x2="${W - PAD.right}" y2="${y90}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="${W - PAD.right + 4}" y="${Number(y90) + 4}" font-size="9" fill="#F59E0B" font-weight="700" font-family="Inter,sans-serif">Seuil 90%</text>`;
+        <text x="${W - PAD.right + 4}" y="${Number(y90) + 4}" font-size="9" fill="#F59E0B" font-weight="700" font-family="Inter,sans-serif">${t('financialReport.threshold90')}</text>`;
 
       const yTicksSvg = Array.from({ length: 6 }, (_, i) => {
         const v = (maxV / 5) * i;
@@ -576,10 +593,10 @@ export function CreanceDetailView({
 
       return `<div style="background:#fff;border:1px solid #E4E7EC;border-radius:10px;padding:16px 18px 12px;">
           <div style="font-family:Manrope,sans-serif;font-size:12px;font-weight:900;color:#101828;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
-            <span>Taux Objectif Atteint (%)</span>
+            <span>${t('financialReport.objectiveRate')}</span>
             <span style="display:flex;align-items:center;gap:10px;font-size:9px;font-weight:700;color:#F59E0B;">
-              <span style="display:inline-block;width:20px;height:2.5px;background:#F59E0B;border-radius:2px;"></span>Taux Objectif &nbsp;
-              <span style="display:inline-block;width:20px;height:0;border-top:2px dashed #F59E0B;"></span>Seuil 90%
+              <span style="display:inline-block;width:20px;height:2.5px;background:#F59E0B;border-radius:2px;"></span>${t('financialReport.targetRate')} &nbsp;
+              <span style="display:inline-block;width:20px;height:0;border-top:2px dashed #F59E0B;"></span>${t('financialReport.threshold90')}
             </span>
           </div>
           <svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible;display:block;">
@@ -623,23 +640,23 @@ export function CreanceDetailView({
       }).join('');
       return `<table style="width:100%;border-collapse:collapse;font-family:Manrope,sans-serif;font-size:10px;">
         <thead><tr style="background:#F2F4F7;">
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:left;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">Période</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">CA Eau</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">CA Prestation</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">CA Total</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">CA Recouvré</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">Encaissement</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">Créance</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">Taux Recov.</th>
-          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">Objectif atteint</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:left;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.period')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.waterRevenue')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.serviceRevenue')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.totalRevenue')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.recoveredRevenue')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.collection')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.debt')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.recoveryRate')}</th>
+          <th style="padding:5px 8px;border:1px solid #E4E7EC;text-align:right;font-size:9px;font-weight:700;color:#667085;text-transform:uppercase;white-space:nowrap;">${t('financialReport.objectiveReached')}</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>`;
     };
 
-    const centreSuffix = secteurLabel ? ` — centre ${secteurLabel}` : '';
+    const centreSuffix = historyPerimeter;
     const periodLabel = histType === 'monthly_12'
-      ? `12 derniers mois (arrêtés au ${lastVentDate ? lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1') : '...'})${centreSuffix}`
+      ? `${t('financialReport.last12Months')} (${lastVentDate ? lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1') : '...'})${centreSuffix}`
       : histType === 'years'
         ? `${histStartYear} → ${histEndYear}${centreSuffix}`
         : `${formatMonthFr(histStartMonth)} ${histStartYear} → ${formatMonthFr(histEndMonth)} ${histEndYear}${centreSuffix}`;
@@ -648,10 +665,10 @@ export function CreanceDetailView({
     const dateStr = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}`;
     const origin = window.location.origin;
 
-    const chartCA      = buildSvgChart("Chiffre d'Affaires", '#F59E0B', 'ca_eau', 'ca_prest', 'ca_total');
-    const chartCreance = buildSvgChart("Créances", '#E11D48', 'creance_eau', 'creance_prest', 'creance_total');
-    const chartEnc     = buildSvgChart("Encaissements", '#10B981', 'encaissement_eau', 'encaissement_prest', 'encaissement_total');
-    const chartCARec   = buildSvgChart("CA Recouvré", '#8B5CF6', 'ca_recouvre_eau', 'ca_recouvre_prest', 'ca_recouvre_total');
+    const chartCA      = buildSvgChart(t('financialReport.chartRevenue'), '#F59E0B', 'ca_eau', 'ca_prest', 'ca_total');
+    const chartCreance = buildSvgChart(t('financialReport.chartDebts'), '#E11D48', 'creance_eau', 'creance_prest', 'creance_total');
+    const chartEnc     = buildSvgChart(t('financialReport.chartCollections'), '#10B981', 'encaissement_eau', 'encaissement_prest', 'encaissement_total');
+    const chartCARec   = buildSvgChart(t('financialReport.chartRecoveredRevenue'), '#8B5CF6', 'ca_recouvre_eau', 'ca_recouvre_prest', 'ca_recouvre_total');
     const chartTaux    = buildSvgTauxObjectifChart();
     const tableHtml    = buildTableHtml();
 
@@ -661,13 +678,13 @@ export function CreanceDetailView({
           <img src="${origin}/ade.png" style="height:42px;width:auto;object-fit:contain;">
           <div>
             <div style="font-family:Manrope,sans-serif;font-size:13px;font-weight:900;color:#101828;">${pageTitle}</div>
-            <div style="font-family:Manrope,sans-serif;font-size:9px;font-weight:600;color:#667085;margin-top:3px;">Période : ${periodLabel}</div>
-            ${secteurLabel ? `<div style="display:inline-block;margin-top:5px;padding:2px 10px;background:#EBF5FF;border:1px solid #BFDBFE;border-radius:20px;font-family:Manrope,sans-serif;font-size:9px;font-weight:800;color:#1D4ED8;letter-spacing:0.02em;">&#128205; Secteur : ${secteurLabel}</div>` : ''}
+            <div style="font-family:Manrope,sans-serif;font-size:9px;font-weight:600;color:#667085;margin-top:3px;">${t('financialReport.periodLabel', { period: periodLabel })}</div>
+            ${secteurLabel ? `<div style="display:inline-block;margin-top:5px;padding:2px 10px;background:#EBF5FF;border:1px solid #BFDBFE;border-radius:20px;font-family:Manrope,sans-serif;font-size:9px;font-weight:800;color:#1D4ED8;letter-spacing:0.02em;">&#128205; ${t('financialReport.centerLabel', { center: secteurLabel })}</div>` : ''}
           </div>
         </div>
         <div style="text-align:right;font-family:Manrope,sans-serif;font-size:8.5px;color:#98A2B3;font-weight:600;line-height:1.7;">
           <div>Édité le : ${dateStr}</div>
-          <div>Unité : 26 — MEDEA &nbsp;|&nbsp; HydroPilot</div>
+          <div>${t('financialReport.unit')} : 26 — MEDEA &nbsp;|&nbsp; HydroPilot</div>
         </div>
       </div>`;
 
@@ -688,7 +705,7 @@ export function CreanceDetailView({
 </head>
 <body>
   <div class="print-page">
-    ${mkHeader('Analyse Rétrospective des Indicateurs Financiers')}
+    ${mkHeader(t('financialReport.overallTitle'))}
     <div class="charts-grid">
       ${chartCA}
       ${chartCreance}
@@ -697,11 +714,11 @@ export function CreanceDetailView({
     </div>
   </div>
   <div class="print-page">
-    ${mkHeader('Courbe Taux Objectif Atteint')}
+    ${mkHeader(t('financialReport.targetCurve'))}
     ${chartTaux}
   </div>
   <div class="print-page">
-    ${mkHeader('Tableau Détaillé des Indicateurs')}
+    ${mkHeader(t('financialReport.indicatorTable'))}
     ${tableHtml}
   </div>
 </body>
@@ -716,17 +733,17 @@ export function CreanceDetailView({
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-5">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
             <div className="min-w-0 flex-1 space-y-2 sm:min-w-[10rem] sm:flex-none">
-              <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">Année</label>
+              <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">{t('financialReport.year')}</label>
               <div className="flex items-center gap-2">
                 <input
                   list="years-list"
                   value={filterYear}
                   onChange={(e) => setFilterYear(e.target.value)}
-                  placeholder="Entrez une année ou choisissez"
+                  placeholder={t('financialReport.year')}
                   className="block w-full min-w-0 sm:w-32 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl px-4 py-2.5 text-sm sm:text-xs font-bold text-[#101828] outline-none hover:border-[#D0D5DD] transition-all"
                 />
                 <datalist id="years-list">
-                  <option value="all">Toutes</option>
+                  <option value="all">{t('financialReport.all')}</option>
                   {Array.from({ length: 30 }, (_, i) => (new Date().getFullYear() - i).toString()).map(year => (
                     <option key={year} value={year} />
                   ))}
@@ -739,24 +756,21 @@ export function CreanceDetailView({
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 sm:min-w-[14rem] sm:flex-none">
-              <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">Période</label>
+              <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">{t('financialReport.period')}</label>
               <select
                 value={filterPeriod}
                 onChange={(e) => setFilterPeriod(e.target.value)}
                 className="block w-full min-w-0 sm:w-56 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl px-4 py-2.5 text-sm sm:text-xs font-bold text-[#101828] outline-none hover:border-[#D0D5DD] transition-all"
               >
-                <option value="all">Année {filterYear === 'all' ? 'complète' : filterYear}</option>
-                <optgroup label="Trimestres">
-                  <option value="q1">1er Trim {filterYear !== 'all' ? filterYear : ''} </option>
-                  <option value="q2">2ème Trim {filterYear !== 'all' ? filterYear : ''}</option>
-                  <option value="q3">3ème Trim {filterYear !== 'all' ? filterYear : ''}</option>
-                  <option value="q4">4ème Trim {filterYear !== 'all' ? filterYear : ''}</option>
+                <option value="all">{t('financialReport.allYear', { year: filterYear === 'all' ? '' : filterYear })}</option>
+                <optgroup label={t('financialReport.quarters')}>
+                  <option value="q1">{t('financialReport.firstQuarter', { year: filterYear !== 'all' ? filterYear : '' })}</option>
+                  <option value="q2">{t('financialReport.secondQuarter', { year: filterYear !== 'all' ? filterYear : '' })}</option>
+                  <option value="q3">{t('financialReport.thirdQuarter', { year: filterYear !== 'all' ? filterYear : '' })}</option>
+                  <option value="q4">{t('financialReport.fourthQuarter', { year: filterYear !== 'all' ? filterYear : '' })}</option>
                 </optgroup>
-                <optgroup label="Mois">
-                  {[
-                    "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-                    "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
-                  ].map((month, idx) => (
+                <optgroup label={t('financialReport.months')}>
+                  {Array.from({ length: 12 }, (_, idx) => t(`months.${idx + 1}`)).map((month, idx) => (
                     <option key={idx} value={(idx + 1).toString().padStart(2, '0')}>
                       {month} {filterYear !== 'all' ? filterYear : ''}
                     </option>
@@ -770,22 +784,22 @@ export function CreanceDetailView({
               className="inline-flex min-h-11 items-center justify-center gap-2 px-6 py-2.5 bg-brand-600 text-white rounded-xl text-sm sm:text-xs font-black shadow-lg shadow-brand-100 hover:bg-brand-700 transition-all"
             >
               <Search size={14} />
-              Calculer
+              {t('financialReport.calculated')}
             </button>
 
           </div>
 
           <div className="min-w-0 space-y-2">
-            <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">Période</label>
+            <label className="text-[11px] font-bold text-[#98A2B3] uppercase px-1">{t('financialReport.period')}</label>
             <div className="flex flex-wrap items-end gap-3 p-3 sm:p-4 bg-[#F9FAFB] rounded-2xl border border-[#F2F4F7] border-dashed shadow-sm">
               <FrenchDateInput
-                label="Du"
+                label={t('financialReport.from')}
                 value={dateRange.start}
                 onChange={(val: string) => setDateRange({ ...dateRange, start: val })}
                 className="block w-full min-w-0 sm:w-32 bg-white border border-[#E4E7EC] rounded-xl px-3 py-2.5 text-sm sm:text-xs font-bold text-[#101828] focus:ring-2 focus:ring-brand-500 outline-none shadow-sm"
               />
               <FrenchDateInput
-                label="Au"
+                label={t('financialReport.to')}
                 value={dateRange.end}
                 onChange={(val: string) => setDateRange({ ...dateRange, end: val })}
                 className="block w-full min-w-0 sm:w-32 bg-white border border-[#E4E7EC] rounded-xl px-3 py-2.5 text-sm sm:text-xs font-bold text-[#101828] focus:ring-2 focus:ring-brand-500 outline-none shadow-sm"
@@ -794,7 +808,7 @@ export function CreanceDetailView({
                 <button
                   onClick={handleCustomFilter}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center p-3 bg-white border border-[#E4E7EC] rounded-xl text-brand-600 hover:bg-brand-50 shadow-sm hover:shadow-md transition-all"
-                  aria-label="Appliquer la période sélectionnée"
+                  aria-label={t('financialReport.applyPeriod')}
                 >
                   <Search size={14} />
                 </button>
@@ -815,18 +829,18 @@ export function CreanceDetailView({
 
           <div className="text-center w-full max-w-md space-y-6">
             <div>
-              <p className="font-black text-[#101828] text-2xl tracking-tight">Analyse Financière en cours…</p>
+              <p className="font-black text-[#101828] text-2xl tracking-tight">{t('financialReport.calculating')}</p>
             </div>
 
             <div className="space-y-2">
               <div
                 className="w-full bg-[#F2F4F7] rounded-full h-2 overflow-hidden p-0.5"
                 role="progressbar"
-                aria-label="Calcul des analyses financières"
+                aria-label={t('financialReport.calculationLabel')}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(calcProgress)}
-                aria-valuetext={`${calcStep} — ${Math.round(calcProgress)} % de l'étape`}
+                aria-valuetext={`${translatedCalcStep} — ${t('financialReport.progressValue', { percent: Math.round(calcProgress) })}`}
               >
                 <div
                   className="h-full bg-brand-600 rounded-full shadow-sm shadow-brand-200 transition-[width] duration-200"
@@ -838,10 +852,10 @@ export function CreanceDetailView({
             <div
               className="rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4 text-left"
               role="group"
-              aria-label="Progression du calcul financier"
+              aria-label={t('financialReport.calculationProgress')}
             >
               <div className="mb-2 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.18em] text-brand-600">
-                <span>Étape en cours</span>
+                <span>{t('financialReport.currentStep')}</span>
                 <span>{Math.min(displayedCalcStep.index + 1, calcSteps.length)} / {calcSteps.length}</span>
               </div>
               <p
@@ -849,8 +863,13 @@ export function CreanceDetailView({
                 role="status"
                 aria-live="polite"
               >
-                <span className="sr-only">Étape {Math.min(displayedCalcStep.index + 1, calcSteps.length)} sur {calcSteps.length} : </span>
-                {displayedCalcStep.name}
+                <span className="sr-only">
+                  {t('financialReport.stepProgress', {
+                    current: Math.min(displayedCalcStep.index + 1, calcSteps.length),
+                    total: calcSteps.length,
+                  })}{' '}
+                </span>
+                {translatedCalcStep}
               </p>
               <p className="mt-2 text-xs font-semibold tabular-nums text-[#667085]">
                 {calcTotal > 0 && `${calcProcessed.toLocaleString("fr-FR")} / ${calcTotal.toLocaleString("fr-FR")} — `}
@@ -863,11 +882,11 @@ export function CreanceDetailView({
               onClick={() => {
                 abortControllerRef.current?.abort();
                 progressPollControllerRef.current?.abort();
-                setCalcStep("Annulation en cours...");
+                setCalcStep(t('financialReport.cancelCalculation'));
               }}
               className="px-6 py-2 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-bold text-xs uppercase tracking-widest hover:bg-rose-100 transition-colors"
             >
-              Annuler le calcul
+              {t('financialReport.cancel')}
             </button>
           </div>
         </div>
@@ -883,8 +902,8 @@ export function CreanceDetailView({
             <Search className="text-brand-500" size={32} />
           </div>
           <div>
-            <p className="text-lg font-black text-[#101828]">Prêt pour l'analyse</p>
-            <p className="text-sm text-[#667085] mt-1 max-w-md">Sélectionnez une année et une période ci-dessus, puis cliquez sur le bouton <span className="text-brand-600 font-bold text-xs uppercase">Calculer</span> pour traiter les données de facturation.</p>
+            <p className="text-lg font-black text-[#101828]">{t('financialReport.ready')}</p>
+            <p className="text-sm text-[#667085] mt-1 max-w-md">{t('financialReport.readyHint')}</p>
           </div>
         </div>
       )}
@@ -898,12 +917,12 @@ export function CreanceDetailView({
                   <Database size={14} className="text-white" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-black text-blue-800 uppercase tracking-[0.15em]">Analyse Instantanée</p>
-                  <p className="text-[11px] font-bold text-blue-600/80">Données récupérées depuis l'archive locale (Calculée le {data.date_calcul})</p>
+                  <p className="text-[10px] font-black text-blue-800 uppercase tracking-[0.15em]">{t('financialReport.instantAnalysis')}</p>
+                  <p className="text-[11px] font-bold text-blue-600/80">{t('financialReport.generatedFromArchive', { date: data.date_calcul })}</p>
                 </div>
               </div>
               <div className="hidden md:block">
-                <span className="text-[9px] font-black text-blue-400 uppercase border border-blue-200 px-2 py-1 rounded-md bg-white">Mode Cache Activé</span>
+                <span className="text-[9px] font-black text-blue-400 uppercase border border-blue-200 px-2 py-1 rounded-md bg-white">{t('financialReport.cacheEnabled')}</span>
               </div>
             </div>
           )}
@@ -918,33 +937,33 @@ export function CreanceDetailView({
               const tauxObjectifAtteint = objectifBase > 0 ? ((encaissement / objectifBase) * 100).toFixed(2) : "0.00";
 
               return [
-                { label: "CA Eau", value: fmt(data.total_ca_eau), color: "bg-blue-50 text-blue-600", dot: "bg-blue-500" },
-                { label: "CA Prestation", value: fmt(data.total_ca_prestation), color: "bg-cyan-50 text-cyan-600", dot: "bg-cyan-500" },
-                { label: "CA Total", value: fmt(data.total_ca), color: "bg-brand-50 text-brand-600", dot: "bg-brand-500" },
-                { label: "CA Recouvré", value: fmt(data.total_ca_recouvre || 0), color: "bg-teal-50 text-teal-600", dot: "bg-teal-500" },
-                { label: "Encaissement", value: fmt(data.total_recouvre), color: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-500" },
-                { label: "Créance", value: fmt(data.total_creance), color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
-                { label: "Créance résilié", value: fmt(data.total_creance_resilie || 0), color: "bg-red-50 text-red-700", dot: "bg-red-700" },
-                { label: "Objectif atteint", value: `${tauxObjectifAtteint}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
-                { label: "Taux Recov.", value: `${data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100).toFixed(2) : "0.00"}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
+                { key: "waterRevenueGross", value: fmt(data.total_ca_eau), color: "bg-blue-50 text-blue-600", dot: "bg-blue-500" },
+                { key: "serviceRevenueGross", value: fmt(data.total_ca_prestation), color: "bg-cyan-50 text-cyan-600", dot: "bg-cyan-500" },
+                { key: "totalRevenueGross", value: fmt(data.total_ca), color: "bg-brand-50 text-brand-600", dot: "bg-brand-500" },
+                { key: "recoveredRevenue", value: fmt(data.total_ca_recouvre || 0), color: "bg-teal-50 text-teal-600", dot: "bg-teal-500" },
+                { key: "collection", value: fmt(data.total_recouvre), color: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-500" },
+                { key: "debt", value: fmt(data.total_creance), color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
+                { key: "recoveredDebt", value: fmt(data.total_creance_resilie || 0), color: "bg-red-50 text-red-700", dot: "bg-red-700" },
+                { key: "objectiveReached", value: `${tauxObjectifAtteint}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
+                { key: "recoveryRate", value: `${data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100).toFixed(2) : "0.00"}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
               ];
             })().map((kpi, i) => {
-              const isClickable = ["CA Eau", "CA Prestation", "CA Total"].includes(kpi.label);
+              const isClickable = ["waterRevenueGross", "serviceRevenueGross", "totalRevenueGross"].includes(kpi.key);
               return (
                 <div
                   key={i}
                   onClick={() => {
                     if (isClickable) {
-                      if (kpi.label === "CA Eau") onNavigateToRepartition('EAU');
-                      else if (kpi.label === "CA Prestation") onNavigateToRepartition('PRESTATIONS');
-                      else if (kpi.label === "CA Total") onNavigateToRepartition('ALL');
+                      if (kpi.key === "waterRevenueGross") onNavigateToRepartition('EAU');
+                      else if (kpi.key === "serviceRevenueGross") onNavigateToRepartition('PRESTATIONS');
+                      else if (kpi.key === "totalRevenueGross") onNavigateToRepartition('ALL');
                     }
                   }}
                   className={`@container h-full min-w-0 bg-white border border-[#E4E7EC] rounded-2xl sm:rounded-[2rem] p-3 sm:p-4 lg:p-5 shadow-sm hover:shadow-md transition-all ${isClickable ? "cursor-pointer hover:border-brand-300 hover:bg-brand-50/20" : ""}`}
                 >
                   <div className="mb-2 flex min-w-0 items-center gap-2">
                     <div className={`w-2 h-2 shrink-0 rounded-full ${kpi.dot}`}></div>
-                    <p className="min-w-0 text-[clamp(0.6875rem,3.8cqi,0.75rem)] font-black leading-tight text-[#667085] uppercase tracking-[0.04em]">{kpi.label}</p>
+                    <p className="min-w-0 text-[clamp(0.6875rem,3.8cqi,0.75rem)] font-black leading-tight text-[#667085] uppercase tracking-[0.04em]">{t(`financialReport.${kpi.key}`)}</p>
                   </div>
                   <p className={`min-w-0 whitespace-nowrap text-[clamp(0.75rem,7cqi,1.2rem)] font-black leading-snug tabular-nums ${kpi.color.split(' ')[1]}`}>{kpi.value}</p>
                 </div>
@@ -955,19 +974,20 @@ export function CreanceDetailView({
           {ventilationData.length > 0 && lastVentDate && (
             <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest mb-1">Ventilation disponible</p>
+                <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest mb-1">{t('financialReport.breakdownAvailable')}</p>
                 <p className="text-sm font-bold text-[#101828]">
-                  Détail ventilation des créances arrêtées au{' '}
-                  {lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1')}
+                  {t('financialReport.issuedDebtDetail', {
+                    date: lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1'),
+                  })}
                 </p>
-                <p className="text-xs text-[#667085] mt-1">{ventilationData.length} lignes · export Excel / PDF</p>
+                <p className="text-xs text-[#667085] mt-1">{t('financialReport.linesExport', { count: ventilationData.length })}</p>
               </div>
               <button
                 type="button"
                 onClick={onNavigateToVentilation}
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-600 text-white rounded-xl text-xs font-black hover:bg-brand-700 transition-all shadow-sm self-start md:self-center"
               >
-                Voir la ventilation détaillée
+                {t('financialReport.viewDetailedBreakdown')}
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -977,15 +997,15 @@ export function CreanceDetailView({
             <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] p-6 mt-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">Abonnés par catégorie</p>
-                  <p className="text-sm text-[#667085] mt-1">Période : {categoryCountsPeriod}</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">{t('financialReport.subscribersByCategory')}</p>
+                  <p className="text-sm text-[#667085] mt-1">{t('financialReport.categoryPeriod', { period: categoryCountsPeriod })}</p>
                   {periodSubscriberTotal !== null && (
-                    <p className="text-sm text-[#101828] font-black mt-1">Abonnés période : {periodSubscriberTotal.toLocaleString('fr-FR')}</p>
+                    <p className="text-sm text-[#101828] font-black mt-1">{t('financialReport.subscribersPeriodCount', { count: periodSubscriberTotal.toLocaleString(i18n.language) })}</p>
                   )}
                 </div>
                 {categoryCountsLoading && (
                   <div className="inline-flex items-center gap-2 rounded-full bg-[#F9FAFB] px-4 py-2 text-xs font-black text-[#667085] border border-[#E4E7EC]">
-                    <div className="w-2.5 h-2.5 rounded-full bg-brand-600 animate-pulse" /> Chargement des totaux
+                    <div className="w-2.5 h-2.5 rounded-full bg-brand-600 animate-pulse" /> {t('financialReport.loadingTotals')}
                   </div>
                 )}
               </div>
@@ -1049,18 +1069,18 @@ export function CreanceDetailView({
                     </span>
                     <span className="text-xl font-black text-[#98A2B3]">%</span>
                   </div>
-                  <p className="text-[10px] font-black text-[#98A2B3] uppercase tracking-[0.2em] mt-1">Recouvrement</p>
+                  <p className="text-[10px] font-black text-[#98A2B3] uppercase tracking-[0.2em] mt-1">{t('financialReport.recovery')}</p>
                 </div>
               </div>
 
               <div className="flex-1 w-full space-y-5">
                 <div className="flex justify-between items-start">
                   <div>
-                    <h4 className="text-xl font-black tracking-tight text-[#101828]">Performance du Recouvrement</h4>
-                    <p className="text-xs text-[#667085] mt-0.5 font-medium">Analyse comparative entre les factures émises et les encaissements réels.</p>
+                    <h4 className="text-xl font-black tracking-tight text-[#101828]">{t('financialReport.recoveryPerformance')}</h4>
+                    <p className="text-xs text-[#667085] mt-0.5 font-medium">{t('financialReport.recoveryDescription')}</p>
                   </div>
                   <div className={`px-4 py-2 rounded-2xl border font-black text-xs uppercase tracking-widest ${recoveryRate >= 90 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
-                    {recoveryRate >= 90 ? 'Objectif Atteint' : 'Sous Objectif (90%)'}
+                    {t(recoveryRate >= 90 ? 'financialReport.targetMet' : 'financialReport.belowTarget')}
                   </div>
                 </div>
 
@@ -1068,12 +1088,14 @@ export function CreanceDetailView({
                   {lastVentDate && (
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-50 rounded-full border border-brand-100 text-xs font-bold text-brand-600">
                       <Calendar size={12} />
-                      <span>Arrêtée au {lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1')}</span>
+                      <span>{t('financialReport.stoppedOn', {
+                        date: lastVentDate.replace(/(\d{4})(\d{2})(\d{2})/, '$3/$2/$1').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1'),
+                      })}</span>
                     </div>
                   )}
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-50 rounded-full border border-slate-100 text-xs font-bold text-slate-600">
                     <MapPin size={12} />
-                    <span>{secteurLabel ? `Centre ${secteurLabel}` : 'Toute l\'unité'}</span>
+                    <span>{secteurLabel ? t('financialReport.centerName', { name: secteurLabel }) : t('financialReport.wholeUnit')}</span>
                   </div>
                 </div>
 
@@ -1081,35 +1103,35 @@ export function CreanceDetailView({
                   <div className="p-4 bg-[#F9FAFB] rounded-[2rem] border border-[#F2F4F7] group hover:border-brand-200 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-brand-500"></div>
-                      <p className="text-[10px] font-black text-[#98A2B3] uppercase tracking-widest">CA Total Émis</p>
+                      <p className="text-[10px] font-black text-[#98A2B3] uppercase tracking-widest">{t('financialReport.totalIssued')}</p>
                     </div>
                     <p className="text-lg font-black text-[#101828] font-mono tracking-tighter">{fmt(data.total_ca)}</p>
                   </div>
                   <div className="p-4 bg-teal-50/50 rounded-[2rem] border border-teal-100 group hover:border-teal-200 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-teal-500"></div>
-                      <p className="text-[10px] font-black text-teal-600 uppercase tracking-widest">CA Recouvré</p>
+                      <p className="text-[10px] font-black text-teal-600 uppercase tracking-widest">{t('financialReport.recovered')}</p>
                     </div>
                     <p className="text-lg font-black text-teal-700 font-mono tracking-tighter">{fmt(data.total_ca_recouvre || 0)}</p>
                   </div>
                   <div className="p-4 bg-emerald-50/50 rounded-[2rem] border border-emerald-100 group hover:border-emerald-200 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
-                      <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Encaissement Réel</p>
+                      <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">{t('financialReport.realCollection')}</p>
                     </div>
                     <p className="text-lg font-black text-emerald-700 font-mono tracking-tighter">{fmt(data.total_recouvre)}</p>
                   </div>
                   <div className="p-4 bg-rose-50/50 rounded-[2rem] border border-rose-100 group hover:border-rose-200 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
-                      <p className="text-[10px] font-black text-rose-600 uppercase tracking-widest">Créance Restante</p>
+                      <p className="text-[10px] font-black text-rose-600 uppercase tracking-widest">{t('financialReport.remainingDebt')}</p>
                     </div>
                     <p className="text-lg font-black text-rose-700 font-mono tracking-tighter">{fmt(data.total_creance)}</p>
                   </div>
                   <div className="p-4 bg-red-50/50 rounded-[2rem] border border-red-100 group hover:border-red-200 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-red-600"></div>
-                      <p className="text-[10px] font-black text-red-600 uppercase tracking-widest">Créance Résilié</p>
+                      <p className="text-[10px] font-black text-red-600 uppercase tracking-widest">{t('financialReport.resignedDebt')}</p>
                     </div>
                     <p className="text-lg font-black text-red-700 font-mono tracking-tighter">{fmt(data.total_creance_resilie || 0)}</p>
                   </div>
@@ -1117,8 +1139,8 @@ export function CreanceDetailView({
 
                 <div className="space-y-2">
                   <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">
-                    <span>Niveau de Progression</span>
-                    <span className="text-emerald-600">Seuil de performance : 90%</span>
+                    <span>{t('financialReport.progressLevel')}</span>
+                    <span className="text-emerald-600">{t('financialReport.performanceThreshold')}</span>
                   </div>
                   <div className="w-full bg-[#F2F4F7] rounded-full h-3 overflow-hidden p-0.5">
                     <div
@@ -1136,27 +1158,36 @@ export function CreanceDetailView({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
               <div className="min-w-0">
                 <h4 className="text-base sm:text-xl font-black tracking-tight text-[#101828]">
-                  {histType === 'monthly_12' ? "Analyse Rétrospective des 12 Derniers Mois" : 
-                   histType === 'years' ? `Analyse Rétrospective (${histStartYear} → ${histEndYear})` : 
-                   histType === 'days' ? `Analyse Rétrospective du ${histStartDate.split('-').reverse().join('/')} au ${histEndDate.split('-').reverse().join('/')}` :
-                   `Analyse Rétrospective (${formatMonthFr(histStartMonth)} ${histStartYear} → ${formatMonthFr(histEndMonth)} ${histEndYear})`}
+                  {histType === 'monthly_12' ? t('financialReport.retrospective12Title') :
+                   histType === 'years' ? t('financialReport.retrospectiveRangeTitle', { from: histStartYear, to: histEndYear }) :
+                   histType === 'days' ? t('financialReport.retrospectiveDaysTitle', {
+                     from: histStartDate.split('-').reverse().join('/'),
+                     to: histEndDate.split('-').reverse().join('/'),
+                   }) :
+                   t('financialReport.retrospectiveRangeTitle', {
+                     from: `${formatMonthFr(histStartMonth)} ${histStartYear}`,
+                     to: `${formatMonthFr(histEndMonth)} ${histEndYear}`,
+                   })}
                 </h4>
                 <p className="text-xs text-[#667085] mt-0.5 font-medium">
                   {histType === 'monthly_12' 
-                    ? `Évolution mensuelle sur les 12 mois précédant le ${lastVentDate ? formatDate(lastVentDate) : '...'}${secteurLabel ? ` — centre ${secteurLabel}` : ' — toute l\'unité'}`
-                    : `Évolution sur la période sélectionnée${secteurLabel ? ` — centre ${secteurLabel}` : ' — toute l\'unité'}.`}
+                    ? t('financialReport.retrospective12Description', {
+                      date: lastVentDate ? formatDate(lastVentDate) : '...',
+                      perimeter: historyPerimeter,
+                    })
+                    : t('financialReport.retrospectiveDescription', { perimeter: historyPerimeter })}
                 </p>
               </div>
 
               {/* Toggles interactifs de métrique */}
               <div className="flex flex-wrap bg-[#F2F4F7] p-1.5 rounded-2xl gap-1 border border-[#E4E7EC] self-start lg:self-auto shadow-sm max-w-full">
                 {[
-                  { id: 'creance', label: 'Créances' },
-                  { id: 'ca', label: "Chiffre d'Affaires" },
-                  { id: 'encaissement', label: 'Encaissements' },
-                  { id: 'ca_recouvre', label: 'CA Recouvré' },
-                  { id: 'objectif', label: 'Taux Objectif' },
-                  { id: 'tableau', label: 'Tableau' }
+                  { id: 'creance', label: t('financialReport.debts') },
+                  { id: 'ca', label: t('financialReport.revenue') },
+                  { id: 'encaissement', label: t('financialReport.collections') },
+                  { id: 'ca_recouvre', label: t('financialReport.recoveredRevenue') },
+                  { id: 'objectif', label: t('financialReport.objectiveRateShort') },
+                  { id: 'tableau', label: t('financialReport.table') }
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -1178,16 +1209,16 @@ export function CreanceDetailView({
             {/* Filtres d'Intervalle Historique */}
             <div className="flex flex-wrap items-end gap-3 sm:gap-4 p-3 sm:p-4 mb-6 bg-[#F9FAFB] rounded-2xl border border-[#F2F4F7] border-dashed">
               <div className="min-w-0 w-full space-y-1 sm:w-auto">
-                <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">Type d'Évolution</label>
+                <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">{t('financialReport.evolutionType')}</label>
                 <select
                   value={histType}
                   onChange={(e) => setHistType(e.target.value as any)}
                   className="block w-full min-w-0 bg-white border border-[#E4E7EC] rounded-xl px-4 py-2 text-sm sm:text-xs font-bold text-[#101828] focus:ring-2 focus:ring-brand-500 outline-none sm:w-48 shadow-sm cursor-pointer"
                 >
-                  <option value="monthly_12">12 Derniers Mois</option>
-                  <option value="years">Par Intervalle d'Années</option>
-                  <option value="months">Par Intervalle de Mois</option>
-                  <option value="days">Par Jour (Max 31 jours)</option>
+                  <option value="monthly_12">{t('financialReport.last12Months')}</option>
+                  <option value="years">{t('financialReport.yearInterval')}</option>
+                  <option value="months">{t('financialReport.monthInterval')}</option>
+                  <option value="days">{t('financialReport.dayInterval')}</option>
                 </select>
               </div>
 
@@ -1195,7 +1226,7 @@ export function CreanceDetailView({
                 <div className="flex min-w-0 flex-wrap items-end gap-2">
                   {/* Début */}
                   <div className="min-w-0 space-y-1">
-                    <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">Du</label>
+                    <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">{t('financialReport.from')}</label>
                     <div className="flex min-w-0 flex-wrap gap-2">
                       {histType === 'days' ? (
                         <input
@@ -1224,14 +1255,10 @@ export function CreanceDetailView({
                               onChange={(e) => setHistStartMonth(e.target.value)}
                               className="block w-full min-w-0 bg-white border border-[#E4E7EC] rounded-xl px-3 py-2 text-sm sm:text-xs font-bold text-[#101828] focus:ring-2 focus:ring-brand-500 outline-none sm:w-28 shadow-sm cursor-pointer"
                             >
-                              {[
-                                {v: '01', l: 'Janvier'}, {v: '02', l: 'Février'}, {v: '03', l: 'Mars'},
-                                {v: '04', l: 'Avril'}, {v: '05', l: 'Mai'}, {v: '06', l: 'Juin'},
-                                {v: '07', l: 'Juillet'}, {v: '08', l: 'Août'}, {v: '09', l: 'Septembre'},
-                                {v: '10', l: 'Octobre'}, {v: '11', l: 'Novembre'}, {v: '12', l: 'Décembre'}
-                              ].map(m => (
-                                <option key={m.v} value={m.v}>{m.l}</option>
-                              ))}
+                              {Array.from({ length: 12 }, (_, index) => {
+                                const value = String(index + 1).padStart(2, '0');
+                                return <option key={value} value={value}>{t(`months.${index + 1}`)}</option>;
+                              })}
                             </select>
                           )}
                           <select
@@ -1252,7 +1279,7 @@ export function CreanceDetailView({
 
                   {/* Fin */}
                   <div className="min-w-0 space-y-1">
-                    <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">Au</label>
+                    <label className="text-[11px] font-black text-[#98A2B3] uppercase px-1">{t('financialReport.to')}</label>
                     <div className="flex min-w-0 flex-wrap gap-2">
                       {histType === 'days' ? (
                         <input
@@ -1281,14 +1308,10 @@ export function CreanceDetailView({
                               onChange={(e) => setHistEndMonth(e.target.value)}
                               className="block w-full min-w-0 bg-white border border-[#E4E7EC] rounded-xl px-3 py-2 text-sm sm:text-xs font-bold text-[#101828] focus:ring-2 focus:ring-brand-500 outline-none sm:w-28 shadow-sm cursor-pointer"
                             >
-                              {[
-                                {v: '01', l: 'Janvier'}, {v: '02', l: 'Février'}, {v: '03', l: 'Mars'},
-                                {v: '04', l: 'Avril'}, {v: '05', l: 'Mai'}, {v: '06', l: 'Juin'},
-                                {v: '07', l: 'Juillet'}, {v: '08', l: 'Août'}, {v: '09', l: 'Septembre'},
-                                {v: '10', l: 'Octobre'}, {v: '11', l: 'Novembre'}, {v: '12', l: 'Décembre'}
-                              ].map(m => (
-                                <option key={m.v} value={m.v}>{m.l}</option>
-                              ))}
+                              {Array.from({ length: 12 }, (_, index) => {
+                                const value = String(index + 1).padStart(2, '0');
+                                return <option key={value} value={value}>{t(`months.${index + 1}`)}</option>;
+                              })}
                             </select>
                           )}
                           <select
@@ -1317,17 +1340,17 @@ export function CreanceDetailView({
                 ) : (
                   <Search size={12} />
                 )}
-                Actualiser
+                {t('financialReport.refresh')}
               </button>
 
               <button
                 onClick={handlePrintAllCharts}
                 disabled={!data?.history || data.history.length === 0}
-                title="Imprimer les 4 graphiques en une seule page A4 paysage"
+                title={t('financialReport.printChartsTitle')}
                 className="inline-flex min-h-10 items-center justify-center gap-2 px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-40 disabled:cursor-not-allowed rounded-xl text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer border border-slate-700"
               >
                 <Printer size={12} />
-                Imprimer tout
+                {t('financialReport.printAll')}
               </button>
             </div>
 
@@ -1336,7 +1359,7 @@ export function CreanceDetailView({
                 <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 backdrop-blur-[2px] rounded-3xl transition-all">
                   <div className="flex flex-col items-center gap-2 animate-in fade-in zoom-in duration-200">
                     <div className="spinner-premium" style={{ width: 32, height: 32 }} />
-                    <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest">Calcul de l'Évolution...</p>
+                    <p className="text-[10px] font-black text-brand-600 uppercase tracking-widest">{t('financialReport.calculatingEvolution')}</p>
                   </div>
                 </div>
               )}
@@ -1401,7 +1424,7 @@ export function CreanceDetailView({
                               activeHistoryMetric === 'encaissement' ? 'encaissement_eau' :
                               'ca_recouvre_eau'
                             }
-                            name="Eau"
+                            name={t('financialReport.water')}
                             stroke="#245A83"
                             strokeWidth={3}
                             dot={{ r: 4, stroke: "#245A83", strokeWidth: 2, fill: "#fff" }}
@@ -1415,7 +1438,7 @@ export function CreanceDetailView({
                               activeHistoryMetric === 'encaissement' ? 'encaissement_prest' :
                               'ca_recouvre_prest'
                             }
-                            name="Prestations"
+                            name={t('financialReport.services')}
                             stroke="#9333EA"
                             strokeWidth={3}
                             dot={{ r: 4, stroke: "#9333EA", strokeWidth: 2, fill: "#fff" }}
@@ -1429,7 +1452,7 @@ export function CreanceDetailView({
                               activeHistoryMetric === 'encaissement' ? 'encaissement_total' :
                               'ca_recouvre_total'
                             }
-                            name="Total"
+                            name={t('financialReport.total')}
                             stroke="#10B981"
                             strokeWidth={2}
                             strokeDasharray="5 5"
@@ -1442,7 +1465,7 @@ export function CreanceDetailView({
                           <Line
                             type="monotone"
                             dataKey="taux_objectif_atteint"
-                            name="Taux Objectif"
+                            name={t('financialReport.targetRate')}
                             stroke="#F59E0B"
                             strokeWidth={3}
                             dot={{ r: 4, stroke: "#F59E0B", strokeWidth: 2, fill: "#fff" }}
@@ -1457,15 +1480,15 @@ export function CreanceDetailView({
                     <table id="retrospective-table" className="min-w-full divide-y divide-gray-200 text-xs">
                       <thead>
                         <tr className="text-left text-xs text-[#667085] uppercase font-bold">
-                          <th className="px-2 py-1 whitespace-nowrap">Période</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">CA Eau</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">CA Prestation</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">CA Total</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">CA Recouvré</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">Encaissement</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">Créance</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">Taux Recov.</th>
-                          <th className="px-2 py-1 text-right whitespace-nowrap">Objectif atteint</th>
+                          <th className="px-2 py-1 whitespace-nowrap">{t('financialReport.period')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.waterRevenue')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.serviceRevenue')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.totalRevenue')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.recoveredRevenue')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.collection')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.debt')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.recoveryRate')}</th>
+                          <th className="px-2 py-1 text-right whitespace-nowrap">{t('financialReport.objectiveReached')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1491,8 +1514,8 @@ export function CreanceDetailView({
                 )
               ) : (
                 <div className="flex flex-col items-center justify-center h-60 gap-2 border-2 border-dashed border-[#E4E7EC] rounded-3xl bg-[#F9FAFB]">
-                  <p className="text-sm font-bold text-[#667085]">Aucune donnée historique disponible.</p>
-                  <p className="text-xs text-[#98A2B3]">Veuillez relancer le calcul pour charger l'historique.</p>
+                  <p className="text-sm font-bold text-[#667085]">{t('financialReport.noHistory')}</p>
+                  <p className="text-xs text-[#98A2B3]">{t('financialReport.reloadHistory')}</p>
                 </div>
               )}
             </div>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback, Fragment } from "react";
+import { useTranslation } from "react-i18next";
+import "../../lib/i18n";
 import {
   ChevronRight, ChevronDown, Search, Printer, MapPin, Calendar, Users, FileSpreadsheet,
 } from "lucide-react";
@@ -33,6 +35,8 @@ export function CreancesAbonnesView({
   sectorsLoading = false,
   allowAll = false,
 }: any) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ar" ? "ar-DZ" : "fr-FR";
   const secteurLabel = selectedSecteur
     ? (sectors.find((s: { code: string; libelle: string }) => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
     : null;
@@ -65,10 +69,10 @@ export function CreancesAbonnesView({
   };
 
   const formatTransmissionDate = (dateStr: string) => {
-    if (!dateStr) return "Inconnue";
+    if (!dateStr) return t("subscriberDebt.unknownDate");
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString("fr-FR", {
+      return d.toLocaleDateString(locale, {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -123,7 +127,7 @@ export function CreancesAbonnesView({
   const PAGE_SIZE = 20;
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat("fr-DZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       .format(n).replace(/[\u202F\u00A0]/g, ' ') + "\u00A0DA";
 
   const normalizeTournee = useCallback((value: any) => {
@@ -134,6 +138,14 @@ export function CreancesAbonnesView({
   const normalizeCodeAbonne = useCallback((value: any) => {
     return String(value ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   }, []);
+
+  const translateProcedure = (step?: string | null) =>
+    step === "Enregistrement au tribunal" || step === "Enregistrement du dossier au tribunal"
+      ? t("subscriberDebt.courtRegistration")
+      : step || t("subscriberDebt.none");
+
+  const formatLastPayment = (value: string) =>
+    value === "Aucun" ? t("subscriberDebt.none") : value;
 
   const loadData = useCallback(async (includeSansCreance = false): Promise<any[] | null> => {
     setDataLoading(true);
@@ -162,13 +174,13 @@ export function CreancesAbonnesView({
       setDataLoaded(true);
       return subscribers;
     } catch {
-      setError("Impossible de contacter le serveur backend.");
+      setError(t("subscriberDebt.backendUnavailable"));
       setIncludesSansCreance(false);
       return null;
     } finally {
       setDataLoading(false);
     }
-  }, [selectedSecteur]);
+  }, [selectedSecteur, t]);
 
   useEffect(() => { loadData(false); }, [loadData]);
 
@@ -187,25 +199,27 @@ export function CreancesAbonnesView({
   const toggleContentieux = async (s: any) => {
     const newVal = !s.is_contentieux;
     if (!newVal && s.transmis_cours) {
-      void showAlert("Impossible de retirer la transmission", {
-        text: `Le dossier a la démarche '${s.active_demarche || "Enregistrement au tribunal"}'.`,
+      void showAlert(t("subscriberDebt.cannotWithdrawTransmission"), {
+        text: t("subscriberDebt.transmissionBlockedWithStep", {
+          step: translateProcedure(s.active_demarche),
+        }),
         icon: "error",
       });
       return;
     }
     const confirmationTitle = newVal
-      ? "Transmettre au service juridique"
-      : "Retirer la transmission";
+      ? t("subscriberDebt.sendToLegal")
+      : t("subscriberDebt.withdrawTransmission");
     const confirmationText = newVal
-      ? "Voulez-vous transmettre ce dossier au service juridique ?"
-      : "Voulez-vous retirer la transmission de ce dossier ?";
+      ? t("subscriberDebt.confirmSendToLegal")
+      : t("subscriberDebt.confirmWithdrawTransmission");
     const confirmationHtml = `
       <div style="text-align:left; line-height:1.5;">
         <p>${confirmationText}</p>
         <ul style="margin:8px 0 0 16px; padding:0;">
-          <li><strong>Code abonné :</strong> ${s.numab || "—"}</li>
-          <li><strong>Nom et prénom :</strong> ${s.name || "—"}</li>
-          <li><strong>Montant des créances :</strong> ${fmt(s.montant_creance || 0)}</li>
+          <li><strong>${t("subscriberDebt.subscriberCode")} :</strong> ${s.numab || "—"}</li>
+          <li><strong>${t("subscriberDebt.nameAndSurname")} :</strong> ${s.name || "—"}</li>
+          <li><strong>${t("subscriberDebt.debtAmount")} :</strong> ${fmt(s.montant_creance || 0)}</li>
         </ul>
       </div>`;
 
@@ -213,8 +227,8 @@ export function CreancesAbonnesView({
       title: confirmationTitle,
       html: confirmationHtml,
       icon: "question",
-      confirmButtonText: newVal ? "Oui, transmettre" : "Oui, retirer",
-      cancelButtonText: "Non",
+      confirmButtonText: newVal ? t("subscriberDebt.yesSend") : t("subscriberDebt.yesWithdraw"),
+      cancelButtonText: t("subscriberDebt.no"),
     });
 
     if (!confirmResult.isConfirmed) {
@@ -233,7 +247,7 @@ export function CreancesAbonnesView({
         body: JSON.stringify({ is_contentieux: newVal })
       });
       if (!res.ok) {
-        let errMsg = "Erreur lors de la mise à jour du statut juridique.";
+        let errMsg = t("subscriberDebt.legalStatusUpdateError");
         try {
           const errData = await res.json();
           if (errData && errData.detail) {
@@ -246,7 +260,7 @@ export function CreancesAbonnesView({
       // Revert on error
       setAllSubscribers(prev => prev.map(x => x.numab === s.numab ? { ...x, is_contentieux: !newVal } : x));
       setResults(prev => prev ? prev.map(x => x.numab === s.numab ? { ...x, is_contentieux: !newVal } : x) : null);
-      void showAlert(e.message || "Erreur lors de la mise à jour du statut juridique.", { icon: "error" });
+      void showAlert(e.message || t("subscriberDebt.legalStatusUpdateError"), { icon: "error" });
     }
   };
 
@@ -257,10 +271,10 @@ export function CreancesAbonnesView({
     const response = await fetch(noticeHistoryUrl(numab));
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.detail || "Impossible de charger l'historique des mises en demeure.");
+      throw new Error(data.detail || t("subscriberDebt.noticeHistoryLoadError"));
     }
     if (!Array.isArray(data.history) || !data.history.every(isNoticeHistoryEntry)) {
-      throw new Error("La réponse du serveur pour l'historique des mises en demeure est invalide.");
+      throw new Error(t("subscriberDebt.invalidNoticeHistoryResponse"));
     }
     return data.history;
   };
@@ -274,7 +288,7 @@ export function CreancesAbonnesView({
     } catch (error) {
       setNoticeHistorySubscriber(null);
       void showAlert(
-        error instanceof Error ? error.message : "Impossible de charger l'historique des mises en demeure.",
+        error instanceof Error ? error.message : t("subscriberDebt.noticeHistoryLoadError"),
         { icon: "error" }
       );
     } finally {
@@ -287,11 +301,11 @@ export function CreancesAbonnesView({
     if (!subscriber || noticeHistorySaving) return;
 
     const confirmation = await showConfirm("", {
-      title: "Confirmer l'envoi",
-      text: `Confirmez-vous que la mise en demeure de ${subscriber.name || subscriber.numab} a été envoyée aujourd'hui ?`,
+      title: t("subscriberDebt.confirmNoticeSend"),
+      text: t("subscriberDebt.confirmNoticeSendText", { name: subscriber.name || subscriber.numab }),
       icon: "question",
-      confirmButtonText: "Oui, enregistrer l'envoi",
-      cancelButtonText: "Annuler",
+      confirmButtonText: t("subscriberDebt.saveNoticeSend"),
+      cancelButtonText: t("subscriberDebt.cancel"),
     });
     if (!confirmation.isConfirmed) return;
 
@@ -300,10 +314,10 @@ export function CreancesAbonnesView({
       const response = await fetch(noticeHistoryUrl(subscriber.numab), { method: "POST" });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.detail || "Impossible d'enregistrer l'envoi de la mise en demeure.");
+        throw new Error(data.detail || t("subscriberDebt.noticeSendSaveError"));
       }
       if (!isNoticeHistoryEntry(data.entry)) {
-        throw new Error("La réponse du serveur après l'enregistrement est invalide.");
+        throw new Error(t("subscriberDebt.invalidNoticeSendResponse"));
       }
       setNoticeHistoryEntries(previous =>
         [...previous, data.entry].sort((a, b) =>
@@ -311,12 +325,12 @@ export function CreancesAbonnesView({
         )
       );
       void showAlert(
-        `Envoi enregistré pour le ${formatNoticeHistoryDate(data.entry.date_edition)}.`,
+        t("subscriberDebt.noticeSendSaved", { date: formatNoticeHistoryDate(data.entry.date_edition) }),
         { icon: "success" }
       );
     } catch (error) {
       void showAlert(
-        error instanceof Error ? error.message : "Impossible d'enregistrer l'envoi de la mise en demeure.",
+        error instanceof Error ? error.message : t("subscriberDebt.noticeSendSaveError"),
         { icon: "error" }
       );
     } finally {
@@ -470,7 +484,7 @@ export function CreancesAbonnesView({
     
     // Validate: must have 1-3 digits
     if (!digits || digits.length > 3) {
-      void showAlert('Veuillez entrer un nombre entre 0 et 999', { icon: "warning" });
+      void showAlert(t("subscriberDebt.tourNumberRange"), { icon: "warning" });
       return;
     }
     
@@ -481,7 +495,7 @@ export function CreancesAbonnesView({
       setCustomTournees(prev => [...prev, formatted]);
       setNewTourneeInput('');
     } else {
-      void showAlert(`${formatted} est déjà ajoutée`, { icon: "warning" });
+      void showAlert(t("subscriberDebt.alreadyAdded", { value: formatted }), { icon: "warning" });
     }
   };
 
@@ -496,7 +510,7 @@ export function CreancesAbonnesView({
       setNewQuartierInput('');
     } else {
       const q = allQuartiers.find(q => q.code === code);
-      void showAlert(`Quartier ${q ? q.code + ' - ' + q.name : code} est déjà ajouté`, { icon: 'warning' });
+      void showAlert(t("subscriberDebt.districtAlreadyAdded", { value: q ? q.code + ' - ' + q.name : code }), { icon: 'warning' });
     }
   };
 
@@ -510,11 +524,11 @@ export function CreancesAbonnesView({
 
     const normalized = trimmed.replace(/[^A-Z0-9]/g, '');
     if (!normalized) {
-      void showAlert('Veuillez entrer un code abonné valide', { icon: 'warning' });
+      void showAlert(t("subscriberDebt.invalidSubscriberCode"), { icon: 'warning' });
       return;
     }
     if (normalized.length > 6) {
-      void showAlert('Le code abonné ne peut dépasser 6 caractères', { icon: 'warning' });
+      void showAlert(t("subscriberDebt.subscriberCodeMaxLength"), { icon: 'warning' });
       return;
     }
 
@@ -522,7 +536,7 @@ export function CreancesAbonnesView({
       setCustomCodesAbonnes(prev => [...prev, normalized]);
       setNewCodeAbonneInput('');
     } else {
-      void showAlert(`${normalized} est déjà ajouté`, { icon: 'warning' });
+      void showAlert(t("subscriberDebt.alreadyAdded", { value: normalized }), { icon: 'warning' });
     }
   };
 
@@ -671,7 +685,25 @@ export function CreancesAbonnesView({
   };
 
   const exportCSV = () => {
-    const header = ['Code Abonné', 'Nom / Raison Sociale', 'Adresse', 'Bloc', 'N° Dom', 'Type Abonné', 'Code Type', 'État Cpt', 'Code État', 'N° Série Compteur', 'Code Quartier', 'Nom Quartier', 'Tournée', 'Dernier Paiement', 'Factures Impayées', 'Montant Créance (DA)', 'Statut'];
+    const header = [
+      t("subscriberDebt.subscriberCode"),
+      t("subscriberDebt.nameOrCompany"),
+      t("subscriberDebt.address"),
+      t("subscriberDebt.block"),
+      t("subscriberDebt.doorNumber"),
+      t("subscriberDebt.subscriberType"),
+      t("subscriberDebt.typeCode"),
+      t("subscriberDebt.accountStatusShort"),
+      t("subscriberDebt.statusCode"),
+      t("subscriberDebt.meterSerialNumber"),
+      t("subscriberDebt.districtCode"),
+      t("subscriberDebt.districtName"),
+      t("subscriberDebt.tour"),
+      t("subscriberDebt.lastPayment"),
+      t("subscriberDebt.unpaidInvoices"),
+      t("subscriberDebt.debtAmountDA"),
+      t("subscriberDebt.status"),
+    ];
     const rows = selectedRows.map((s: any) => [
       s.numab,
       s.name,
@@ -686,16 +718,16 @@ export function CreancesAbonnesView({
       s.quartier_code || '—',
       s.quartier_name || '—',
       s.tournee,
-      s.derniere_date_paiement,
+      formatLastPayment(s.derniere_date_paiement),
       s.nombre_creance,
       s.montant_creance,
-      s.is_contentieux ? 'Transmis service juridique' : ''
+      s.is_contentieux ? t("subscriberDebt.sentToLegal") : ''
     ]);
     const csv = [header, ...rows].map(r => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `liste_creanciers_filtree.csv`;
+    link.download = `subscriber-debts.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
   };
@@ -708,8 +740,8 @@ export function CreancesAbonnesView({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
-        title: 'Autorisation requise',
+      void showAlert(t("subscriberDebt.allowPopupsToPrint"), {
+        title: t("subscriberDebt.permissionRequired"),
         icon: 'warning',
       });
       return;
@@ -721,24 +753,24 @@ export function CreancesAbonnesView({
         const q = allQuartiers.find(q => q.code === code);
         return q ? `${q.code} - ${q.name}` : code;
       });
-      filterParts.push(`Quartiers: ${labels.join(', ')}`);
+      filterParts.push(`${t("subscriberDebt.districts")}: ${labels.join(', ')}`);
     }
-    if (filterTypesAbon.length > 0) filterParts.push(`Types: ${filterTypesAbon.join(', ')}`);
-    if (filterEtatsCpt.length > 0) filterParts.push(`États: ${filterEtatsCpt.join(', ')}`);
-    if (filterTourneesTable.length > 0) filterParts.push(`Tournées: ${filterTourneesTable.join(', ')}`);
-    if (search.trim()) filterParts.push(`Recherche: ${search.trim()}`);
-    const filtersLine = filterParts.length > 0 ? filterParts.join(' · ') : 'Aucun filtre tableau actif';
+    if (filterTypesAbon.length > 0) filterParts.push(`${t("subscriberDebt.types")}: ${filterTypesAbon.join(', ')}`);
+    if (filterEtatsCpt.length > 0) filterParts.push(`${t("subscriberDebt.states")}: ${filterEtatsCpt.join(', ')}`);
+    if (filterTourneesTable.length > 0) filterParts.push(`${t("subscriberDebt.tours")}: ${filterTourneesTable.join(', ')}`);
+    if (search.trim()) filterParts.push(`${t("subscriberDebt.search")}: ${search.trim()}`);
+    const filtersLine = filterParts.length > 0 ? filterParts.join(' · ') : t("subscriberDebt.noActiveTableFilter");
 
     const montantCibleLabel = montantVal.trim()
       ? `${OP_OPTIONS.find(o => o.value === montantOp)?.label ?? montantOp} ${montantVal}\u00A0DA`
-      : 'Non défini (tous les montants)';
+      : t("subscriberDebt.notDefinedAllAmounts");
 
     const joursCibleLabel = dernierPaiementDays.trim()
-      ? `${DAY_OP_OPTIONS.find(o => o.value === dernierPaiementOp)?.label ?? dernierPaiementOp} · ${dernierPaiementDays} jours`
-      : 'Non défini (toutes anciennetés)';
+      ? `${DAY_OP_OPTIONS.find(o => o.value === dernierPaiementOp)?.label ?? dernierPaiementOp} · ${dernierPaiementDays} ${t("subscriberDebt.days")}`
+      : t("subscriberDebt.notDefinedAllAges");
 
     const montantFmt = (n: number) =>
-      new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         .format(n)
         .replace(/[\u202F\u00A0]/g, ' ') + '\u00A0DA';
 
@@ -763,10 +795,10 @@ export function CreancesAbonnesView({
           <td>${escapeHtml(s.etat_cpt)}</td>
           <td>${escapeHtml(s.numser)}</td>
           <td class="tournee-badge">${escapeHtml(s.tournee)}</td>
-          <td>${escapeHtml(s.derniere_date_paiement)}</td>
+          <td>${escapeHtml(formatLastPayment(s.derniere_date_paiement))}</td>
           <td style="text-align:center;font-weight:700;">${s.nombre_creance ?? 0}</td>
           <td class="amount-cell" style="text-align:right;font-weight:700;color:#E11D48;">${montantFmt(s.montant_creance || 0)}</td>
-          <td style="text-align:center;font-weight:700;color:${s.is_contentieux ? '#E11D48' : '#667085'}">${s.is_contentieux ? 'Transmis' : ''}</td>
+          <td style="text-align:center;font-weight:700;color:${s.is_contentieux ? '#E11D48' : '#667085'}">${s.is_contentieux ? t("subscriberDebt.transmitted") : ''}</td>
           <td class="observation-cell"></td>
         </tr>`;
         }
@@ -775,9 +807,9 @@ export function CreancesAbonnesView({
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language === "ar" ? "rtl" : "ltr"}">
         <head>
-          <title>Liste des abonnés créanciers</title>
+          <title>${t("subscriberDebt.printListTitle")}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             body {
@@ -873,48 +905,48 @@ export function CreancesAbonnesView({
               <img src="${window.location.origin}/ade.png" alt="ADE" style="height: 40px; width: auto;" onerror="this.style.display='none'" />
               <div>
                 <div class="logo-text">HydroPilot</div>
-                <div class="company-name">Algérienne Des Eaux</div>
+                <div class="company-name">${t("subscriberDebt.companyName")}</div>
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Liste des abonnés créanciers</h1>
-              <p class="subtitle">Liste nominative des créances en cours</p>
+              <h1 class="title">${t("subscriberDebt.printListTitle")}</h1>
+              <p class="subtitle">${t("subscriberDebt.printListSubtitle")}</p>
             </div>
           </div>
           <p class="filters">${escapeHtml(filtersLine)}</p>
           <div class="meta-grid">
-            <div><div class="meta-label">Date d'édition</div><div class="meta-value">${new Date().toLocaleDateString('fr-FR')}</div></div>
-            <div><div class="meta-label">Nombre d'abonnés</div><div class="meta-value">${printTotals.count}</div></div>
-            <div><div class="meta-label">Total créances</div><div class="meta-value" style="color:#E11D48;">${montantFmt(printTotals.montant)}</div></div>
-            <div><div class="meta-label">Total factures impayées</div><div class="meta-value">${printTotals.factures.toLocaleString('fr-FR')}</div></div>
-            <div><div class="meta-label">Montant ciblé (critère)</div><div class="meta-value">${escapeHtml(montantCibleLabel)}</div></div>
-            <div><div class="meta-label">Ancienneté ciblée (critère)</div><div class="meta-value">${escapeHtml(joursCibleLabel)}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.editionDate")}</div><div class="meta-value">${new Date().toLocaleDateString(locale)}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.subscriberCount")}</div><div class="meta-value">${printTotals.count}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.totalDebt")}</div><div class="meta-value" style="color:#E11D48;">${montantFmt(printTotals.montant)}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.totalUnpaidInvoices")}</div><div class="meta-value">${printTotals.factures.toLocaleString(locale)}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.targetAmountCriterion")}</div><div class="meta-value">${escapeHtml(montantCibleLabel)}</div></div>
+            <div><div class="meta-label">${t("subscriberDebt.targetAgeCriterion")}</div><div class="meta-value">${escapeHtml(joursCibleLabel)}</div></div>
           </div>
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>Code Abonné</th>
-                <th>Nom / Raison Sociale</th>
-                <th>Adresse</th>
-                <th>Bloc</th>
-                <th>N° Dom</th>
-                <th>Type Abonné</th>
-                <th>État Cpt</th>
-                <th>N° Série</th>
-                <th>Tournée</th>
-                <th>Dernier Paiement</th>
-                <th style="text-align:center">Factures</th>
-                <th style="text-align:right">Montant ciblé</th>
-                <th style="text-align:center">Statut</th>
-                <th>Observation</th>
+                <th>${t("subscriberDebt.subscriberCode")}</th>
+                <th>${t("subscriberDebt.nameOrCompany")}</th>
+                <th>${t("subscriberDebt.address")}</th>
+                <th>${t("subscriberDebt.block")}</th>
+                <th>${t("subscriberDebt.doorNumber")}</th>
+                <th>${t("subscriberDebt.subscriberType")}</th>
+                <th>${t("subscriberDebt.accountStatusShort")}</th>
+                <th>${t("subscriberDebt.meterSerialNumberShort")}</th>
+                <th>${t("subscriberDebt.tour")}</th>
+                <th>${t("subscriberDebt.lastPayment")}</th>
+                <th style="text-align:center">${t("subscriberDebt.invoices")}</th>
+                <th style="text-align:right">${t("subscriberDebt.targetAmount")}</th>
+                <th style="text-align:center">${t("subscriberDebt.status")}</th>
+                <th>${t("subscriberDebt.observation")}</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
             <tfoot>
               <tr>
-                <td colspan="12" style="text-transform:uppercase;letter-spacing:0.05em;">TOTAL GÉNÉRAL — ${printTotals.count} abonné${printTotals.count !== 1 ? 's' : ''}</td>
-                <td style="text-align:center;">${printTotals.factures.toLocaleString('fr-FR')}</td>
+                <td colspan="12" style="text-transform:uppercase;letter-spacing:0.05em;">${t("subscriberDebt.grandTotal")} — ${t("subscriberDebt.subscriberCount")}: ${printTotals.count}</td>
+                <td style="text-align:center;">${printTotals.factures.toLocaleString(locale)}</td>
                 <td class="amount-cell" style="text-align:right;color:#e11d48;">${montantFmt(printTotals.montant)}</td>
                 <td colspan="2" class="observation-cell"></td>
               </tr>
@@ -943,25 +975,25 @@ export function CreancesAbonnesView({
       fr: {
         locale: 'fr-FR',
         currency: '\u00A0DA',
-        company: 'Algérienne des Eaux',
-        datePrefix: 'Le',
-        recipient: "À l'attention de :",
-        missingAddress: 'Adresse non renseignée',
-        block: 'Bloc',
-        subscriberCode: 'Code abonné',
-        title: 'Mise en demeure de régler les factures impayées',
-        subject: 'Objet : Régularisation de votre compte abonné n°',
-        salutation: 'Madame, Monsieur,',
-        balance: 'Après vérification de votre compte, nous constatons que des factures demeurent impayées pour un montant total de',
-        invoiceCount: (count: number) => `, correspondant à ${new Intl.NumberFormat('fr-FR').format(count)} facture${count === 1 ? '' : 's'}.`,
-        demand: 'Par la présente, nous vous mettons en demeure de régulariser cette situation en procédant au paiement des sommes dues auprès de votre agence.',
-        paymentProof: 'Si vous avez déjà réglé tout ou partie de cette somme, nous vous invitons à présenter votre justificatif de paiement à nos services afin que votre compte soit mis à jour.',
-        deadline: 'Date limite de règlement :',
-        closing: "Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.",
-        centreManager: 'Le responsable du centre',
-        agencyManager: "Le responsable de l'agence",
-        signature: 'Signature et cachet',
-        printTitle: 'Mises en demeure — abonnés sélectionnés',
+        company: t("subscriberDebt.companyName"),
+        datePrefix: t("subscriberDebt.noticeDatePrefix"),
+        recipient: t("subscriberDebt.noticeRecipient"),
+        missingAddress: t("subscriberDebt.noticeMissingAddress"),
+        block: t("subscriberDebt.block"),
+        subscriberCode: t("subscriberDebt.subscriberCode"),
+        title: t("subscriberDebt.noticeTitle"),
+        subject: t("subscriberDebt.noticeSubject"),
+        salutation: t("subscriberDebt.noticeSalutation"),
+        balance: t("subscriberDebt.noticeBalance"),
+        invoiceCount: (count: number) => t("subscriberDebt.noticeInvoiceCount", { count: new Intl.NumberFormat('fr-FR').format(count) }),
+        demand: t("subscriberDebt.noticeDemand"),
+        paymentProof: t("subscriberDebt.noticePaymentProof"),
+        deadline: t("subscriberDebt.noticeDeadline"),
+        closing: t("subscriberDebt.noticeClosing"),
+        centreManager: t("subscriberDebt.noticeCentreManager"),
+        agencyManager: t("subscriberDebt.noticeAgencyManager"),
+        signature: t("subscriberDebt.noticeSignature"),
+        printTitle: t("subscriberDebt.noticePrintTitle"),
       },
       en: {
         locale: 'en-GB',
@@ -989,32 +1021,32 @@ export function CreancesAbonnesView({
       ar: {
         locale: 'ar-DZ',
         currency: 'دج',
-        company: 'الجزائرية للمياه',
-        datePrefix: 'التاريخ:',
-        recipient: 'إلى السيد(ة):',
-        missingAddress: 'العنوان غير متوفر',
-        block: 'العمارة',
-        subscriberCode: 'رقم المشترك',
-        title: 'إعذار بتسديد الفواتير غير المدفوعة',
-        subject: 'الموضوع: تسوية حساب المشترك رقم',
-        salutation: 'السيد(ة) المحترم(ة)،',
-        balance: 'بعد مراجعة حسابكم، تبيّن أن عليكم فواتير غير مسددة بمبلغ إجمالي قدره',
-        invoiceCount: (count: number) => `، وعدد الفواتير غير المسددة: ${new Intl.NumberFormat('ar-DZ').format(count)}.`,
-        demand: 'بموجب هذا الإعذار، نطلب منكم تسوية وضعية حسابكم وتسديد المبلغ المستحق لدى وكالتكم.',
-        paymentProof: 'إذا كنتم قد سددتم كل المبلغ أو جزءًا منه، يُرجى تقديم إثبات الدفع إلى مصالحنا لتحيين حسابكم.',
-        deadline: 'آخر أجل للتسديد:',
-        closing: 'وتفضلوا بقبول فائق عبارات الاحترام والتقدير.',
-        centreManager: 'مسؤول المركز',
-        agencyManager: 'مسؤول الوكالة',
-        signature: 'الإمضاء والختم',
-        printTitle: 'إعذارات بالتسديد — المشتركون المحددون',
+        company: t("subscriberDebt.companyName"),
+        datePrefix: t("subscriberDebt.noticeDatePrefix"),
+        recipient: t("subscriberDebt.noticeRecipient"),
+        missingAddress: t("subscriberDebt.noticeMissingAddress"),
+        block: t("subscriberDebt.block"),
+        subscriberCode: t("subscriberDebt.subscriberCode"),
+        title: t("subscriberDebt.noticeTitle"),
+        subject: t("subscriberDebt.noticeSubject"),
+        salutation: t("subscriberDebt.noticeSalutation"),
+        balance: t("subscriberDebt.noticeBalance"),
+        invoiceCount: (count: number) => t("subscriberDebt.noticeInvoiceCount", { count: new Intl.NumberFormat('ar-DZ').format(count) }),
+        demand: t("subscriberDebt.noticeDemand"),
+        paymentProof: t("subscriberDebt.noticePaymentProof"),
+        deadline: t("subscriberDebt.noticeDeadline"),
+        closing: t("subscriberDebt.noticeClosing"),
+        centreManager: t("subscriberDebt.noticeCentreManager"),
+        agencyManager: t("subscriberDebt.noticeAgencyManager"),
+        signature: t("subscriberDebt.noticeSignature"),
+        printTitle: t("subscriberDebt.noticePrintTitle"),
       },
     }[language];
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
-        title: 'Autorisation requise',
+      void showAlert(t("subscriberDebt.allowPopupsToPrint"), {
+        title: t("subscriberDebt.permissionRequired"),
         icon: 'warning',
       });
       return;
@@ -1071,7 +1103,7 @@ export function CreancesAbonnesView({
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html lang="${language}">
+      <html lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}">
         <head>
           <meta charset="utf-8" />
           <title>${copy.printTitle}</title>
@@ -1142,8 +1174,8 @@ export function CreancesAbonnesView({
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      void showAlert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.', {
-        title: 'Autorisation requise',
+      void showAlert(t("subscriberDebt.allowPopupsToPrint"), {
+        title: t("subscriberDebt.permissionRequired"),
         icon: 'warning',
       });
       return;
@@ -1191,10 +1223,10 @@ export function CreancesAbonnesView({
     }
 
     const filterTexts: string[] = [];
-    if (filterTypesAbon.length > 0) filterTexts.push(`Type: ${filterTypesAbon.join(', ')}`);
-    if (filterEtatsCpt.length > 0) filterTexts.push(`États: ${filterEtatsCpt.join(', ')}`);
-    if (filterTourneesTable.length > 0) filterTexts.push(`Tournées: ${filterTourneesTable.join(', ')}`);
-    if (search.trim()) filterTexts.push(`Recherche: ${search.trim()}`);
+    if (filterTypesAbon.length > 0) filterTexts.push(`${t("subscriberDebt.type")}: ${filterTypesAbon.join(', ')}`);
+    if (filterEtatsCpt.length > 0) filterTexts.push(`${t("subscriberDebt.states")}: ${filterEtatsCpt.join(', ')}`);
+    if (filterTourneesTable.length > 0) filterTexts.push(`${t("subscriberDebt.tours")}: ${filterTourneesTable.join(', ')}`);
+    if (search.trim()) filterTexts.push(`${t("subscriberDebt.search")}: ${search.trim()}`);
 
     const getQuarter = (monthStr: string) => {
       const m = parseInt(monthStr, 10);
@@ -1269,15 +1301,15 @@ export function CreancesAbonnesView({
       grandTotal += antecedentColumnTotal;
     }
 
-    const fmtClean = (n: number) => n===0? '—' : new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
-    const fmtCleanTotal = (n: number) => new Intl.NumberFormat('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
+    const fmtClean = (n: number) => n===0? '—' : new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
+    const fmtCleanTotal = (n: number) => new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202F\u00A0]/g,' ') + '\u00A0DA';
 
     // Construct print html content
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="${i18n.language}" dir="${i18n.language === "ar" ? "rtl" : "ltr"}">
         <head>
-          <title>Détails des Créances par Facture et Trimestre (10 ans) - Abonnés</title>
+          <title>${t("subscriberDebt.invoicePrintTitle")}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
             @page {
@@ -1518,28 +1550,28 @@ export function CreancesAbonnesView({
               <img src="${window.location.origin}/ade.png" alt="ADE Logo" style="height: 25px; width: auto;" />
               <div style="display: flex; flex-direction: column;">
                 <span class="logo-text">HydroPilot</span>
-                <span class="company-name">Algérienne Des Eaux</span>
+                <span class="company-name">${t("subscriberDebt.companyName")}</span>
               </div>
             </div>
             <div class="title-section">
-              <h1 class="title">Créance Abonnés — Impression par Facture</h1>
-              <p class="subtitle">Détails des factures impayées (mensuelles et/ou trimestrielles) sur 10 ans (${startYear} - ${endYear})</p>
+              <h1 class="title">${t("subscriberDebt.invoicePrintTitle")}</h1>
+              <p class="subtitle">${t("subscriberDebt.invoicePrintSubtitle", { startYear, endYear })}</p>
             </div>
           </div>
 
-          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(t => `<div class="filter-item"><span class="filter-label">Filtres appliqués :</span> ${t}</div>`).join('')}</div>` : ''}
+          ${filterTexts.length > 0 ? `<div class="filters">${filterTexts.map(text => `<div class="filter-item"><span class="filter-label">${t("subscriberDebt.appliedFilters")}:</span> ${text}</div>`).join('')}</div>` : ''}
 
           <div class="meta-grid">
             <div class="meta-item">
-              <span class="meta-label">Total Abonnés</span>
+              <span class="meta-label">${t("subscriberDebt.subscriberCount")}</span>
               <span class="meta-value">${sourceRows.length}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Période d'Analyse</span>
-              <span class="meta-value">10 ans (${startYear} à ${endYear})</span>
+              <span class="meta-label">${t("subscriberDebt.analysisPeriod")}</span>
+              <span class="meta-value">${t("subscriberDebt.tenYearPeriod", { startYear, endYear })}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Montant Total Créance Table</span>
+              <span class="meta-label">${t("subscriberDebt.totalDebtTable")}</span>
               <span class="meta-value">${fmtCleanTotal(grandTotal)}</span>
             </div>
           </div>
@@ -1547,22 +1579,24 @@ export function CreancesAbonnesView({
           <table>
             <thead>
               <tr>
-                <th style="width: 4%">N° Ordre</th>
-                <th style="width: 14%; text-align: left;">Informations</th>
-                <th style="width: 8%; text-align: left;">Période</th>
-                ${hasAntecedents ? `<th class="year-col" style="background-color: #FEE2E2; color: #991B1B;">Ant. ${antecedentYear}</th>` : ''}
+                <th style="width: 4%">${t("subscriberDebt.orderNumber")}</th>
+                <th style="width: 14%; text-align: left;">${t("subscriberDebt.information")}</th>
+                <th style="width: 8%; text-align: left;">${t("subscriberDebt.period")}</th>
+                ${hasAntecedents ? `<th class="year-col" style="background-color: #FEE2E2; color: #991B1B;">${t("subscriberDebt.antecedent")} ${antecedentYear}</th>` : ''}
                 ${years.map(y => `<th class="year-col">${y}</th>`).join('')}
-                <th style="width: 10%; background-color: #E5E7EB; color: #111827;">Total Créance</th>
+                <th style="width: 10%; background-color: #E5E7EB; color: #111827;">${t("subscriberDebt.totalDebt")}</th>
               </tr>
             </thead>
             <tbody>
               ${matrixRows.map((mr, mi) => {
-                const monthLabels = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+                const monthLabels = Array.from({ length: 12 }, (_, month) =>
+                  new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, month, 1)))
+                );
                 const resilieClass = mr.etat_cpt === 'RESILIE' ? 'resilie-row' : '';
                 const infoCellClass = mr.etat_cpt === 'RESILIE' ? 'info-cell resilie' : 'info-cell';
                 const orderNumber = String(mi + 1).padStart(2, '0');
 
-                let periodsToShow: { label: string; keys: string[] }[] = [];
+                let periodsToShow: { label: string; keys: string[]; quarter?: number }[] = [];
                 let rowSpan = 5;
 
                 if (mr.isMonthlySolo) {
@@ -1573,10 +1607,10 @@ export function CreancesAbonnesView({
                   rowSpan = 13;
                 } else {
                   periodsToShow = [
-                    { label: "1° Trim", keys: ["01", "02", "03"] },
-                    { label: "2° Trim", keys: ["04", "05", "06"] },
-                    { label: "3° Trim", keys: ["07", "08", "09"] },
-                    { label: "4° Trim", keys: ["10", "11", "12"] }
+                    { label: t("subscriberDebt.quarter1"), quarter: 1, keys: ["01", "02", "03"] },
+                    { label: t("subscriberDebt.quarter2"), quarter: 2, keys: ["04", "05", "06"] },
+                    { label: t("subscriberDebt.quarter3"), quarter: 3, keys: ["07", "08", "09"] },
+                    { label: t("subscriberDebt.quarter4"), quarter: 4, keys: ["10", "11", "12"] }
                   ];
                   rowSpan = 5;
                 }
@@ -1588,14 +1622,14 @@ export function CreancesAbonnesView({
 
                   const infoCellHtml = idx === 0 ? `
                     <td rowspan="${rowSpan}" class="${infoCellClass}">
-                      <strong>Code:</strong> ${mr.numab || '—'}<br/>
-                      <strong>Nom:</strong> ${mr.name || mr.raisoc || '—'}<br/>
-                      <strong>Adresse:</strong> ${mr.adresse || '—'}<br/>
-                      ${mr.bloc && mr.bloc !== '—' ? `<strong>Bloc:</strong> ${mr.bloc}<br/>` : ''}
-                      ${mr.ndom && mr.ndom !== '—' ? `<strong>N° Dom:</strong> ${mr.ndom}<br/>` : ''}
-                      <strong>N° Série:</strong> ${mr.numser || '—'}<br/>
-                      <strong>État:</strong> ${mr.etat_cpt || '—'}<br/>
-                      <strong>Tournée:</strong> ${mr.tournee ? `T-${mr.tournee}` : '—'}
+                      <strong>${t("subscriberDebt.subscriberCode")}:</strong> ${mr.numab || '—'}<br/>
+                      <strong>${t("subscriberDebt.name")}:</strong> ${mr.name || mr.raisoc || '—'}<br/>
+                      <strong>${t("subscriberDebt.address")}:</strong> ${mr.adresse || '—'}<br/>
+                      ${mr.bloc && mr.bloc !== '—' ? `<strong>${t("subscriberDebt.block")}:</strong> ${mr.bloc}<br/>` : ''}
+                      ${mr.ndom && mr.ndom !== '—' ? `<strong>${t("subscriberDebt.doorNumber")}:</strong> ${mr.ndom}<br/>` : ''}
+                      <strong>${t("subscriberDebt.meterSerialNumberShort")}:</strong> ${mr.numser || '—'}<br/>
+                      <strong>${t("subscriberDebt.accountStatus")}:</strong> ${mr.etat_cpt || '—'}<br/>
+                      <strong>${t("subscriberDebt.tour")}:</strong> ${mr.tournee ? `T-${mr.tournee}` : '—'}
                     </td>
                   ` : '';
 
@@ -1606,7 +1640,7 @@ export function CreancesAbonnesView({
                     if (mr.isMonthlySolo) {
                       antVal = mr.cellAmounts[`Ant-M${period.keys[0]}`] || 0;
                     } else {
-                      const q = parseInt(period.label.charAt(0));
+                      const q = period.quarter!;
                       antVal = mr.cellAmounts[`Ant-Q${q}`] || 0;
                     }
                     const hasVal = antVal >= 0.01;
@@ -1618,7 +1652,7 @@ export function CreancesAbonnesView({
                     if (mr.isMonthlySolo) {
                       val = mr.cellAmounts[`${y}-M${period.keys[0]}`] || 0;
                     } else {
-                      const q = parseInt(period.label.charAt(0));
+                      const q = period.quarter!;
                       val = mr.cellAmounts[`${y}-Q${q}`] || 0;
                     }
                     const hasVal = val >= 0.01;
@@ -1675,7 +1709,7 @@ export function CreancesAbonnesView({
 
                 const totalRowHtml = `
                   <tr class="subtotal-row ${resilieClass}">
-                    <td class="q-label-cell" style="background-color: #EAECF0;">TOTAL</td>
+                    <td class="q-label-cell" style="background-color: #EAECF0;">${t("subscriberDebt.total")}</td>
                     ${antTotalCellHtml}
                     ${subTotalYearCellsHtml}
                   </tr>
@@ -1685,7 +1719,7 @@ export function CreancesAbonnesView({
               }).join('')}
 
               <tr class="footer-row">
-                <td colspan="3" style="text-align: left;">TOTAL GÉNÉRAL</td>
+                <td colspan="3" style="text-align: left;">${t("subscriberDebt.grandTotal")}</td>
                 ${hasAntecedents ? `<td class="total-sum" style="background-color: #E5E7EB !important; color: #111827 !important; text-align: right;">${fmtCleanTotal(antecedentColumnTotal)}</td>` : ''}
                 ${years.map(y => `<td class="total-sum">${fmtCleanTotal(columnTotals[y] || 0)}</td>`).join('')}
                 <td class="total-sum" style="background-color: #E5E7EB !important; color: #111827 !important;">${fmtCleanTotal(grandTotal)}</td>
@@ -1710,14 +1744,14 @@ export function CreancesAbonnesView({
   };
 
   const OP_OPTIONS = [
-    { value: '>=', label: '≥ (Supérieur ou égal)' },
-    { value: '=',  label: '= (Égal à)' },
-    { value: '<=', label: '≤ (Inférieur ou égal)' },
+    { value: '>=', label: `≥ (${t("subscriberDebt.greaterThanOrEqual")})` },
+    { value: '=',  label: `= (${t("subscriberDebt.equalTo")})` },
+    { value: '<=', label: `≤ (${t("subscriberDebt.lessThanOrEqual")})` },
   ];
   const DAY_OP_OPTIONS = [
-    { value: '>', label: '> Plus de N jours' },
-    { value: '=', label: '= Exactement N jours' },
-    { value: '<', label: '< Moins de N jours' },
+    { value: '>', label: `> ${t("subscriberDebt.moreThanNDays")}` },
+    { value: '=', label: `= ${t("subscriberDebt.exactlyNDays")}` },
+    { value: '<', label: `< ${t("subscriberDebt.lessThanNDays")}` },
   ];
 
   const inputCls = "w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl text-sm sm:text-xs font-bold text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100/60 transition-all";
@@ -1732,11 +1766,11 @@ export function CreancesAbonnesView({
         <BackToDashboardButton onClick={onBack} />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
-            <h2 className="page-title text-[#101828]">Créances Abonnés</h2>
+            <h2 className="page-title text-[#101828]">{t("subscriberDebt.pageTitle")}</h2>
             <p className="text-sm text-[#667085] mt-1 font-medium">
               {secteurLabel
-                ? `Créanciers du centre ${secteurLabel} — filtres nominatifs ci-dessous`
-                : 'Liste nominative des abonnés créanciers — toute l\'unité'}
+                ? t("subscriberDebt.centerSubtitle", { center: secteurLabel })
+                : t("subscriberDebt.unitSubtitle")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -1750,7 +1784,7 @@ export function CreancesAbonnesView({
             />
             {dataLoaded && !dataLoading && (
               <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-full border border-emerald-100">
-                {allSubscribers.length} créancier{allSubscribers.length !== 1 ? 's' : ''}
+                {t("subscriberDebt.creditorCount", { count: allSubscribers.length })}
               </span>
             )}
             {dataLoading && (
@@ -1759,7 +1793,7 @@ export function CreancesAbonnesView({
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-brand-500" />
                 </span>
-                Chargement en cours…
+                {t("subscriberDebt.loading")}
               </span>
             )}
           </div>
@@ -1770,8 +1804,8 @@ export function CreancesAbonnesView({
         <div className="flex items-center gap-3 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-xs font-bold text-[#245A83] no-print">
           <MapPin size={16} className="shrink-0" />
           <span>
-            Données limitées au centre <strong className="font-black">{secteurLabel}</strong>
-            {uniteLabel ? ` (${uniteLabel})` : ''}. Changez de centre pour recharger la liste.
+            {t("subscriberDebt.limitedToCenter", { center: secteurLabel })}
+            {uniteLabel ? ` (${uniteLabel})` : ''}. {t("subscriberDebt.changeCenterToReload")}
           </span>
         </div>
       )}
@@ -1786,8 +1820,8 @@ export function CreancesAbonnesView({
             <Search size={14} className="text-brand-600" />
           </div>
           <div className="flex-1 text-left">
-            <h3 className="text-sm font-black text-[#101828]">Critères de Filtrage</h3>
-            <p className="text-xs text-[#667085] font-medium">Définissez vos critères puis cliquez sur Rechercher</p>
+            <h3 className="text-sm font-black text-[#101828]">{t("subscriberDebt.filterCriteria")}</h3>
+            <p className="text-xs text-[#667085] font-medium">{t("subscriberDebt.defineFiltersAndSearch")}</p>
           </div>
           <div className="text-[#98A2B3]">
             {filterExpanded ? (
@@ -1810,15 +1844,15 @@ export function CreancesAbonnesView({
                 </div>
               </div>
               <div className="text-center">
-                <p className="text-sm font-black text-[#344054]">Chargement des données…</p>
-                <p className="text-xs text-[#98A2B3] mt-1 font-medium">Analyse des créances en cours, veuillez patienter</p>
+                <p className="text-sm font-black text-[#344054]">{t("subscriberDebt.loadingData")}</p>
+                <p className="text-xs text-[#98A2B3] mt-1 font-medium">{t("subscriberDebt.analyzingDebtsPleaseWait")}</p>
               </div>
             </div>
           ) : error ? (
             <div className="flex flex-col items-center gap-3 py-10">
               <p className="text-sm font-bold text-rose-600">{error}</p>
               <button onClick={() => void loadData()} className="px-4 py-2 bg-rose-50 border border-rose-100 text-rose-600 rounded-xl text-xs font-bold hover:bg-rose-100 transition-all">
-                Réessayer le chargement
+                {t("subscriberDebt.retryLoading")}
               </button>
             </div>
           ) : (
@@ -1832,20 +1866,20 @@ export function CreancesAbonnesView({
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-100 text-[11px] font-black text-brand-600">1</span>
                       <div>
                         <p className="text-[11px] font-black text-[#101828]">
-                          <span className="mb-0.5 block text-[10px] font-black uppercase tracking-[0.25em] text-[#667085]">Identification</span>
-                          Tournées, quartiers et codes abonnés
+                          <span className="mb-0.5 block text-[10px] font-black uppercase tracking-[0.25em] text-[#667085]">{t("subscriberDebt.identification")}</span>
+                          {t("subscriberDebt.toursDistrictsSubscriberCodes")}
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">Localisation</span>
+                    <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">{t("subscriberDebt.location")}</span>
                   </div>
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Tournée(s)</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.tours")}</label>
                       <div className="flex w-full flex-row items-center gap-2">
                         <input
                           type="text"
-                          placeholder="ex: 1, 15, 2"
+                          placeholder={t("subscriberDebt.exampleTours")}
                           value={newTourneeInput}
                           onChange={e => setNewTourneeInput(e.target.value)}
                           onKeyPress={e => e.key === 'Enter' && addTournee()}
@@ -1856,21 +1890,21 @@ export function CreancesAbonnesView({
                           disabled={!newTourneeInput.trim()}
                           className="shrink-0 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-black hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Ajouter
+                          {t("subscriberDebt.add")}
                         </button>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">Vide = toutes les tournées</p>
+                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">{t("subscriberDebt.emptyMeansAllTours")}</p>
                     </div>
 
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Quartier</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.district")}</label>
                       <div className="flex w-full flex-row items-center gap-2">
                         <select
                           value={newQuartierInput}
                           onChange={e => setNewQuartierInput(e.target.value)}
                           className="w-full min-w-0 flex-1 px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl text-xs font-black text-[#475467] outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100/60 transition-all appearance-none cursor-pointer"
                         >
-                          <option value="">-- Sélectionner --</option>
+                          <option value="">{t("subscriberDebt.select")}</option>
                           {allQuartiers
                             .filter(q => !customQuartiers.includes(q.code))
                             .map(q => (
@@ -1884,18 +1918,18 @@ export function CreancesAbonnesView({
                           disabled={!newQuartierInput}
                           className="shrink-0 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-black hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Ajouter
+                          {t("subscriberDebt.add")}
                         </button>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">Vide = tous les quartiers</p>
+                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">{t("subscriberDebt.emptyMeansAllDistricts")}</p>
                     </div>
 
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Code Abonné(s)</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.subscriberCodes")}</label>
                       <div className="flex w-full flex-row items-center gap-2">
                         <input
                           type="text"
-                          placeholder="ex: 00123"
+                          placeholder={t("subscriberDebt.exampleSubscriberCode")}
                           value={newCodeAbonneInput}
                           onChange={e => setNewCodeAbonneInput(e.target.value.toUpperCase().slice(0, 6))}
                           onKeyPress={e => e.key === 'Enter' && addCodeAbonne()}
@@ -1906,10 +1940,10 @@ export function CreancesAbonnesView({
                           disabled={!newCodeAbonneInput.trim()}
                           className="shrink-0 px-4 py-2.5 bg-violet-600 text-white rounded-xl text-xs font-black hover:bg-violet-700 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Ajouter
+                          {t("subscriberDebt.add")}
                         </button>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">Ajoutez un code à la fois puis validez</p>
+                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">{t("subscriberDebt.addCodesOneAtATime")}</p>
                     </div>
                   </div>
                 </div>
@@ -1921,16 +1955,16 @@ export function CreancesAbonnesView({
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-[11px] font-black text-amber-600">2</span>
                       <div>
                         <p className="text-[11px] font-black text-[#101828]">
-                          <span className="mb-0.5 block text-[10px] font-black uppercase tracking-[0.25em] text-[#667085]">Critères financiers</span>
-                          Montant, factures impayées et ancienneté
+                          <span className="mb-0.5 block text-[10px] font-black uppercase tracking-[0.25em] text-[#667085]">{t("subscriberDebt.financialCriteria")}</span>
+                          {t("subscriberDebt.amountInvoicesAndAge")}
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full border border-amber-100 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Finance</span>
+                    <span className="rounded-full border border-amber-100 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">{t("subscriberDebt.finance")}</span>
                   </div>
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Montant de Créance</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.debtAmount")}</label>
                       <div className="flex gap-2">
                         <div className="relative w-20 flex-shrink-0">
                           <select
@@ -1952,13 +1986,13 @@ export function CreancesAbonnesView({
                       </div>
                       <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">
                         {montantOp === '=' && montantVal.trim() === '0'
-                          ? '= 0 affiche les abonnés sans facture impayée'
-                          : 'Laissez vide pour ignorer'}
+                          ? t("subscriberDebt.zeroShowsNoUnpaidInvoices")
+                          : t("subscriberDebt.leaveBlankToIgnore")}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Factures Impayées</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.unpaidInvoices")}</label>
                       <div className="flex gap-2">
                         <div className="relative w-20 flex-shrink-0">
                           <select
@@ -1979,11 +2013,11 @@ export function CreancesAbonnesView({
                           step="1"
                         />
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">Laissez vide pour ignorer</p>
+                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">{t("subscriberDebt.leaveBlankToIgnore")}</p>
                     </div>
 
                     <div className="rounded-2xl border border-[#E4E7EC] bg-white/90 p-3">
-                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">Ancienneté Paiement</label>
+                      <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-[#667085]">{t("subscriberDebt.paymentAge")}</label>
                       <div className="flex gap-2">
                         <div className="relative w-20 flex-shrink-0">
                           <select
@@ -2004,10 +2038,10 @@ export function CreancesAbonnesView({
                             min="0"
                             step="1"
                           />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#98A2B3]">j</span>
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#98A2B3]">{t("subscriberDebt.dayAbbreviation")}</span>
                         </div>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">Sans paiement = inclus</p>
+                      <p className="mt-1.5 text-[10px] text-[#98A2B3] font-medium">{t("subscriberDebt.noPaymentIncluded")}</p>
                     </div>
                   </div>
                 </div>
@@ -2018,7 +2052,7 @@ export function CreancesAbonnesView({
                 <div className="flex flex-col gap-3 p-4 bg-slate-50 border border-slate-200 rounded-xl mt-6">
                   {customQuartiers.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Quartiers ajoutés :</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-indigo-700">{t("subscriberDebt.addedDistricts")}:</span>
                       {customQuartiers.map(code => {
                         const q = allQuartiers.find(q => q.code === code);
                         return (
@@ -2033,7 +2067,7 @@ export function CreancesAbonnesView({
                   )}
                   {customTournees.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-blue-700">Tournées ajoutées :</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-blue-700">{t("subscriberDebt.addedTours")}:</span>
                       {customTournees.map(t => (
                         <span key={t} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-blue-700 rounded-lg text-[11px] font-black border border-blue-200 shadow-sm">
                           {t}
@@ -2044,7 +2078,7 @@ export function CreancesAbonnesView({
                   )}
                   {customCodesAbonnes.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-violet-700">Codes abonnés ajoutés :</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-violet-700">{t("subscriberDebt.addedSubscriberCodes")}:</span>
                       {customCodesAbonnes.map(code => (
                         <span key={code} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-violet-700 rounded-lg text-[11px] font-black border border-violet-200 shadow-sm">
                           {code}
@@ -2053,7 +2087,7 @@ export function CreancesAbonnesView({
                       ))}
                     </div>
                   )}
-                  <button onClick={() => { setCustomTournees([]); setCustomCodesAbonnes([]); setCustomQuartiers([]); setNewQuartierInput(''); }} className="text-[10px] text-rose-500 font-bold hover:text-rose-700 ml-auto">Tout effacer</button>
+                  <button onClick={() => { setCustomTournees([]); setCustomCodesAbonnes([]); setCustomQuartiers([]); setNewQuartierInput(''); }} className="text-[10px] text-rose-500 font-bold hover:text-rose-700 ml-auto">{t("subscriberDebt.clearAll")}</button>
                 </div>
               )}
             </>
@@ -2067,7 +2101,7 @@ export function CreancesAbonnesView({
               onClick={resetFilters}
               className="px-5 py-2.5 rounded-xl text-xs font-black text-[#667085] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] active:scale-95 transition-all"
             >
-              Réinitialiser
+              {t("subscriberDebt.reset")}
             </button>
             <button
               onClick={applyFilters}
@@ -2075,8 +2109,8 @@ export function CreancesAbonnesView({
               className="inline-flex items-center gap-2 px-7 py-3 bg-brand-600 text-white rounded-xl text-sm font-black hover:bg-brand-700 active:scale-95 transition-all shadow-lg shadow-brand-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Search size={15} />
-              <span className="sm:hidden">Rechercher</span>
-              <span className="hidden sm:inline">Rechercher les Créanciers</span>
+              <span className="sm:hidden">{t("subscriberDebt.search")}</span>
+              <span className="hidden sm:inline">{t("subscriberDebt.searchCreditors")}</span>
             </button>
           </div>
         )}
@@ -2090,8 +2124,8 @@ export function CreancesAbonnesView({
           <div className="w-16 h-16 bg-brand-50 rounded-full flex items-center justify-center border border-brand-100">
             <Search size={24} className="text-brand-400" />
           </div>
-          <p className="text-base font-black text-[#344054]">Configurez vos critères puis cliquez sur Rechercher</p>
-          <p className="text-xs text-[#98A2B3] font-medium">Les résultats apparaîtront ici</p>
+          <p className="text-base font-black text-[#344054]">{t("subscriberDebt.configureFiltersAndSearch")}</p>
+          <p className="text-xs text-[#98A2B3] font-medium">{t("subscriberDebt.resultsAppearHere")}</p>
         </div>
       ) : (
         <div className="bg-white border border-[#E4E7EC] shadow-sm rounded-[1.25rem] sm:rounded-[2rem] overflow-hidden">
@@ -2099,11 +2133,11 @@ export function CreancesAbonnesView({
           <div className="flex flex-col gap-3 px-4 sm:px-6 lg:px-8 py-4 sm:py-5 border-b border-[#F2F4F7] bg-slate-50/30">
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black border ${results.length === 0 ? 'bg-slate-50 text-slate-600 border-slate-200' : 'bg-rose-50 text-rose-700 border-rose-100'}`}>
-                {results.length} abonné{results.length !== 1 ? 's' : ''} créancier{results.length !== 1 ? 's' : ''}
+                {t("subscriberDebt.creditorCount", { count: results.length })}
               </span>
               {tableTotals.count > 0 && (
                 <span className="text-xs text-[#667085] font-bold">
-                  Total créances : <span className="text-rose-600 whitespace-nowrap">{fmt(tableTotals.montant)}</span>
+                  {t("subscriberDebt.totalDebt")}: <span className="text-rose-600 whitespace-nowrap">{fmt(tableTotals.montant)}</span>
                 </span>
               )}
             </div>
@@ -2112,7 +2146,7 @@ export function CreancesAbonnesView({
                 <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
                 <input
                   type="text"
-                  placeholder="Affiner par code ou nom..."
+                  placeholder={t("subscriberDebt.refineByCodeOrName")}
                   value={search}
                   onChange={e => { setSearch(e.target.value); setPage(1); }}
                   className="w-full pl-8 pr-4 py-2.5 bg-[#F9FAFB] border border-[#E4E7EC] rounded-xl text-sm sm:text-xs font-bold text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-brand-300 transition-all"
@@ -2122,18 +2156,18 @@ export function CreancesAbonnesView({
                 {selectedCount > 0 ? (
                   <>
                     <span className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-brand-50 text-brand-700 border border-brand-100">
-                      <strong>{selectedCount}</strong> abonné{selectedCount !== 1 ? 's' : ''} sélectionné{selectedCount !== 1 ? 's' : ''}
+                      {t("subscriberDebt.selectedSubscriberCount", { count: selectedCount })}
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedNumabs([])}
                       className="min-h-10 px-3 py-2 rounded-xl bg-white border border-[#E4E7EC] text-[#344054] hover:bg-[#F9FAFB] text-xs font-black"
                     >
-                      Effacer la sélection
+                      {t("subscriberDebt.clearSelection")}
                     </button>
                   </>
                 ) : (
-                  <span className="text-xs text-[#98A2B3]">Sélectionnez les lignes pour imprimer uniquement celles-ci.</span>
+                  <span className="text-xs text-[#98A2B3]">{t("subscriberDebt.selectRowsToPrint")}</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -2142,7 +2176,7 @@ export function CreancesAbonnesView({
                 disabled={selectedRows.length === 0}
                 className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-white border border-[#E4E7EC] text-[#344054] rounded-xl text-xs font-black hover:bg-[#F9FAFB] hover:border-[#D0D5DD] active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Printer size={13} /> {selectedCount > 0 ? 'Imprimer la sélection' : 'Imprimer tout'}
+                <Printer size={13} /> {selectedCount > 0 ? t("subscriberDebt.printSelection") : t("subscriberDebt.printAll")}
               </button>
               <div className="relative">
                 <button
@@ -2153,17 +2187,17 @@ export function CreancesAbonnesView({
                   aria-expanded={showNoticeLanguageMenu}
                   className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-black hover:bg-amber-100 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Printer size={13} /> <span className="sm:hidden">Mises en demeure</span><span className="hidden sm:inline">Imprimer les mises en demeure</span>
+                  <Printer size={13} /> <span className="sm:hidden">{t("subscriberDebt.formalNotices")}</span><span className="hidden sm:inline">{t("subscriberDebt.printFormalNotices")}</span>
                   <ChevronDown size={13} className={`transition-transform ${showNoticeLanguageMenu ? 'rotate-180' : ''}`} />
                 </button>
                 {showNoticeLanguageMenu && (
                   <div
                     role="menu"
-                    aria-label="Choisir la langue de la mise en demeure"
+                    aria-label={t("subscriberDebt.chooseNoticeLanguage")}
                     className="absolute right-0 top-full z-30 mt-2 min-w-44 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white p-1.5 shadow-lg"
                   >
                     {([
-                      { language: 'fr', label: 'Français' },
+                      { language: 'fr', label: t("subscriberDebt.frenchLanguage") },
                       { language: 'en', label: 'English' },
                       { language: 'ar', label: 'العربية' },
                     ] as const).map(({ language, label }) => (
@@ -2188,14 +2222,14 @@ export function CreancesAbonnesView({
                 disabled={sorted.length === 0}
                 className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-brand-50 text-brand-700 border border-brand-100 rounded-xl text-xs font-black hover:bg-brand-100 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Printer size={13} /> <span className="sm:hidden">Factures impayées</span><span className="hidden sm:inline">Détails des factures impayées</span>
+                <Printer size={13} /> <span className="sm:hidden">{t("subscriberDebt.unpaidInvoices")}</span><span className="hidden sm:inline">{t("subscriberDebt.unpaidInvoiceDetails")}</span>
               </button>
               <button
                 onClick={exportCSV}
                 disabled={sorted.length === 0}
                 className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black hover:bg-emerald-700 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <FileSpreadsheet size={13} /> Exporter CSV
+                <FileSpreadsheet size={13} /> {t("subscriberDebt.exportCsv")}
               </button>
               </div>
             </div>
@@ -2204,13 +2238,13 @@ export function CreancesAbonnesView({
           {/* Filtres colonnes tableau (sélection multiple) */}
           <div className="flex flex-wrap items-start gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8 py-4 border-b border-[#F2F4F7] bg-brand-50/20">
             <div className="min-w-0 w-full sm:min-w-[220px] sm:flex-1">
-              <label className={labelCls}>Type Abonné</label>
+              <label className={labelCls}>{t("subscriberDebt.subscriberType")}</label>
               <select
                 value=""
                 onChange={e => addTableFilter(e.target.value, filterTypesAbon, setFilterTypesAbon)}
                 className={selectCls}
               >
-                <option value="">Ajouter un type…</option>
+                <option value="">{t("subscriberDebt.addType")}</option>
                 {filterOptions.types
                   .filter(t => !filterTypesAbon.includes(t))
                   .map(t => (
@@ -2243,17 +2277,17 @@ export function CreancesAbonnesView({
                   </button>
                 </div>
               ) : (
-                <p className="text-[10px] text-[#98A2B3] mt-1.5">Aucun — tous les types</p>
+                <p className="text-[10px] text-[#98A2B3] mt-1.5">{t("subscriberDebt.noneAllTypes")}</p>
               )}
             </div>
             <div className="min-w-0 w-full sm:min-w-[220px] sm:flex-1">
-              <label className={labelCls}>État Cpt</label>
+              <label className={labelCls}>{t("subscriberDebt.accountStatusShort")}</label>
               <select
                 value=""
                 onChange={e => addTableFilter(e.target.value, filterEtatsCpt, setFilterEtatsCpt)}
                 className={selectCls}
               >
-                <option value="">Ajouter un état…</option>
+                <option value="">{t("subscriberDebt.addStatus")}</option>
                 {filterOptions.etats
                   .filter(e => !filterEtatsCpt.includes(e))
                   .map(e => (
@@ -2286,17 +2320,17 @@ export function CreancesAbonnesView({
                   </button>
                 </div>
               ) : (
-                <p className="text-[10px] text-[#98A2B3] mt-1.5">Aucun — tous les états</p>
+                <p className="text-[10px] text-[#98A2B3] mt-1.5">{t("subscriberDebt.noneAllStatuses")}</p>
               )}
             </div>
             <div className="min-w-0 w-full sm:min-w-[160px] sm:flex-1">
-              <label className={labelCls}>Tournée</label>
+              <label className={labelCls}>{t("subscriberDebt.tour")}</label>
               <select
                 value=""
                 onChange={e => addTableFilter(e.target.value, filterTourneesTable, setFilterTourneesTable)}
                 className={selectCls}
               >
-                <option value="">Ajouter une tournée…</option>
+                <option value="">{t("subscriberDebt.addTour")}</option>
                 {filterOptions.tournees
                   .filter(t => !filterTourneesTable.includes(t))
                   .map(t => (
@@ -2329,7 +2363,7 @@ export function CreancesAbonnesView({
                   </button>
                 </div>
               ) : (
-                <p className="text-[10px] text-[#98A2B3] mt-1.5">Aucune — toutes les tournées</p>
+                <p className="text-[10px] text-[#98A2B3] mt-1.5">{t("subscriberDebt.noneAllTours")}</p>
               )}
             </div>
             {hasTableColumnFilters && (
@@ -2343,7 +2377,7 @@ export function CreancesAbonnesView({
                 }}
                 className="px-4 py-2.5 rounded-xl text-xs font-black text-brand-700 bg-white border border-brand-200 hover:bg-brand-50 transition-all self-end"
               >
-                Effacer tous les filtres
+                {t("subscriberDebt.clearAllFilters")}
               </button>
             )}
           </div>
@@ -2357,10 +2391,10 @@ export function CreancesAbonnesView({
                 </div>
                 <p className="text-sm font-bold text-[#667085]">
                   {results.length === 0
-                    ? 'Aucun abonné ne correspond à ces critères.'
-                    : 'Aucun résultat avec les filtres du tableau.'}
+                    ? t("subscriberDebt.noSubscribersMatchCriteria")
+                    : t("subscriberDebt.noResultsWithTableFilters")}
                 </p>
-                <p className="text-xs text-[#98A2B3]">Essayez d\'assouplir vos conditions de filtrage.</p>
+                <p className="text-xs text-[#98A2B3]">{t("subscriberDebt.tryLooseningFilters")}</p>
               </div>
             ) : (
               <table className="w-full min-w-[72rem] text-left border-collapse">
@@ -2381,20 +2415,20 @@ export function CreancesAbonnesView({
                       />
                     </th>
                     <th className="px-8 py-5 w-12">#</th>
-                    <Th label="Code Abonné" field="numab" />
-                    <Th label="Nom / Raison Sociale" field="name" />
-                    <Th label="Adresse" field="adresse" align="center" />
-                    <Th label="Bloc" field="bloc" align="center" />
-                    <Th label="N° Dom" field="ndom" align="center" />
-                    <Th label="Type Abonné" field="type_abon" align="center" />
-                    <Th label="État Cpt" field="etat_cpt" align="center" />
-                    <Th label="N° Série Compteur" field="numser" align="center" />
-                    <Th label="Quartier" field="quartier_code" align="center" />
-                    <Th label="Tournée" field="tournee" align="center" />
-                    <Th label="Dernier Paiement" field="raw_last_payment" align="center" />
-                    <Th label="Factures Impayées" field="nombre_creance" align="center" />
-                    <Th label="Montant Créance" field="montant_creance" align="right" px="px-4" />
-                    <Th label="Statut" field="statut" align="center" />
+                    <Th label={t("subscriberDebt.subscriberCode")} field="numab" />
+                    <Th label={t("subscriberDebt.nameOrCompany")} field="name" />
+                    <Th label={t("subscriberDebt.address")} field="adresse" align="center" />
+                    <Th label={t("subscriberDebt.block")} field="bloc" align="center" />
+                    <Th label={t("subscriberDebt.doorNumber")} field="ndom" align="center" />
+                    <Th label={t("subscriberDebt.subscriberType")} field="type_abon" align="center" />
+                    <Th label={t("subscriberDebt.accountStatusShort")} field="etat_cpt" align="center" />
+                    <Th label={t("subscriberDebt.meterSerialNumber")} field="numser" align="center" />
+                    <Th label={t("subscriberDebt.district")} field="quartier_code" align="center" />
+                    <Th label={t("subscriberDebt.tour")} field="tournee" align="center" />
+                    <Th label={t("subscriberDebt.lastPayment")} field="raw_last_payment" align="center" />
+                    <Th label={t("subscriberDebt.unpaidInvoices")} field="nombre_creance" align="center" />
+                    <Th label={t("subscriberDebt.debtAmount")} field="montant_creance" align="right" px="px-4" />
+                    <Th label={t("subscriberDebt.status")} field="statut" align="center" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
@@ -2442,8 +2476,8 @@ export function CreancesAbonnesView({
                         <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[220px]">{s.adresse}</td>
                         <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium">{s.bloc}</td>
                         <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium">{s.ndom}</td>
-                        <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[200px]" title={s.type_abon_code ? `Code T${s.type_abon_code}` : undefined}>{s.type_abon}</td>
-                        <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[180px]" title={s.etat_cpt_code ? `Code ${s.etat_cpt_code}` : undefined}>{s.etat_cpt}</td>
+                        <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[200px]" title={s.type_abon_code ? `${t("subscriberDebt.codeLabel")} T${s.type_abon_code}` : undefined}>{s.type_abon}</td>
+                        <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[180px]" title={s.etat_cpt_code ? `${t("subscriberDebt.codeLabel")} ${s.etat_cpt_code}` : undefined}>{s.etat_cpt}</td>
                         <td className="px-6 py-4 text-center text-xs font-mono font-bold text-[#101828]">{s.numser}</td>
                         <td className="px-6 py-4 text-center text-xs text-[#475467] font-medium max-w-[150px] truncate" title={s.quartier_name}>
                           <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-black border bg-indigo-50 text-indigo-700 border-indigo-100">
@@ -2463,7 +2497,7 @@ export function CreancesAbonnesView({
                                 : 'bg-slate-50 text-slate-600 border-slate-200'
                           }`}>
                             <Calendar size={10} />
-                            <span>{s.derniere_date_paiement}</span>
+                            <span>{formatLastPayment(s.derniere_date_paiement)}</span>
                             {days !== null && <span className="opacity-70">({days}j)</span>}
                           </div>
                         </td>
@@ -2473,7 +2507,7 @@ export function CreancesAbonnesView({
                               ? 'bg-rose-50 text-rose-700 border-rose-100'
                               : 'bg-amber-50 text-amber-700 border-amber-100'
                           }`}>
-                            {s.nombre_creance} facture{s.nombre_creance > 1 ? 's' : ''}
+                            {t("subscriberDebt.invoiceCount", { count: s.nombre_creance })}
                           </span>
                         </td>
                         <td className="px-4 py-4 text-right font-black text-sm text-rose-600 font-mono whitespace-nowrap">{fmt(s.montant_creance)}</td>
@@ -2490,15 +2524,15 @@ export function CreancesAbonnesView({
                                   : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
                               }`}
                             >
-                              {s.is_contentieux ? 'Transmis' : 'Non transmis'}
+                              {s.is_contentieux ? t("subscriberDebt.transmitted") : t("subscriberDebt.notTransmitted")}
                             </button>
                             <button
                               type="button"
                               onClick={() => void openNoticeHistory(s)}
-                              aria-label={`Historique des mises en demeure pour ${s.numab}`}
+                              aria-label={t("subscriberDebt.noticeHistoryFor", { code: s.numab })}
                               className="text-[10px] font-bold text-brand-700 hover:text-brand-900 underline underline-offset-2"
                             >
-                              Historique
+                              {t("subscriberDebt.history")}
                             </button>
                           </div>
                         </td>
@@ -2509,10 +2543,10 @@ export function CreancesAbonnesView({
                 <tfoot className="sticky bottom-0 z-10">
                   <tr className="bg-slate-900 text-white font-black shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
                     <td colSpan={11} className="px-8 py-5 text-sm uppercase tracking-widest">
-                      TOTAL GÉNÉRAL — {tableTotals.count.toLocaleString('fr-FR')} abonné{tableTotals.count !== 1 ? 's' : ''}
+                      {t("subscriberDebt.grandTotal")} — {t("subscriberDebt.subscriberCount")}: {tableTotals.count.toLocaleString(locale)}
                     </td>
                     <td className="px-6 py-5 text-center text-amber-300 font-mono text-sm">
-                      {tableTotals.factures.toLocaleString('fr-FR')}
+                      {tableTotals.factures.toLocaleString(locale)}
                     </td>
                     <td className="px-4 py-5 text-right text-rose-400 font-mono text-sm">
                       {fmt(tableTotals.montant)}
@@ -2528,15 +2562,15 @@ export function CreancesAbonnesView({
           {!error && sorted.length > 0 && (
             <div className="pagination-footer px-4 py-4 sm:px-8 sm:py-5 border-t border-[#F2F4F7] bg-[#F9FAFB]/50">
               <span className="text-xs text-[#667085] font-bold">
-                Page {safePage}/{totalPages} · {sorted.length} résultat{sorted.length !== 1 ? 's' : ''}
+                {t("subscriberDebt.paginationSummary", { page: safePage, totalPages, count: sorted.length })}
                 {hasTableColumnFilters && (
-                  <span className="text-brand-600 ml-1">(filtres actifs)</span>
+                  <span className="text-brand-600 ml-1">({t("subscriberDebt.activeFilters")})</span>
                 )}
               </span>
               <div className="pagination-controls">
                 <button disabled={safePage === 1} onClick={() => setPage(p => Math.max(1, p - 1))}
                   className="px-3.5 py-2 rounded-xl text-xs font-black text-[#475467] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all">
-                  ← Préc.
+                  ← {t("subscriberDebt.previous")}
                 </button>
                 {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
                   let p: number;
@@ -2553,7 +2587,7 @@ export function CreancesAbonnesView({
                 })}
                 <button disabled={safePage === totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   className="px-3.5 py-2 rounded-xl text-xs font-black text-[#475467] bg-white border border-[#E4E7EC] hover:border-[#D0D5DD] disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all">
-                  Suiv. →
+                  {t("subscriberDebt.next")} →
                 </button>
               </div>
             </div>
@@ -2576,7 +2610,7 @@ export function CreancesAbonnesView({
             <header className="flex items-start justify-between border-b border-[#F2F4F7] px-6 py-5">
               <div>
                 <h3 id="notice-history-title" className="text-base font-black text-[#101828]">
-                  Historique des mises en demeure
+                  {t("subscriberDebt.noticeHistory")}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-[#667085]">
                   {noticeHistorySubscriber.name} · {noticeHistorySubscriber.numab}
@@ -2586,7 +2620,7 @@ export function CreancesAbonnesView({
                 type="button"
                 onClick={() => setNoticeHistorySubscriber(null)}
                 disabled={noticeHistorySaving}
-                aria-label="Fermer l'historique"
+                aria-label={t("subscriberDebt.closeHistory")}
                 className="rounded-lg px-2 py-1 text-lg font-bold text-[#667085] hover:bg-[#F9FAFB] disabled:opacity-50"
               >
                 ×
@@ -2595,7 +2629,7 @@ export function CreancesAbonnesView({
 
             <div className="max-h-[50vh] min-h-28 overflow-y-auto px-6 py-5">
               {noticeHistoryLoading ? (
-                <p className="text-sm font-medium text-[#667085]">Chargement de l'historique…</p>
+                <p className="text-sm font-medium text-[#667085]">{t("subscriberDebt.loadingHistory")}</p>
               ) : noticeHistoryEntries.length > 0 ? (
                 <ol className="space-y-2">
                   {noticeHistoryEntries.map(entry => (
@@ -2607,14 +2641,14 @@ export function CreancesAbonnesView({
                         {formatNoticeHistoryDate(entry.date_edition)}
                       </span>
                       <span className="text-[10px] font-black uppercase tracking-wide text-emerald-700">
-                        Envoyée
+                        {t("subscriberDebt.sent")}
                       </span>
                     </li>
                   ))}
                 </ol>
               ) : (
                 <p className="text-sm font-medium text-[#667085]">
-                  Aucun envoi enregistré pour cet abonné.
+                  {t("subscriberDebt.noNoticeSendRecorded")}
                 </p>
               )}
             </div>
@@ -2626,7 +2660,7 @@ export function CreancesAbonnesView({
                 disabled={noticeHistorySaving}
                 className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-bold text-[#475467] hover:bg-[#F9FAFB] disabled:opacity-50"
               >
-                Fermer
+                {t("subscriberDebt.close")}
               </button>
               <button
                 type="button"
@@ -2634,7 +2668,7 @@ export function CreancesAbonnesView({
                 disabled={noticeHistoryLoading || noticeHistorySaving}
                 className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-black text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {noticeHistorySaving ? "Enregistrement…" : "Marquer comme envoyée aujourd'hui"}
+                {noticeHistorySaving ? t("subscriberDebt.saving") : t("subscriberDebt.markSentToday")}
               </button>
             </footer>
           </section>
@@ -2651,7 +2685,7 @@ export function CreancesAbonnesView({
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-100">
-              Dossier Transmis
+              {t("subscriberDebt.transmittedFile")}
             </span>
             <span className="font-mono text-xs font-bold text-slate-400">
               #{hoveredAbonne.numab}
@@ -2671,19 +2705,19 @@ export function CreancesAbonnesView({
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
             <div>
-              <span className="text-slate-400 block">Type d'abonné</span>
+              <span className="text-slate-400 block">{t("subscriberDebt.subscriberTypeLabel")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200 truncate block" title={hoveredAbonne.type_abon}>{hoveredAbonne.type_abon}</span>
             </div>
             <div>
-              <span className="text-slate-400 block">État Compte</span>
+              <span className="text-slate-400 block">{t("subscriberDebt.accountStatus")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">{hoveredAbonne.etat_cpt}</span>
             </div>
             <div>
-              <span className="text-slate-400 block">Quartier</span>
+              <span className="text-slate-400 block">{t("subscriberDebt.district")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200 truncate block" title={hoveredAbonne.quartier_name}>{hoveredAbonne.quartier_name}</span>
             </div>
             <div>
-              <span className="text-slate-400 block">Tournée</span>
+              <span className="text-slate-400 block">{t("subscriberDebt.tour")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">{hoveredAbonne.tournee}</span>
             </div>
           </div>
@@ -2692,19 +2726,19 @@ export function CreancesAbonnesView({
 
           <div className="space-y-2 text-[11px]">
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">Date Transmission :</span>
+              <span className="text-slate-400">{t("subscriberDebt.transmissionDate")}:</span>
               <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                 {formatTransmissionDate(hoveredAbonne.date_transmission)}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">Démarche Actuelle :</span>
+              <span className="text-slate-400">{t("subscriberDebt.currentProcedure")}:</span>
               <span className="font-bold text-rose-600 dark:text-rose-400">
-                {hoveredAbonne.active_demarche || "Aucune"}
+                {translateProcedure(hoveredAbonne.active_demarche)}
               </span>
             </div>
             <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-2 mt-1">
-              <span className="text-slate-400 font-extrabold">Montant Créance :</span>
+              <span className="text-slate-400 font-extrabold">{t("subscriberDebt.debtAmount")}:</span>
               <span className="font-mono font-black text-rose-600 dark:text-rose-400 text-xs whitespace-nowrap">
                 {fmt(hoveredAbonne.montant_creance || 0)}
               </span>

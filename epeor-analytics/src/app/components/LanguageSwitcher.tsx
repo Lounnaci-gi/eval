@@ -1,9 +1,11 @@
 "use client";
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import useDirection from '../hooks/useDirection';
 
 export function LanguageSwitcher() {
+  const { t } = useTranslation();
   const { language, changeLanguage, isRTL } = useDirection();
 
   const toggleLanguage = () => {
@@ -14,13 +16,13 @@ export function LanguageSwitcher() {
     <button
       onClick={toggleLanguage}
       className="relative inline-flex min-h-10 items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[rgb(var(--color-border))] bg-[rgb(var(--color-bg-secondary))] text-[rgb(var(--color-text-primary))] hover:bg-[rgb(var(--color-bg-tertiary))] transition-all duration-200 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-accent))]"
-      aria-label={isRTL ? "تغيير اللغة إلى الفرنسية" : "Changer la langue en Arabe"}
-      title={isRTL ? "Changer la langue" : "تغيير اللغة"}
+      aria-label={t(isRTL ? "common.switchToFrench" : "common.switchToArabic")}
+      title={t(isRTL ? "common.switchToFrench" : "common.switchToArabic")}
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         {language === 'fr' ? (
           <>
-            <span className="text-base" role="img" aria-label="Drapeau Français">🇫🇷</span>
+            <span className="text-base" role="img" aria-label={t("common.french")}>🇫🇷</span>
             <span className="hidden min-[400px]:inline">Français</span>
           </>
         ) : (

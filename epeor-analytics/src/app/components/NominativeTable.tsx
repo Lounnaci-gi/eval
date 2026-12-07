@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Printer } from "lucide-react";
 import {
   Brush,
@@ -16,27 +17,34 @@ import {
 import { apiUrl } from "../lib/api";
 import { BackButton } from "./ui";
 import { escapeHtml } from "../../lib/escape";
+import "../../lib/i18n";
 
-function etatBadge(etatcpt: string, etatLabel?: string) {
-  const customMap: Record<string, string> = {
-    '10': 'EN MARCHE',
-    '11': "PAS D'EAU",
-    '12': 'LIGNE INUTILISEE',
-    '13': 'DEPASSEMENT INDEX',
-    '14': 'COMPTEUR COUPE',
-    '15': 'PUIT',
-    '16': 'LOT DE TERRAIN',
-    '17': 'NICHE FERMEE',
-    '18': 'MAISON INHABITEE',
-    '19': 'LIGNE INUTILISEE',
-    '20': "A L'ARRET",
-    '21': 'HORLOGERIE CASSEE',
-    '22': "MANQUE D'EAU",
-    '30': 'SANS COMPT.',
-    '40': 'RESILIE',
-    '41': 'NON BRANCHE',
-  };
-  const label = customMap[etatcpt] || etatLabel || etatcpt || '—';
+const METER_STATUS_KEYS: Record<string, string> = {
+    '10': 'running',
+    '11': 'noWater',
+    '12': 'unusedLine',
+    '13': 'indexExceeded',
+    '14': 'meterCut',
+    '15': 'well',
+    '16': 'landLot',
+    '17': 'closedNiche',
+    '18': 'uninhabitedHouse',
+    '19': 'unusedLine',
+    '20': 'stopped',
+    '21': 'brokenClock',
+    '22': 'waterShortage',
+    '30': 'noMeter',
+    '40': 'cancelled',
+    '41': 'unconnected',
+};
+
+function meterStatusLabel(etatcpt: string, etatLabel: string | undefined, t: (key: string) => string) {
+  const statusKey = METER_STATUS_KEYS[etatcpt];
+  return statusKey ? t(`nominativeTable.meterStatus.${statusKey}`) : etatLabel || etatcpt || '—';
+}
+
+function etatBadge(etatcpt: string, etatLabel: string | undefined, t: (key: string) => string) {
+  const label = meterStatusLabel(etatcpt, etatLabel, t);
   const leading = (etatcpt || '').charAt(0);
   switch (leading) {
     case '1': // 10-19: active states
@@ -53,6 +61,7 @@ function etatBadge(etatcpt: string, etatLabel?: string) {
 }
 
 export function NominativeTable({ subscribers, loading, accentColor = "blue", consecutiveEtatColumn, selectedNumabs = [], onSelectedNumabsChange, printedSubscribersRef, onInvoiceViewChange, showInstitution = false }: { subscribers: any[]; loading: boolean; accentColor?: string; consecutiveEtatColumn?: { field: string; label: string; activeClass: string; hoverClass: string }; selectedNumabs?: string[]; onSelectedNumabsChange?: (numabs: string[]) => void; printedSubscribersRef?: any; onInvoiceViewChange?: (viewing: boolean) => void; showInstitution?: boolean }) {
+  const { t, i18n } = useTranslation();
   const [hoveredSub, setHoveredSub] = useState<any>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isViewingInvoices, setIsViewingInvoices] = useState(false);
@@ -98,32 +107,32 @@ export function NominativeTable({ subscribers, loading, accentColor = "blue", co
             </div>
             <div className="space-y-2.5">
               <div className="flex justify-between items-start gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider whitespace-nowrap">Adresse</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider whitespace-nowrap">{t("nominativeTable.address")}</span>
                 <span className="text-[12px] font-medium text-[#475467] text-right leading-tight">
                   {[hoveredSub.adresse, hoveredSub.bloc ? `Bl. ${hoveredSub.bloc}` : '', hoveredSub.ndom ? `N°${hoveredSub.ndom}` : ''].filter(Boolean).join(' · ') || '—'}
                 </span>
               </div>
               <div className="flex justify-between items-center gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">Tournée</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.tour")}</span>
                 <span className="text-[12px] font-bold text-[#245A83]">{hoveredSub.tournee ? `T-${hoveredSub.tournee}` : '—'}</span>
               </div>
               <div className="flex justify-between items-center gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">N° Série</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.serialNumber")}</span>
                 <span className="text-[12px] font-medium text-[#475467]">{hoveredSub.numser || '—'}</span>
               </div>
               {hoveredSub.nouvelx != null && (
                 <div className="flex justify-between items-center gap-3">
-                  <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">Nouvel Index</span>
-                  <span className="text-[12px] font-bold text-[#101828]">{hoveredSub.nouvelx.toLocaleString()}</span>
+                  <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.newIndex")}</span>
+                  <span className="text-[12px] font-bold text-[#101828]">{hoveredSub.nouvelx.toLocaleString(i18n.language)}</span>
                 </div>
               )}
               <div className="flex justify-between items-center gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">Type</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.type")}</span>
                 <span className="text-[12px] font-medium text-[#475467] text-right">{hoveredSub.type || '—'}</span>
               </div>
               <div className="flex justify-between items-center gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">État</span>
-                <span className="text-[12px]">{etatBadge(hoveredSub.etatcpt, hoveredSub.etat_label)}</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.state")}</span>
+                <span className="text-[12px]">{etatBadge(hoveredSub.etatcpt, hoveredSub.etat_label, t)}</span>
               </div>
               {consecutiveEtatColumn && (
                 <div className="flex justify-between items-center gap-3">
@@ -132,7 +141,7 @@ export function NominativeTable({ subscribers, loading, accentColor = "blue", co
                 </div>
               )}
               <div className="flex justify-between items-center gap-3">
-                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">N° Ordre</span>
+                <span className="text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider">{t("nominativeTable.orderNumber")}</span>
                 <span className="text-[12px] font-medium text-[#475467]">{hoveredSub.numordre || '—'}</span>
               </div>
             </div>
@@ -153,6 +162,7 @@ export function NominativeTable({ subscribers, loading, accentColor = "blue", co
 
 
 function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMousePos, consecutiveEtatColumn, selectedNumabs = [], onSelectedNumabsChange, printedSubscribersRef, onInvoiceViewChange, showInstitution = false }: any) {
+  const { t, i18n } = useTranslation();
   void style;
   const ITEMS_PER_PAGE = 20;
   const [page, setPage] = useState(1);
@@ -274,10 +284,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
 
       const numP = Number(p);
       if (numP === 3) {
-        if (month === '03') return `1er Trim ${year}`;
-        if (month === '06') return `2ème Trim ${year}`;
-        if (month === '09') return `3ème Trim ${year}`;
-        if (month === '12') return `4ème Trim ${year}`;
+        const quarter = { "03": 1, "06": 2, "09": 3, "12": 4 }[month];
+        if (quarter) return `${t("meterReading.quarter", { ordinal: quarter })} ${year}`;
       }
 
       return `${month}-${year}`;
@@ -294,16 +302,16 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       if (!m) return '---';
       const mod = m.trim().toUpperCase();
       const map: Record<string, string> = {
-        'ES': 'Espèce',
-        'VB': 'Virement bancaire',
-        'VP': 'Virement Postal',
-        'CB': 'Chèque bancaire',
-        'CP': 'Chèque Postal',
-        'PT': 'Paiement par TPE',
-        'EP': 'Paiement en ligne',
-        'MP': 'Paiement mobile'
+        ES: "cash",
+        VB: "bankTransfer",
+        VP: "postalTransfer",
+        CB: "bankCheck",
+        CP: "postalCheck",
+        PT: "terminalPayment",
+        EP: "onlinePayment",
+        MP: "mobilePayment",
       };
-      return map[mod] || mod;
+      return map[mod] ? t(`nominativeTable.paymentMethods.${map[mod]}`) : mod;
     };
 
     const filteredInvoices = invoices
@@ -334,13 +342,13 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
 
     const invoiceChartData = filteredInvoices.map((inv: any) => ({
       period: formatDatFact(inv.DATFACT, inv.PERIODE),
-      type: inv.TYPE || 'Facture',
+      type: inv.TYPE || t("nominativeTable.invoice"),
       amount: Number(inv.MONTTC) || 0,
       volume: Number(inv.QTE) || 0,
     }));
     const isAmountChart = invoiceChartTab === 'amount';
     const chartDataKey = isAmountChart ? 'amount' : 'volume';
-    const chartName = isAmountChart ? 'Montant TTC' : "Volume d'eau";
+    const chartName = isAmountChart ? t("nominativeTable.amountTtc") : t("nominativeTable.waterVolume");
     const chartUnit = isAmountChart ? 'DA' : 'm³';
     const chartColor = isAmountChart ? '#245A83' : '#0F766E';
 
@@ -387,10 +395,16 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
               ? 4
               : 5;
     const paymentRhythmLabel = paymentRhythm === 0
-      ? 'Données insuffisantes'
+      ? t("nominativeTable.insufficientData")
       : paymentRhythm === 5 && averageInvoiceDelay! > 90
-        ? 'Récalcitrant (>90 j)'
-        : ['Bon payeur', 'Payeur modéré', 'Retardataire', 'Mauvais payeur', 'Récalcitrant'][paymentRhythm - 1];
+        ? t("nominativeTable.reluctantPayerOver90")
+        : [
+          t("nominativeTable.paymentRhythm.good"),
+          t("nominativeTable.paymentRhythm.moderate"),
+          t("nominativeTable.paymentRhythm.late"),
+          t("nominativeTable.paymentRhythm.poor"),
+          t("nominativeTable.paymentRhythm.reluctant"),
+        ][paymentRhythm - 1];
     const paymentRhythmClass = paymentRhythm === 0
       ? 'border-slate-200 bg-slate-100 text-slate-700'
       : [
@@ -435,13 +449,13 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.setTextColor(16, 24, 40);
-      doc.text("HISTORIQUE DES FACTURES", pageWidth / 2, 45, { align: 'center' });
+      doc.text(t("nominativeTable.invoiceHistory").toLocaleUpperCase(i18n.language), pageWidth / 2, 45, { align: 'center' });
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(71, 84, 103);
-      doc.text("Unité : 26 - MEDEA", pageWidth - 40, 35, { align: 'right' });
-      doc.text("Centre : S02 - BERROUAGHIA", pageWidth - 40, 47, { align: 'right' });
+      doc.text(`${t("nominativeTable.unit")} : 26 - MEDEA`, pageWidth - 40, 35, { align: 'right' });
+      doc.text(`${t("nominativeTable.center")} : S02 - BERROUAGHIA`, pageWidth - 40, 47, { align: 'right' });
 
       // SUBSCRIBER INFO BOX
       doc.setDrawColor(228, 231, 236);
@@ -450,14 +464,14 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
 
       doc.setFontSize(9);
       doc.setTextColor(102, 112, 133);
-      doc.text("Abonné :", 50, 125);
-      doc.text("Réf :", 50, 140);
-      doc.text("Adresse :", 50, 155);
-      doc.text("Type :", 50, 170);
+      doc.text(`${t("nominativeTable.subscriber")} :`, 50, 125);
+      doc.text(`${t("nominativeTable.reference")} :`, 50, 140);
+      doc.text(`${t("nominativeTable.address")} :`, 50, 155);
+      doc.text(`${t("nominativeTable.type")} :`, 50, 170);
 
-      doc.text("Tournée :", pageWidth / 2 + 20, 125);
-      doc.text("État :", pageWidth / 2 + 20, 140);
-      doc.text("Compteur :", pageWidth / 2 + 20, 155);
+      doc.text(`${t("nominativeTable.tour")} :`, pageWidth / 2 + 20, 125);
+      doc.text(`${t("nominativeTable.state")} :`, pageWidth / 2 + 20, 140);
+      doc.text(`${t("nominativeTable.meter")} :`, pageWidth / 2 + 20, 155);
 
       doc.setTextColor(16, 24, 40);
       doc.setFont("helvetica", "normal");
@@ -468,22 +482,22 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       doc.text(selectedSubForInvoices.type || '---', 105, 170);
 
       doc.text(selectedSubForInvoices.tournee ? `T-${selectedSubForInvoices.tournee}` : '---', pageWidth / 2 + 80, 125);
-      const etatLabel = selectedSubForInvoices.etat_label || selectedSubForInvoices.etatcpt || '---';
+      const etatLabel = meterStatusLabel(selectedSubForInvoices.etatcpt, selectedSubForInvoices.etat_label, t);
       doc.text(etatLabel, pageWidth / 2 + 80, 140);
       doc.text(selectedSubForInvoices.numser || '---', pageWidth / 2 + 80, 155);
 
       // FILTER & SUMMARY INFO
       doc.setFont("helvetica", "bold");
       doc.setTextColor(102, 112, 133);
-      doc.text(`Filtre : ${invoiceFilter === 'ALL' ? 'Toutes les factures' : invoiceFilter === 'PAID' ? 'Factures payées' : 'Factures impayées'}`, 40, 205);
+      doc.text(`${t("nominativeTable.filter")} : ${invoiceFilter === 'ALL' ? t("nominativeTable.allInvoices") : invoiceFilter === 'PAID' ? t("nominativeTable.paidInvoices") : t("nominativeTable.unpaidInvoices")}`, 40, 205);
 
-      const formatPDFNumber = (num: number) => num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202F/g, ' ').replace(/\s/g, ' ');
+      const formatPDFNumber = (num: number) => num.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202F/g, ' ').replace(/\s/g, ' ');
 
       const totalTtc = filteredInvoices.reduce((acc: number, inv: any) => acc + (parseFloat(inv.MONTTC) || 0), 0);
-      doc.text(`Total : ${formatPDFNumber(totalTtc)} DA (${filteredInvoices.length} factures)`, pageWidth - 40, 205, { align: 'right' });
+      doc.text(`${t("nominativeTable.total")} : ${formatPDFNumber(totalTtc)} DA (${filteredInvoices.length} ${t("nominativeTable.invoices")})`, pageWidth - 40, 205, { align: 'right' });
 
       // TABLE
-      const tableColumn = ["Date", "Référence", "Type", "Montant (DA)", "Date Regl.", "Modalité", "Statut", "Reçu/Chèque"];
+      const tableColumn = [t("nominativeTable.date"), t("nominativeTable.reference"), t("nominativeTable.type"), `${t("nominativeTable.amount")} (DA)`, t("nominativeTable.paymentDate"), t("nominativeTable.paymentMethod"), t("nominativeTable.status"), t("nominativeTable.receiptOrCheck")];
       const tableRows: any[] = [];
 
       filteredInvoices.forEach((inv: any) => {
@@ -495,7 +509,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
           formatPDFNumber(parseFloat(inv.MONTTC)),
           isPaid ? formatYMD(inv.DATREG) : '---',
           formatModalite(inv.MODALITE),
-          isPaid ? 'Payé' : 'Impayé',
+          isPaid ? t("nominativeTable.paid") : t("nominativeTable.unpaid"),
           (inv.NUMREC || inv.CHEQUE) ? `${inv.NUMREC || ''} ${inv.CHEQUE || ''}`.trim() : '---'
         ]);
       });
@@ -504,8 +518,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
         head: [tableColumn],
         body: tableRows,
         foot: [
-          ["Total Payé", "", "", `${formatPDFNumber(totals.paidAmount)} DA`, "", "", `${totals.paidCount} fact.`, ""],
-          ["Total Impayé", "", "", `${formatPDFNumber(totals.unpaidAmount)} DA`, "", "", `${totals.unpaidCount} fact.`, ""]
+          [t("nominativeTable.paidTotal"), "", "", `${formatPDFNumber(totals.paidAmount)} DA`, "", "", `${totals.paidCount} ${t("nominativeTable.invoiceAbbreviation")}`, ""],
+          [t("nominativeTable.unpaidTotal"), "", "", `${formatPDFNumber(totals.unpaidAmount)} DA`, "", "", `${totals.unpaidCount} ${t("nominativeTable.invoiceAbbreviation")}`, ""]
         ],
         showFoot: 'lastPage',
         startY: 215,
@@ -525,7 +539,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       const blobUrl = String(doc.output('bloburl'));
       const printWindow = window.open(blobUrl, '_blank');
       if (!printWindow) {
-        alert('Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.');
+        alert(t("nominativeTable.allowPopupsToPrint"));
         URL.revokeObjectURL(blobUrl);
         return;
       }
@@ -539,11 +553,11 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
             onClick={() => { setSelectedSubForInvoices(null); if (onInvoiceViewChange) onInvoiceViewChange(false); }}
             className="mb-0 self-start"
           >
-            Retour à la liste
+            {t("nominativeTable.backToList")}
           </BackButton>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="invoice-filter" className="text-[11px] font-bold text-[#667085] uppercase tracking-wider">Filtrer :</label>
+            <label htmlFor="invoice-filter" className="text-[11px] font-bold text-[#667085] uppercase tracking-wider">{t("nominativeTable.filter")} :</label>
             <div className="relative">
               <select
                 id="invoice-filter"
@@ -551,9 +565,9 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                 onChange={(e) => { setInvoiceFilter(e.target.value as any); setInvoicePage(1); }}
                 className="pl-3 pr-9 py-1.5 bg-white border border-[#D0D5DD] rounded-lg text-xs font-bold text-[#101828] shadow-sm focus:outline-none focus:ring-2 focus:ring-[#245A83]/20 focus:border-[#245A83] transition-all cursor-pointer appearance-none"
               >
-                <option value="ALL">Toutes les factures</option>
-                <option value="PAID">Factures payées</option>
-                <option value="UNPAID">Factures impayées</option>
+                <option value="ALL">{t("nominativeTable.allInvoices")}</option>
+                <option value="PAID">{t("nominativeTable.paidInvoices")}</option>
+                <option value="UNPAID">{t("nominativeTable.unpaidInvoices")}</option>
               </select>
               <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#667085]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
@@ -566,59 +580,59 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
               onClick={handlePrintInvoices}
               disabled={filteredInvoices.length === 0}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#D0D5DD] rounded-lg text-xs font-bold text-[#475467] hover:bg-gray-50 hover:text-[#101828] transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Imprimer cette liste"
+              title={t("nominativeTable.printList")}
             >
-              <Printer size={14} /> Imprimer
+              <Printer size={14} /> {t("nominativeTable.print")}
             </button>
           </div>
         </div>
 
         <section className="grid grid-cols-2 gap-3 border-b border-[#F2F4F7] bg-white px-4 py-4 sm:grid-cols-4 sm:px-6">
           <div>
-            <span className="block text-xs font-semibold text-[#667085]">Code abonné</span>
+            <span className="block text-xs font-semibold text-[#667085]">{t("nominativeTable.subscriberCode")}</span>
             <strong className="text-sm text-[#101828]">{selectedSubForInvoices.numab || '—'}</strong>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <span className="block text-xs font-semibold text-[#667085]">Raison sociale</span>
+            <span className="block text-xs font-semibold text-[#667085]">{t("nominativeTable.companyName")}</span>
             <strong className="break-words text-sm text-[#101828]">
               {selectedSubForInvoices.raisonSociale || selectedSubForInvoices.raison_sociale || selectedSubForInvoices.name || '—'}
             </strong>
           </div>
           <div>
-            <span className="block text-xs font-semibold text-[#667085]">Bloc</span>
+            <span className="block text-xs font-semibold text-[#667085]">{t("nominativeTable.block")}</span>
             <strong className="text-sm text-[#101828]">{selectedSubForInvoices.bloc || '—'}</strong>
           </div>
           <div>
-            <span className="block text-xs font-semibold text-[#667085]">ND</span>
+            <span className="block text-xs font-semibold text-[#667085]">{t("nominativeTable.homeNumber")}</span>
             <strong className="text-sm text-[#101828]">{selectedSubForInvoices.ndom || '—'}</strong>
           </div>
         </section>
 
         {!loadingInvoices && (
-          <section aria-label="Régularité des paiements" className="border-b border-[#F2F4F7] bg-[#FCFCFD] px-4 py-4 sm:px-6">
+          <section aria-label={t("nominativeTable.paymentRegularity")} className="border-b border-[#F2F4F7] bg-[#FCFCFD] px-4 py-4 sm:px-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-3">
-                <h3 className="text-sm font-black text-[#101828]">Régularité des paiements</h3>
+                <h3 className="text-sm font-black text-[#101828]">{t("nominativeTable.paymentRegularity")}</h3>
                 <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-black ${paymentRhythmClass}`}>
                   {paymentRhythmLabel}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4">
                 <div>
-                  <span className="block text-[#667085]">Factures réglées</span>
+                  <span className="block text-[#667085]">{t("nominativeTable.paidInvoices")}</span>
                   <strong className="text-[#101828]">{historyPaidCount} / {invoices.length}</strong>
                 </div>
                 <div>
-                  <span className="block text-[#667085]">Factures analysées</span>
+                  <span className="block text-[#667085]">{t("nominativeTable.analyzedInvoices")}</span>
                   <strong className="text-[#101828]">{analyzedPaymentDelays.length} / {invoices.length}</strong>
                 </div>
                 <div>
-                  <span className="block text-[#667085]">Délai moyen</span>
-                  <strong className="text-[#101828]">{averageInvoiceDelay === null ? '—' : `${Math.round(averageInvoiceDelay)} jours`}</strong>
+                  <span className="block text-[#667085]">{t("nominativeTable.averageDelay")}</span>
+                  <strong className="text-[#101828]">{averageInvoiceDelay === null ? '—' : t("nominativeTable.days", { count: Math.round(averageInvoiceDelay) })}</strong>
                 </div>
                 <div>
-                  <span className="block text-[#667085]">Délai maximum</span>
-                  <strong className="text-[#101828]">{maximumInvoiceDelay === null ? '—' : `${maximumInvoiceDelay} jours`}</strong>
+                  <span className="block text-[#667085]">{t("nominativeTable.maximumDelay")}</span>
+                  <strong className="text-[#101828]">{maximumInvoiceDelay === null ? '—' : t("nominativeTable.days", { count: maximumInvoiceDelay })}</strong>
                 </div>
               </div>
             </div>
@@ -634,16 +648,16 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#F9FAFB] text-[#475467] text-[11px] uppercase tracking-wider font-bold">
-                  <th className="px-6 py-5 border-b border-[#F2F4F7]">Période</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7]">Référence</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7]">Type</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">Montant TTC</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">Délai depuis saisie</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">Date Règlement</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">Modalité</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-center">Statut</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">N° Reçu</th>
-                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">N° Chèque / Versement</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7]">{t("nominativeTable.period")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7]">{t("nominativeTable.reference")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7]">{t("nominativeTable.type")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.amountTtc")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.delaySinceEntry")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.paymentDate")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.paymentMethod")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-center">{t("nominativeTable.status")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.receiptNumber")}</th>
+                  <th className="px-6 py-5 border-b border-[#F2F4F7] text-right">{t("nominativeTable.checkOrDepositNumber")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
@@ -660,19 +674,19 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                       <td className="px-6 py-4 font-bold text-[13px] text-[#101828]">{formatDatFact(inv.DATFACT, inv.PERIODE)}</td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#245A83] font-mono">{formatInvoiceRef(inv.DATFACT, inv.TYPE)}</td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#667085]">{inv.TYPE || '---'}</td>
-                      <td className="px-6 py-4 font-black text-[13px] text-[#101828] text-right">{inv.MONTTC.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA</td>
+                      <td className="px-6 py-4 font-black text-[13px] text-[#101828] text-right">{inv.MONTTC.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA</td>
                       <td className="px-6 py-4 font-bold text-[12px] text-right text-[#475467]">
                         {paymentDelay === null || paymentDelay === undefined
                           ? '—'
-                          : `${paymentDelay} j${isPaid ? '' : ' · en cours'}`}
+                          : `${t("nominativeTable.daysShort", { count: paymentDelay })}${isPaid ? '' : ` · ${t("nominativeTable.inProgress")}`}`}
                       </td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#475467] text-right">{isPaid ? formatYMD(inv.DATREG) : '---'}</td>
                       <td className="px-6 py-4 font-medium text-[13px] text-[#667085] text-right">{formatModalite(inv.MODALITE)}</td>
                       <td className="px-6 py-4 text-center">
                         {isPaid ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 uppercase">Payé</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 uppercase">{t("nominativeTable.paid")}</span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-100 uppercase">Impayé</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-100 uppercase">{t("nominativeTable.unpaid")}</span>
                         )}
                       </td>
                       <td className="px-6 py-4 font-mono text-[12px] text-[#667085] text-right">{inv.NUMREC || '---'}</td>
@@ -681,28 +695,28 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                   )
                 }) : (
                   <tr>
-                    <td colSpan={10} className="px-6 py-12 text-center text-[#667085] font-medium">Aucune facture trouvée avec ce filtre.</td>
+                    <td colSpan={10} className="px-6 py-12 text-center text-[#667085] font-medium">{t("nominativeTable.noInvoicesForFilter")}</td>
                   </tr>
                 )}
               </tbody>
               {filteredInvoices.length > 0 && (
                 <tfoot>
                   <tr className="bg-emerald-50/40 font-bold border-t border-[#E4E7EC]">
-                    <td colSpan={3} className="px-6 py-4 text-xs font-bold text-emerald-800 uppercase tracking-wider">Total Factures Payées</td>
+                    <td colSpan={3} className="px-6 py-4 text-xs font-bold text-emerald-800 uppercase tracking-wider">{t("nominativeTable.paidTotal")}</td>
                     <td className="px-6 py-4 text-right text-[13px] font-black text-emerald-700 font-mono whitespace-nowrap">
-                      {totals.paidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
+                      {totals.paidAmount.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
                     </td>
                     <td colSpan={6} className="px-6 py-4 text-left text-xs text-emerald-600 font-medium">
-                      ({totals.paidCount} facture{totals.paidCount > 1 ? 's' : ''})
+                      {t("nominativeTable.invoiceCount", { count: totals.paidCount })}
                     </td>
                   </tr>
                   <tr className="bg-rose-50/40 font-bold border-t border-[#E4E7EC]">
-                    <td colSpan={3} className="px-6 py-4 text-xs font-bold text-rose-800 uppercase tracking-wider">Total Factures Impayées</td>
+                    <td colSpan={3} className="px-6 py-4 text-xs font-bold text-rose-800 uppercase tracking-wider">{t("nominativeTable.unpaidTotal")}</td>
                     <td className="px-6 py-4 text-right text-[13px] font-black text-rose-700 font-mono whitespace-nowrap">
-                      {totals.unpaidAmount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
+                      {totals.unpaidAmount.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DA
                     </td>
                     <td colSpan={6} className="px-6 py-4 text-left text-xs text-rose-600 font-medium">
-                      ({totals.unpaidCount} facture{totals.unpaidCount > 1 ? 's' : ''})
+                      {t("nominativeTable.invoiceCount", { count: totals.unpaidCount })}
                     </td>
                   </tr>
                 </tfoot>
@@ -745,13 +759,13 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-black text-[#101828]">
-                  Évolution {isAmountChart ? 'du montant' : "du volume d'eau"}
+                  {t("nominativeTable.evolutionOf")} {isAmountChart ? t("nominativeTable.amount") : t("nominativeTable.waterVolume")}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-[#667085]">
-                  Par facture · {filteredInvoices.length} points
+                  {t("nominativeTable.byInvoicePoints", { count: filteredInvoices.length })}
                 </p>
               </div>
-              <div role="tablist" aria-label="Indicateur à afficher" className="inline-flex w-fit rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-1">
+              <div role="tablist" aria-label={t("nominativeTable.metricToDisplay")} className="inline-flex w-fit rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-1">
                 <button
                   id="invoice-chart-amount-tab"
                   type="button"
@@ -761,7 +775,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                   onClick={() => setInvoiceChartTab('amount')}
                   className={`rounded-md px-3 py-2 text-xs font-bold transition-colors ${isAmountChart ? 'bg-white text-[#245A83] shadow-sm' : 'text-[#667085] hover:text-[#101828]'}`}
                 >
-                  Montant (DA)
+                  {t("nominativeTable.amount")} (DA)
                 </button>
                 <button
                   id="invoice-chart-volume-tab"
@@ -772,7 +786,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                   onClick={() => setInvoiceChartTab('volume')}
                   className={`rounded-md px-3 py-2 text-xs font-bold transition-colors ${!isAmountChart ? 'bg-white text-[#0F766E] shadow-sm' : 'text-[#667085] hover:text-[#101828]'}`}
                 >
-                  Volume (m³)
+                  {t("nominativeTable.volume")} (m³)
                 </button>
               </div>
             </div>
@@ -794,7 +808,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                     />
                     <YAxis
                       yAxisId={chartDataKey}
-                      tickFormatter={(value) => Number(value).toLocaleString('fr-FR')}
+                      tickFormatter={(value) => Number(value).toLocaleString(i18n.language)}
                       tick={{ fontSize: 10, fill: '#667085' }}
                       width={72}
                     />
@@ -804,7 +818,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                         return invoiceType ? `${label} · ${invoiceType}` : label;
                       }}
                       formatter={(value) => [
-                        `${Number(value ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${chartUnit}`,
+                        `${Number(value ?? 0).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} ${chartUnit}`,
                         chartName,
                       ]}
                     />
@@ -844,7 +858,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Veuillez autoriser les fenêtres pop-up pour pouvoir imprimer.");
+    alert(t("nominativeTable.allowPopupsToPrint"));
       return;
     }
 
@@ -858,16 +872,16 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
         <td>${cell(sub.numser)}</td>
         <td>${cell(sub.nouvelx !== undefined ? Number(sub.nouvelx).toLocaleString("fr-FR") : "—")}</td>
         <td>${cell(sub.type)}</td>
-        <td>${cell(sub.etat_label || sub.etatcpt)}</td>
+        <td>${cell(meterStatusLabel(sub.etatcpt, sub.etat_label, t))}</td>
       </tr>
     `).join("");
 
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="fr">
+      <html lang="${i18n.language}" dir="${i18n.language.startsWith("ar") ? "rtl" : "ltr"}">
         <head>
           <meta charset="utf-8" />
-          <title>Abonnés sélectionnés</title>
+          <title>${t("nominativeTable.selectedSubscribers")}</title>
           <style>
             body { font-family: 'Manrope', 'Segoe UI', sans-serif; color: #101828; margin: 24px; font-size: 11px; }
             .print-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #F2F4F7; padding-bottom: 16px; margin-bottom: 18px; }
@@ -888,23 +902,23 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
         <body>
           <div class="print-header">
             <div class="logo-section">
-              <img src="${window.location.origin}/ade.png" alt="Logo ADE" />
+              <img src="${window.location.origin}/ade.png" alt="${t("nominativeTable.logoAlt")}" />
               <div>
                 <div class="brand-name">HydroPilot</div>
                 <div class="company-name">Algérienne Des Eaux</div>
               </div>
             </div>
             <div class="title-section">
-              <h1>Liste des abonnés sélectionnés</h1>
-              <p>${selectedSubscribers.length} abonné${selectedSubscribers.length === 1 ? "" : "s"}</p>
-              <p>Date d'édition : ${new Date().toLocaleDateString("fr-FR")}</p>
+              <h1>${t("nominativeTable.selectedSubscribers")}</h1>
+              <p>${t("nominativeTable.subscriberCount", { count: selectedSubscribers.length.toLocaleString(i18n.language) })}</p>
+              <p>${t("nominativeTable.editionDate")} : ${new Date().toLocaleDateString(i18n.language)}</p>
             </div>
           </div>
           <table>
             <thead>
               <tr>
-                <th>N° Abonné</th><th>Nom / Raison sociale</th><th>Adresse</th><th>Tournée</th>
-                <th>N° Série</th><th>Nouvel index</th><th>Type</th><th>État</th>
+                <th>${t("nominativeTable.subscriberCode")}</th><th>${t("nominativeTable.companyName")}</th><th>${t("nominativeTable.address")}</th><th>${t("nominativeTable.tour")}</th>
+                <th>${t("nominativeTable.serialNumber")}</th><th>${t("nominativeTable.newIndex")}</th><th>${t("nominativeTable.type")}</th><th>${t("nominativeTable.state")}</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -946,23 +960,23 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       <div className="p-4 border-b border-[#F2F4F7] bg-white flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
-            État
+            {t("nominativeTable.state")}
             <select value={etatFilter} onChange={(e) => { setEtatFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-40 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
-              <option value="ALL">Tous les états</option>
+              <option value="ALL">{t("nominativeTable.allStates")}</option>
               {etatOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
-            Type d'abonnement
+            {t("nominativeTable.subscriptionType")}
             <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-48 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
-              <option value="ALL">Tous les types</option>
+              <option value="ALL">{t("nominativeTable.allTypes")}</option>
               {typeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
-            Tournée
+            {t("nominativeTable.tour")}
             <select value={tourneeFilter} onChange={(e) => { setTourneeFilter(e.target.value); setPage(1); }} className="min-h-10 min-w-36 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-semibold normal-case tracking-normal text-[#101828] outline-none focus:border-[#245A83] focus:ring-2 focus:ring-[#245A83]/20">
-              <option value="ALL">Toutes les tournées</option>
+              <option value="ALL">{t("nominativeTable.allTours")}</option>
               {tourneeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </label>
@@ -972,10 +986,10 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
           onClick={handlePrintSelected}
           disabled={selectedSubscribers.length === 0}
           className="no-print inline-flex min-h-10 items-center justify-center gap-2 px-4 py-2 bg-[#245A83] hover:bg-[#1F4D70] active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-sm disabled:bg-[#D0D5DD] disabled:text-[#667085] disabled:shadow-none disabled:cursor-not-allowed"
-          title={selectedSubscribers.length > 0 ? "Imprimer uniquement les abonnés sélectionnés" : "Cochez au moins un abonné pour l'imprimer"}
+          title={selectedSubscribers.length > 0 ? t("nominativeTable.printSelectedOnly") : t("nominativeTable.selectToPrint")}
         >
           <Printer size={14} />
-          Imprimer la sélection ({selectedSubscribers.length})
+          {t("nominativeTable.printSelection", { count: selectedSubscribers.length })}
         </button>
       </div>
       <div className="table-scroll">
@@ -998,21 +1012,21 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
                 className="w-4 h-4 rounded border-[#D0D5DD] text-[#245A83] focus:ring-2 focus:ring-[#245A83]/20 cursor-pointer"
               />
             </th>
-            <Th label="N° Abonné" field="numab" />
-            <Th label="Nom / Raison Sociale" field="name" />
-            <Th label="Adresse" field="adresse" />
-            <Th label="Tournée" field="tournee" />
-            <Th label="Bloc" field="bloc" px="px-4" />
-            <Th label="N° Dom" field="ndom" px="px-4" />
-            <Th label="N° Série" field="numser" />
-            <Th label="Nouvel Index" field="nouvelx" align="right" />
-            <Th label="Type d'Abonnement" field="type" />
-            {showInstitution && <Th label="Institution" field="institution" />}
-            <Th label="État" field="etat_label" />
+            <Th label={t("nominativeTable.subscriberCode")} field="numab" />
+            <Th label={t("nominativeTable.companyName")} field="name" />
+            <Th label={t("nominativeTable.address")} field="adresse" />
+            <Th label={t("nominativeTable.tour")} field="tournee" />
+            <Th label={t("nominativeTable.block")} field="bloc" px="px-4" />
+            <Th label={t("nominativeTable.homeNumber")} field="ndom" px="px-4" />
+            <Th label={t("nominativeTable.serialNumber")} field="numser" />
+            <Th label={t("nominativeTable.newIndex")} field="nouvelx" align="right" />
+            <Th label={t("nominativeTable.subscriptionType")} field="type" />
+            {showInstitution && <Th label={t("nominativeTable.institution")} field="institution" />}
+            <Th label={t("nominativeTable.state")} field="etat_label" />
             {consecutiveEtatColumn && (
               <Th label={consecutiveEtatColumn.label} field={consecutiveEtatColumn.field} align="right" />
             )}
-            <Th label="N° Ordre" field="numordre" align="right" />
+            <Th label={t("nominativeTable.orderNumber")} field="numordre" align="right" />
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F2F4F7]">
@@ -1048,10 +1062,10 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
               <td className="px-4 py-4 font-medium text-[13px] text-[#667085] cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.bloc}</td>
               <td className="px-4 py-4 font-medium text-[13px] text-[#667085] cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.ndom}</td>
               <td className="px-6 py-4 font-medium text-[13px] text-[#475467] whitespace-nowrap cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.numser}</td>
-              <td className="px-6 py-4 font-bold text-[13px] text-[#101828] text-right cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.nouvelx != null ? Number(sub.nouvelx).toLocaleString('fr-FR') : '—'}</td>
+              <td className="px-6 py-4 font-bold text-[13px] text-[#101828] text-right cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.nouvelx != null ? Number(sub.nouvelx).toLocaleString(i18n.language) : '—'}</td>
               <td className="px-6 py-4 font-medium text-[13px] text-[#667085] cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.type}</td>
               {showInstitution && <td className="px-6 py-4 font-medium text-[13px] text-[#475467] min-w-[200px] cursor-pointer" onClick={() => handleRowClick(sub)}>{sub.institution || '—'}</td>}
-              <td className="px-6 py-4 cursor-pointer" onClick={() => handleRowClick(sub)}>{etatBadge(sub.etatcpt, sub.etat_label)}</td>
+              <td className="px-6 py-4 cursor-pointer" onClick={() => handleRowClick(sub)}>{etatBadge(sub.etatcpt, sub.etat_label, t)}</td>
               {consecutiveEtatColumn && (
                 <td className="px-6 py-4 text-right cursor-pointer" onClick={() => handleRowClick(sub)}>
                   <span className={`inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-lg text-[12px] font-black border ${
@@ -1067,7 +1081,7 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
             </tr>
           )) : (
             <tr>
-              <td colSpan={consecutiveEtatColumn ? 13 : 12} className="px-8 py-8 text-center text-[#667085] font-medium">Aucun abonné trouvé.</td>
+              <td colSpan={consecutiveEtatColumn ? 13 : 12} className="px-8 py-8 text-center text-[#667085] font-medium">{t("nominativeTable.noSubscribers")}</td>
             </tr>
           )}
         </tbody>
@@ -1078,9 +1092,8 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
       {total > 0 && (
         <div className="pagination-footer border-t border-[#F2F4F7] bg-[#F9FAFB] px-4 py-4 sm:px-6">
           <p className="min-w-0 text-xs font-bold text-[#667085]">
-            Affichage {start + 1}–{Math.min(start + ITEMS_PER_PAGE, total)} sur{" "}
-            <span className="text-[#101828]">{total}</span> abonnés
-            {sortKey && <span className="ml-2 text-[#245A83]">· Trié par {sortKey} ({sortDir === 'asc' ? '↑ ASC' : '↓ DESC'})</span>}
+            {t("nominativeTable.showingRange", { start: (start + 1).toLocaleString(i18n.language), end: Math.min(start + ITEMS_PER_PAGE, total).toLocaleString(i18n.language), total: total.toLocaleString(i18n.language) })}
+            {sortKey && <span className="ml-2 text-[#245A83]">· {t("nominativeTable.sortedBy", { field: sortKey, direction: sortDir === 'asc' ? '↑ ASC' : '↓ DESC' })}</span>}
           </p>
           <div className="pagination-controls">
             <button
@@ -1088,17 +1101,17 @@ function PaginatedNominativeTable({ subscribers, style, setHoveredSub, setMouseP
               disabled={safePage === 1}
               className="shrink-0 whitespace-nowrap rounded-xl border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-bold transition-colors hover:bg-[#F2F4F7] disabled:opacity-40 sm:px-4"
             >
-              ← Précédent
+              ← {t("nominativeTable.previous")}
             </button>
             <span className="shrink-0 whitespace-nowrap px-2 py-2 text-center text-xs font-bold text-[#475467] sm:px-4">
-              Page {safePage} / {totalPages}
+              {t("nominativeTable.page", { page: safePage, pages: totalPages })}
             </span>
             <button
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={safePage === totalPages}
               className="shrink-0 whitespace-nowrap rounded-xl border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-bold transition-colors hover:bg-[#F2F4F7] disabled:opacity-40 sm:px-4"
             >
-              Suivant →
+              {t("nominativeTable.next")} →
             </button>
           </div>
         </div>

@@ -1186,6 +1186,24 @@ export function CreancesAbonnesView({
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(1200);
+    const normalizePrintLabel = (value: unknown) =>
+      String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('fr');
+    const unitLabelNormalized = normalizePrintLabel(uniteLabel);
+    const unwantedLocation = 'ZONE B1 BERROUAGHIA';
+    const containsUnwantedLocation = (value: unknown) =>
+      normalizePrintLabel(value).includes(unwantedLocation);
+    const printableCenter =
+      normalizePrintLabel(secteurLabel) === unitLabelNormalized ||
+      containsUnwantedLocation(secteurLabel)
+        ? ''
+        : secteurLabel;
+    const isUsefulAddressPart = (value: unknown) => {
+      const normalized = String(value ?? '').trim();
+      return normalized.length > 0 &&
+        !/^[-–—]+$/.test(normalized) &&
+        !containsUnwantedLocation(normalized) &&
+        normalizePrintLabel(normalized) !== unitLabelNormalized;
+    };
     const noticesHtml = selectedRows.map((subscriber: any) => {
       const debtAmount = new Intl.NumberFormat('fr-DZ', {
         minimumFractionDigits: 2,
@@ -1195,10 +1213,16 @@ export function CreancesAbonnesView({
         ? `T (${escapeHtml(subscriber.type_abon_code)})`
         : '';
       const address = [
-        subscriber.adresse,
-        subscriber.bloc ? `الحي ${subscriber.bloc}` : '',
-        subscriber.quartier_name,
-      ].filter(Boolean).map((part: string) => escapeHtml(String(part))).join('، ');
+        isUsefulAddressPart(subscriber.adresse)
+          ? `Rue: ${escapeHtml(String(subscriber.adresse).trim())}`
+          : '',
+        isUsefulAddressPart(subscriber.bloc)
+          ? `Bloc: ${escapeHtml(String(subscriber.bloc).trim())}`
+          : '',
+        isUsefulAddressPart(subscriber.ndom)
+          ? `NDOM: ${escapeHtml(String(subscriber.ndom).trim())}`
+          : '',
+      ].filter(Boolean).join('، ');
 
       return `
         <article class="order" lang="ar" dir="rtl">
@@ -1223,8 +1247,7 @@ export function CreancesAbonnesView({
           <div class="office-row">
             <span>التاريخ: ${escapeHtml(dateEdition)}</span>
             <div>
-              ${uniteLabel ? `<span>الوحدة: ${escapeHtml(uniteLabel)}</span>` : ''}
-              ${secteurLabel ? `<span>المركز: ${escapeHtml(secteurLabel)}</span>` : ''}
+              ${printableCenter ? `<span>المركز: ${escapeHtml(printableCenter)}</span>` : ''}
             </div>
           </div>
           <section class="subscriber-details">
@@ -1234,7 +1257,7 @@ export function CreancesAbonnesView({
               <span class="latin" dir="ltr">${escapeHtml(subscriber.numab || '—')}</span>
               ${subscriberType ? `<span class="latin" dir="ltr">${subscriberType}</span>` : ''}
             </p>
-            ${address ? `<p><strong>العنوان:</strong> ${address}</p>` : ''}
+            ${address ? `<p><strong>العنوان:</strong> <span class="latin" dir="ltr">${address}</span></p>` : ''}
           </section>
           <h1>إشعار بالقطع</h1>
           <p class="notice-body">
@@ -1245,7 +1268,7 @@ export function CreancesAbonnesView({
             <strong>${escapeHtml(cutoffFee)} دج</strong>.
           </p>
           <footer class="signature">
-            <strong>رئيس المركز${secteurLabel ? ` ${escapeHtml(secteurLabel)}` : ''}</strong>
+            <strong>رئيس المركز${printableCenter ? ` ${escapeHtml(printableCenter)}` : ''}</strong>
             <div class="signature-space"></div>
             <span>الإمضاء والختم</span>
           </footer>

@@ -26,6 +26,22 @@ const isNoticeHistoryEntry = (entry: unknown): entry is NoticeHistoryEntry =>
   'date_edition' in entry &&
   typeof entry.date_edition === 'string';
 
+const normalizeQuartierName = (value: string) =>
+  value.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const quartierArabicTranslations: Record<string, string> = {
+  'cite 1er nov': 'حي أول نوفمبر',
+  'cite 1er novembre': 'حي أول نوفمبر',
+  'cite du 1er novembre': 'حي أول نوفمبر',
+};
+
+const translateQuartierNameToArabic = (value: string) =>
+  quartierArabicTranslations[normalizeQuartierName(value)] ?? value;
+
 export function CreancesAbonnesView({
   onBack,
   selectedSecteur = '',
@@ -1189,9 +1205,8 @@ export function CreancesAbonnesView({
     const normalizePrintLabel = (value: unknown) =>
       String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('fr');
     const unitLabelNormalized = normalizePrintLabel(uniteLabel);
-    const unwantedLocation = 'ZONE B1 BERROUAGHIA';
     const containsUnwantedLocation = (value: unknown) =>
-      normalizePrintLabel(value).includes(unwantedLocation);
+      /\bZONE B\d+ BERROUAGHIA\b/.test(normalizePrintLabel(value));
     const printableCenter =
       normalizePrintLabel(secteurLabel) === unitLabelNormalized ||
       containsUnwantedLocation(secteurLabel)
@@ -1221,6 +1236,9 @@ export function CreancesAbonnesView({
           : '',
         isUsefulAddressPart(subscriber.ndom)
           ? `NDOM: ${escapeHtml(String(subscriber.ndom).trim())}`
+          : '',
+        isUsefulAddressPart(subscriber.quartier_name)
+          ? `الحي: ${escapeHtml(translateQuartierNameToArabic(String(subscriber.quartier_name).trim()))}`
           : '',
       ].filter(Boolean).join('، ');
 
@@ -1268,7 +1286,7 @@ export function CreancesAbonnesView({
             <strong>${escapeHtml(cutoffFee)} دج</strong>.
           </p>
           <footer class="signature">
-            <strong>رئيس المركز${printableCenter ? ` ${escapeHtml(printableCenter)}` : ''}</strong>
+            <strong>رئيس (ة) الوكالة التجارية</strong>
             <div class="signature-space"></div>
             <span>الإمضاء والختم</span>
           </footer>

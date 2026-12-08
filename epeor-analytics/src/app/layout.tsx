@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
 import { IBM_Plex_Mono, Manrope } from "next/font/google";
+import { I18nLanguageInitializer } from "./components/I18nLanguageInitializer";
 import { SweetAlertBridge } from "./components/SweetAlertBridge";
 import "./globals.css";
 
@@ -48,11 +49,14 @@ export default async function RootLayout({
 
   return (
     <html lang="fr" className="h-full antialiased" {...(serverDataTheme ? { "data-theme": serverDataTheme } : {})}>
-      <body className={`${manrope.variable} ${plexMono.variable} min-h-full min-h-[100dvh] flex flex-col overflow-x-hidden`}>
-        {/* Initialize the theme before hydration; Next injects beforeInteractive scripts in head. */}
+      <head>
+        {/* Initialize the theme before hydration. */}
         <Script id="theme-init" strategy="beforeInteractive">
           {"(function(){try{var key='theme';var m=document.cookie.match(new RegExp('(^| )'+key+'=([^;]+)'));var cookieValue=m?decodeURIComponent(m[2]):null;var saved=localStorage.getItem(key);var v=saved==='dark'||saved==='light'?saved:cookieValue;var root=document.documentElement;if(v==='dark'){root.setAttribute('data-theme','dark');}else if(v==='light'){root.removeAttribute('data-theme');}else{var isDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(isDark){root.setAttribute('data-theme','dark');}else{root.removeAttribute('data-theme');}}}catch(e){} })()"}
         </Script>
+      </head>
+      <body className={`${manrope.variable} ${plexMono.variable} min-h-full min-h-[100dvh] flex flex-col overflow-x-hidden`}>
+        <I18nLanguageInitializer />
         <SweetAlertBridge />
         {children}
       </body>

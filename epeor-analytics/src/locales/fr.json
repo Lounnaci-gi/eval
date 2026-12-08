@@ -1149,6 +1149,7 @@
     "permissionRequired": "Autorisation requise",
     "previous": "Précédent",
     "printAll": "Tout imprimer",
+    "printCutoffOrders": "Imprimer les ordres de coupure",
     "printFormalNotices": "Imprimer les mises en demeure",
     "printListSubtitle": "Liste des abonnés correspondant aux critères sélectionnés",
     "printListTitle": "Liste des créances abonnés",

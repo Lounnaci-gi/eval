@@ -1,28 +1,39 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useDirection from '../hooks/useDirection';
 
 export function LanguageSwitcher() {
   const { t } = useTranslation();
-  const { language, changeLanguage, isRTL } = useDirection();
+  const { language, changeLanguage } = useDirection();
+  const [hydrated, setHydrated] = useState(false);
+  const visibleLanguage = hydrated ? language : 'fr';
+  const isArabic = visibleLanguage === 'ar';
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const toggleLanguage = () => {
     changeLanguage(language === 'fr' ? 'ar' : 'fr');
   };
 
+  const switchLabel = t(isArabic ? "common.switchToFrench" : "common.switchToArabic", {
+    lng: visibleLanguage,
+  });
+
   return (
     <button
       onClick={toggleLanguage}
       className="relative inline-flex min-h-10 items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[rgb(var(--color-border))] bg-[rgb(var(--color-bg-secondary))] text-[rgb(var(--color-text-primary))] hover:bg-[rgb(var(--color-bg-tertiary))] transition-all duration-200 cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-accent))]"
-      aria-label={t(isRTL ? "common.switchToFrench" : "common.switchToArabic")}
-      title={t(isRTL ? "common.switchToFrench" : "common.switchToArabic")}
+      aria-label={switchLabel}
+      title={switchLabel}
     >
       <span className="flex items-center gap-2 text-sm font-medium">
-        {language === 'fr' ? (
+        {!isArabic ? (
           <>
-            <span className="text-base" role="img" aria-label={t("common.french")}>🇫🇷</span>
+            <span className="text-base" role="img" aria-label={t("common.french", { lng: visibleLanguage })}>🇫🇷</span>
             <span className="hidden min-[400px]:inline">Français</span>
           </>
         ) : (

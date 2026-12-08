@@ -1169,6 +1169,174 @@ export function CreancesAbonnesView({
     printWindow.document.close();
   };
 
+  const printCutoffOrders = () => {
+    if (selectedCount === 0 || selectedRows.length === 0) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      void showAlert(t("subscriberDebt.allowPopupsToPrint"), {
+        title: t("subscriberDebt.permissionRequired"),
+        icon: 'warning',
+      });
+      return;
+    }
+
+    const dateEdition = new Date().toLocaleDateString('fr-DZ');
+    const cutoffFee = new Intl.NumberFormat('fr-DZ', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(1200);
+    const noticesHtml = selectedRows.map((subscriber: any) => {
+      const debtAmount = new Intl.NumberFormat('fr-DZ', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number(subscriber.montant_creance) || 0);
+      const subscriberType = subscriber.type_abon_code
+        ? `T (${escapeHtml(subscriber.type_abon_code)})`
+        : '';
+      const address = [
+        subscriber.adresse,
+        subscriber.bloc ? `الحي ${subscriber.bloc}` : '',
+        subscriber.quartier_name,
+      ].filter(Boolean).map((part: string) => escapeHtml(String(part))).join('، ');
+
+      return `
+        <article class="order" lang="ar" dir="rtl">
+          <div class="state-heading">
+            <p>الجمهورية الجزائرية الديمقراطية الشعبية</p>
+            <p>République Algérienne Démocratique et Populaire</p>
+          </div>
+          <header class="agency-heading">
+            <div class="agency-french">
+              <strong>MINISTÈRE DES RESSOURCES EN EAU</strong>
+              <strong>E.P. ALGÉRIENNE DES EAUX</strong>
+            </div>
+            <div class="agency-logo">
+              <img src="${window.location.origin}/ade.png" alt="الجزائرية للمياه" />
+              <span>الجزائرية للمياه<br />Algérienne Des Eaux</span>
+            </div>
+            <div class="agency-arabic">
+              <strong>وزارة الموارد المائية</strong>
+              <strong>الجزائرية للمياه</strong>
+            </div>
+          </header>
+          <div class="office-row">
+            <span>التاريخ: ${escapeHtml(dateEdition)}</span>
+            <div>
+              ${uniteLabel ? `<span>الوحدة: ${escapeHtml(uniteLabel)}</span>` : ''}
+              ${secteurLabel ? `<span>المركز: ${escapeHtml(secteurLabel)}</span>` : ''}
+            </div>
+          </div>
+          <section class="subscriber-details">
+            <p><strong>إلى السيد:</strong> ${escapeHtml(subscriber.name || '—')}</p>
+            <p>
+              <strong>رقم الاشتراك:</strong>
+              <span class="latin" dir="ltr">${escapeHtml(subscriber.numab || '—')}</span>
+              ${subscriberType ? `<span class="latin" dir="ltr">${subscriberType}</span>` : ''}
+            </p>
+            ${address ? `<p><strong>العنوان:</strong> ${address}</p>` : ''}
+          </section>
+          <h1>إشعار بالقطع</h1>
+          <p class="notice-body">
+            نعلمكم أن مصالحنا المختصة ستشرع في إيقاف تزويدكم بالمياه في حالة عدم تسديد
+            المستحقات المترتبة على ذمتكم والمقدرة بـ
+            <strong>${escapeHtml(debtAmount)} دج</strong> بدون رسوم، وذلك في أجل أقصاه
+            أربعة أيام، بالإضافة إلى مصاريف القطع المقدرة بـ
+            <strong>${escapeHtml(cutoffFee)} دج</strong>.
+          </p>
+          <footer class="signature">
+            <strong>رئيس المركز${secteurLabel ? ` ${escapeHtml(secteurLabel)}` : ''}</strong>
+            <div class="signature-space"></div>
+            <span>الإمضاء والختم</span>
+          </footer>
+        </article>
+      `;
+    }).join('');
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="ar" dir="rtl">
+        <head>
+          <meta charset="utf-8" />
+          <title>${t("subscriberDebt.printCutoffOrders")}</title>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              color: #101828;
+              font-family: Arial, Tahoma, sans-serif;
+              font-size: 15px;
+              line-height: 1.8;
+            }
+            .order {
+              height: 137mm;
+              padding: 2mm;
+              page-break-inside: avoid;
+              break-inside: avoid;
+            }
+            .order:nth-child(2n) { page-break-after: always; break-after: page; }
+            .order:last-child { page-break-after: auto; break-after: auto; }
+            .state-heading { text-align: center; font-weight: 700; line-height: 1.25; }
+            .state-heading p { margin: 0; }
+            .state-heading p:first-child { font-size: 16px; }
+            .agency-heading {
+              display: grid;
+              grid-template-columns: 1fr 112px 1fr;
+              align-items: center;
+              gap: 8px;
+              direction: ltr;
+              margin-top: 6px;
+              padding: 5px 0;
+              border-bottom: 2px solid #475467;
+            }
+            .agency-french { direction: ltr; text-align: left; font-size: 10px; }
+            .agency-french strong, .agency-arabic strong { display: block; }
+            .agency-arabic { text-align: right; font-size: 12px; }
+            .agency-logo { text-align: center; font-size: 9px; line-height: 1.25; }
+            .agency-logo img { display: block; width: auto; height: 42px; margin: 0 auto 2px; }
+            .office-row {
+              display: flex;
+              justify-content: space-between;
+              gap: 12px;
+              margin-top: 4px;
+              font-size: 11px;
+            }
+            .office-row div { display: grid; text-align: right; }
+            .subscriber-details { margin: 10px 0 8px auto; width: 72%; font-size: 12px; }
+            .subscriber-details p { margin: 2px 0; }
+            .latin { display: inline-block; margin-inline-start: 10px; }
+            h1 {
+              margin: 8px 0;
+              text-align: center;
+              font-size: 23px;
+              text-decoration: underline;
+              text-underline-offset: 4px;
+            }
+            .notice-body { margin: 8px 2mm; text-align: justify; font-size: 15px; line-height: 1.65; }
+            .signature { width: 42%; margin: auto 0 0 auto; text-align: center; font-size: 12px; }
+            .signature-space { height: 26px; }
+            @page { size: A4 portrait; margin: 10mm 13mm; }
+            @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+          </style>
+        </head>
+        <body>
+          ${noticesHtml}
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+                setTimeout(function() { window.close(); }, 500);
+              }, 300);
+            };
+          </script>
+        </body>
+      </html>
+    `;
+
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+  };
+
   const handlePrintQuarterlyCreanciers = () => {
     if (sorted.length === 0 && selectedRows.length === 0) return;
 
@@ -2177,6 +2345,14 @@ export function CreancesAbonnesView({
                 className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-white border border-[#E4E7EC] text-[#344054] rounded-xl text-xs font-black hover:bg-[#F9FAFB] hover:border-[#D0D5DD] active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Printer size={13} /> {selectedCount > 0 ? t("subscriberDebt.printSelection") : t("subscriberDebt.printAll")}
+              </button>
+              <button
+                type="button"
+                onClick={printCutoffOrders}
+                disabled={selectedCount === 0 || selectedRows.length === 0}
+                className="inline-flex min-h-10 items-center gap-2 px-3 sm:px-4 py-2 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl text-xs font-black hover:bg-rose-100 active:scale-95 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Printer size={13} /> {t("subscriberDebt.printCutoffOrders")}
               </button>
               <div className="relative">
                 <button

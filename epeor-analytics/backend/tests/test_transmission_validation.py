@@ -22,6 +22,7 @@ class TransmissionValidationTests(unittest.TestCase):
         dossier_payload = main_module.DossierJuridiqueUpdate(
             statut_abonne="Actif",
             etape_recouvrement="Judiciaire",
+            dette_verifiee=True,
             transmis_cours=True,
         )
         main_module.update_dossier_juridique(
@@ -47,6 +48,7 @@ class TransmissionValidationTests(unittest.TestCase):
         dossier_payload = main_module.DossierJuridiqueUpdate(
             statut_abonne="Actif",
             etape_recouvrement="Exécution",
+            dette_verifiee=True,
             execution_jugement=True,
         )
         main_module.update_dossier_juridique(
@@ -118,6 +120,7 @@ class TransmissionValidationTests(unittest.TestCase):
         dossier_payload = main_module.DossierJuridiqueUpdate(
             statut_abonne="Actif",
             etape_recouvrement="Judiciaire",
+            dette_verifiee=True,
             transmis_cours=True,
         )
         main_module.update_dossier_juridique(

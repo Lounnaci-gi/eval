@@ -14,9 +14,6 @@ TARGETS = [
     ROOT / "tsconfig.tsbuildinfo",
 ]
 
-EXTRA_PATTERNS = ["*.pyc", "*.pkl", "__pycache__"]
-
-
 def remove_path(p: Path):
     if not p.exists():
         return

@@ -40,6 +40,13 @@ interface EcheanceLine {
 interface DossierState {
   statut_abonne: string;
   etape_recouvrement: string;
+  volet_recouvrement: "Actif" | "Résilié";
+  dette_verifiee: boolean;
+  priorite_recouvrement: "Faible" | "Normale" | "Élevée" | "Critique";
+  prochaine_action: string;
+  prochaine_action_date: string;
+  derniere_action: string;
+  historique_actions: Array<{ date: string; action: string }>;
   has_mise_en_demeure: boolean;
   has_echeancier: boolean;
   transmis_huissier: boolean;
@@ -66,6 +73,13 @@ interface DossierState {
 const initialDossierState: DossierState = {
   statut_abonne: "Actif",
   etape_recouvrement: "Amiable",
+  volet_recouvrement: "Actif",
+  dette_verifiee: false,
+  priorite_recouvrement: "Normale",
+  prochaine_action: "",
+  prochaine_action_date: "",
+  derniere_action: "",
+  historique_actions: [],
   has_mise_en_demeure: false,
   has_echeancier: false,
   transmis_huissier: false,
@@ -273,6 +287,17 @@ export function DossierJuridiquePanel({
         .then(([dossierData, abonneData]) => {
           const initialDossier = sanitizeDossierForStatus({
             statut_abonne: dossierData.statut_abonne || "Actif",
+            volet_recouvrement: dossierData.volet_recouvrement === "Résilié" ? "Résilié" : "Actif",
+            dette_verifiee: !!dossierData.dette_verifiee,
+            priorite_recouvrement: ["Faible", "Normale", "Élevée", "Critique"].includes(dossierData.priorite_recouvrement)
+              ? dossierData.priorite_recouvrement
+              : "Normale",
+            prochaine_action: dossierData.prochaine_action || "",
+            prochaine_action_date: dossierData.prochaine_action_date || "",
+            derniere_action: dossierData.derniere_action || "",
+            historique_actions: Array.isArray(dossierData.historique_actions)
+              ? dossierData.historique_actions
+              : [],
             etape_recouvrement: deriveEtapeRecouvrement({
               ...dossierData,
               statut_abonne: dossierData.statut_abonne || "Actif",
@@ -330,18 +355,51 @@ export function DossierJuridiquePanel({
       return;
     }
 
+    const judicialStage = dossier.transmis_cours ||
+      dossier.transmis_huissier ||
+      dossier.execution_jugement ||
+      dossier.dossier_en_delibere ||
+      dossier.prononce_jugement ||
+      dossier.notification_jugement ||
+      dossier.appel ||
+      dossier.rendu_arret;
+    if (judicialStage && !dossier.dette_verifiee) {
+      void showAlert(tr("verifyDebtBeforeJudicial", "La dette doit être vérifiée avant toute démarche judiciaire."), {
+        icon: "warning",
+      });
+      return;
+    }
+    if (dossier.prochaine_action.trim() && !dossier.prochaine_action_date) {
+      void showAlert(tr("nextActionDateRequired", "Veuillez renseigner la date de la prochaine action."), {
+        icon: "warning",
+      });
+      return;
+    }
+
     setMotifError("");
     setSaving(true);
     try {
+      const actionHistory = dossier.prochaine_action.trim() &&
+        dossier.derniere_action !== dossier.prochaine_action
+        ? [...dossier.historique_actions, {
+            date: new Date().toISOString().slice(0, 10),
+            action: dossier.prochaine_action,
+          }]
+        : dossier.historique_actions;
+      const dossierToSave = {
+        ...dossier,
+        derniere_action: dossier.prochaine_action.trim(),
+        historique_actions: actionHistory,
+      };
       await fetch(
         apiUrlObject(`/api/abonne/${abonne.numab}/dossier`).toString(),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            ...dossier,
-            echeancier_plan: dossier.has_echeancier
-              ? dossier.echeancier_plan
+            ...dossierToSave,
+            echeancier_plan: dossierToSave.has_echeancier
+              ? dossierToSave.echeancier_plan
               : [],
           }),
         },
@@ -839,6 +897,95 @@ export function DossierJuridiquePanel({
                             <option value="Héritier">{tr("heir", "Héritier")}</option>
                           </select>
                         </div>
+                      </div>
+
+                      <div className="grid gap-4 rounded-2xl border border-[#DCE6F0] bg-[#F8FAFC] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h4 className="text-[11px] font-black uppercase tracking-wider text-[#475467]">
+                            {tr("recoveryWorkflow", "Plan de recouvrement")}
+                          </h4>
+                          <label className="flex items-center gap-2 text-xs font-bold text-[#344054]">
+                            <input
+                              type="checkbox"
+                              checked={dossier.dette_verifiee}
+                              onChange={(e) => updateDossierState({ dette_verifiee: e.target.checked })}
+                              className="h-4 w-4 rounded"
+                            />
+                            {tr("debtVerified", "Dette vérifiée")}
+                          </label>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                          <label className="grid gap-1.5">
+                            <span className="text-[10px] font-black uppercase text-[#98A2B3]">
+                              {tr("recoveryVolet", "Volet")}
+                            </span>
+                            <select
+                              value={dossier.volet_recouvrement}
+                              onChange={(e) => updateDossierState({
+                                volet_recouvrement: e.target.value as "Actif" | "Résilié",
+                              })}
+                              className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold"
+                            >
+                              <option value="Actif">{tr("activeSubscriber", "Abonné actif")}</option>
+                              <option value="Résilié">{tr("resignedSubscriber", "Abonné résilié")}</option>
+                            </select>
+                          </label>
+                          <label className="grid gap-1.5">
+                            <span className="text-[10px] font-black uppercase text-[#98A2B3]">
+                              {tr("recoveryPriority", "Priorité")}
+                            </span>
+                            <select
+                              value={dossier.priorite_recouvrement}
+                              onChange={(e) => updateDossierState({
+                                priorite_recouvrement: e.target.value as DossierState["priorite_recouvrement"],
+                              })}
+                              className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold"
+                            >
+                              <option value="Faible">{tr("priorityLow", "Faible")}</option>
+                              <option value="Normale">{tr("priorityNormal", "Normale")}</option>
+                              <option value="Élevée">{tr("priorityHigh", "Élevée")}</option>
+                              <option value="Critique">{tr("priorityCritical", "Critique")}</option>
+                            </select>
+                          </label>
+                          <label className="grid gap-1.5 sm:col-span-2">
+                            <span className="text-[10px] font-black uppercase text-[#98A2B3]">
+                              {tr("nextAction", "Prochaine action")}
+                            </span>
+                            <input
+                              value={dossier.prochaine_action}
+                              onChange={(e) => updateDossierState({ prochaine_action: e.target.value })}
+                              placeholder={dossier.volet_recouvrement === "Résilié"
+                                ? tr("resignedNextActionPlaceholder", "Ex. : mise en demeure accélérée")
+                                : tr("activeNextActionPlaceholder", "Ex. : rappel ou proposition d’échéancier")}
+                              className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold"
+                            />
+                          </label>
+                          <label className="grid gap-1.5">
+                            <span className="text-[10px] font-black uppercase text-[#98A2B3]">
+                              {tr("nextActionDate", "Date prévue")}
+                            </span>
+                            <input
+                              type="date"
+                              value={dossier.prochaine_action_date}
+                              onChange={(e) => updateDossierState({ prochaine_action_date: e.target.value })}
+                              className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold"
+                            />
+                          </label>
+                        </div>
+                        {dossier.historique_actions.length > 0 && (
+                          <div className="rounded-xl border border-[#EAECF0] bg-white px-3 py-2">
+                            <p className="mb-1 text-[10px] font-black uppercase text-[#98A2B3]">
+                              {tr("actionHistory", "Historique des actions")}
+                            </p>
+                            <div className="space-y-1">
+                              {dossier.historique_actions.slice(-5).reverse().map((entry, index) => (
+                                <p key={`${entry.date}-${index}`} className="text-xs text-[#475467]">
+                                  <strong>{entry.date}</strong> — {entry.action}
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* ── ALERTE SUSPENSION ── */}

@@ -342,6 +342,13 @@ def _init_auth_db() -> None:
                 numab TEXT PRIMARY KEY,
                 statut_abonne TEXT NOT NULL DEFAULT 'Actif',
                 etape_recouvrement TEXT NOT NULL DEFAULT 'Amiable',
+                volet_recouvrement TEXT NOT NULL DEFAULT 'Actif',
+                dette_verifiee INTEGER NOT NULL DEFAULT 0,
+                priorite_recouvrement TEXT NOT NULL DEFAULT 'Normale',
+                prochaine_action TEXT NOT NULL DEFAULT '',
+                prochaine_action_date TEXT,
+                derniere_action TEXT NOT NULL DEFAULT '',
+                historique_actions TEXT,
                 has_mise_en_demeure INTEGER DEFAULT 0,
                 has_echeancier INTEGER DEFAULT 0,
                 transmis_huissier INTEGER DEFAULT 0,
@@ -432,6 +439,19 @@ def _init_auth_db() -> None:
             conn.execute("ALTER TABLE dossiers_juridiques ADD COLUMN notification_arret INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
             pass
+        for column_sql in (
+            "ALTER TABLE dossiers_juridiques ADD COLUMN volet_recouvrement TEXT NOT NULL DEFAULT 'Actif'",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN dette_verifiee INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN priorite_recouvrement TEXT NOT NULL DEFAULT 'Normale'",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN prochaine_action TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN prochaine_action_date TEXT",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN derniere_action TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE dossiers_juridiques ADD COLUMN historique_actions TEXT",
+        ):
+            try:
+                conn.execute(column_sql)
+            except sqlite3.OperationalError:
+                pass
         try:
             conn.execute("ALTER TABLE users ADD COLUMN username_hash TEXT DEFAULT ''")
         except sqlite3.OperationalError:
@@ -1420,7 +1440,8 @@ def _build_search_results(
         )
 
         sub_invoices = factures_by_numab.get(numab.upper(), [])
-        raw_nouvelx = sub_invoices[0].get('NOUVELX') if sub_invoices else 0
+        latest_invoice = _latest_invoice_record(sub_invoices)
+        raw_nouvelx = latest_invoice.get('NOUVELX') if latest_invoice else 0
         try:
             result['NOUVELX'] = float(raw_nouvelx) if raw_nouvelx is not None else 0
         except (TypeError, ValueError):
@@ -1672,9 +1693,6 @@ def build_invoice_indexes():
                 factures_by_numab[numab] = []
             factures_by_numab[numab].append(r)
 
-    for numab in factures_by_numab:
-        factures_by_numab[numab].sort(key=lambda x: str(x.get('DATFACT', '')).strip(), reverse=True)
-
     avoirs_by_numab = {}
     for r in MEM_AVOIRS:
         numab = str(r.get('NUMAB', '')).strip().upper()
@@ -1683,12 +1701,19 @@ def build_invoice_indexes():
                 avoirs_by_numab[numab] = []
             avoirs_by_numab[numab].append(r)
 
-    for numab in avoirs_by_numab:
-        avoirs_by_numab[numab].sort(key=lambda x: str(x.get('DATFACT', '')).strip(), reverse=True)
-
     indexes_ready = True
     _set_loading_status("Indexation de l'historique de facturation terminée.")
     print(f"[SUCCESS] Invoice indexes ready in {time.time()-t0:.2f}s")
+
+
+def _latest_invoice_record(records: list[dict]) -> dict | None:
+    """Return the newest record without sorting the whole subscriber history."""
+    if not records:
+        return None
+    return max(
+        records,
+        key=lambda record: str(record.get("DATFACT", "") or "").strip(),
+    )
 
 
 def _secteur_numabs_set(secteur: str | None):
@@ -2296,8 +2321,9 @@ def compute_dashboard_stats(
             continue
         if not _abonne_sector_allowed(numab, abonne_sec_set):
             continue
-        if invoices:
-            etat = _normalize_etatcpt_code(invoices[0].get('ETATCPT'))
+        latest_invoice = _latest_invoice_record(invoices)
+        if latest_invoice:
+            etat = _normalize_etatcpt_code(latest_invoice.get('ETATCPT'))
             if etat == '20':
                 invoice_forfait_set.add(numab)
     forfait_subscribers = len(invoice_forfait_set)
@@ -3749,7 +3775,7 @@ def _invoice_state_history_by_period(numab: str) -> dict[tuple[int, int], str]:
 
 def count_latest_invoice_etatcpt(allowed_communes: set[str] | None = None, target_etat: str = '20') -> int:
     """Count distinct subscribers whose latest invoice ETATCPT equals the target state.
-    Uses prebuilt factures_by_numab index (one invoice list per subscriber, sorted by date DESC)."""
+    Uses prebuilt factures_by_numab index (one invoice list per subscriber)."""
     target = _normalize_etatcpt_code(target_etat)
     if not target:
         return 0
@@ -3758,9 +3784,9 @@ def count_latest_invoice_etatcpt(allowed_communes: set[str] | None = None, targe
     for numab, invoices in factures_by_numab.items():
         if not _abonne_in_centre(numab, allowed_communes):
             continue
-        # invoices are already sorted by date DESC, so invoices[0] is the latest
-        if invoices:
-            etat = _normalize_etatcpt_code(invoices[0].get('ETATCPT'))
+        latest_invoice = _latest_invoice_record(invoices)
+        if latest_invoice:
+            etat = _normalize_etatcpt_code(latest_invoice.get('ETATCPT'))
             if etat == target:
                 count += 1
     return count
@@ -3984,6 +4010,13 @@ def resolve_instit_record(codinstit: str, unite: str = ""):
     if u:
         return instit_by_unite_cod.get((u, cod))
     return None
+
+
+def is_valid_institution_link(link: dict) -> bool:
+    """A DBF link is usable only when it resolves to a real INSTIT record."""
+    codinstit = str(link.get("CODINSTIT", "") or "").strip()
+    unite = str(link.get("UNITE", "") or "").strip()
+    return bool(codinstit and resolve_instit_record(codinstit, unite))
 
 
 def resolve_unite_label(unite_code: str) -> str:
@@ -4744,7 +4777,8 @@ def get_subscribers(_user: dict = Depends(get_current_user), quartier: str = Non
             etat_label = etat_map.get(etatcpt, etatcpt if etatcpt else '—')
             
             sub_invoices = factures_by_numab.get(numab, [])
-            raw_nouvelx = sub_invoices[0].get('NOUVELX') if sub_invoices else 0
+            latest_invoice = _latest_invoice_record(sub_invoices)
+            raw_nouvelx = latest_invoice.get('NOUVELX') if latest_invoice else 0
             try:
                 nouvelx = float(raw_nouvelx) if raw_nouvelx is not None else 0
             except:
@@ -4797,6 +4831,8 @@ def get_institution_subscribers(_user: dict = Depends(get_current_user), secteur
             numab_key = numab.upper()
             if not numab_key:
                 continue
+            if not is_valid_institution_link(link):
+                continue
 
             codcom = _abonne_codcom(numab)
             if allowed_communes is not None and codcom not in allowed_communes:
@@ -4817,7 +4853,8 @@ def get_institution_subscribers(_user: dict = Depends(get_current_user), secteur
             name = str(link.get('RAISOC', '') or abonne.get('RAISOC', '') or abonne.get('NOM', '') or '').strip()
             if not name:
                 name = 'Nom inconnu'
-            raw_nouvelx = (factures_by_numab.get(numab_key) or [{}])[0].get('NOUVELX')
+            latest_invoice = _latest_invoice_record(factures_by_numab.get(numab_key, []))
+            raw_nouvelx = latest_invoice.get('NOUVELX') if latest_invoice else 0
             try:
                 nouvelx = float(raw_nouvelx) if raw_nouvelx is not None else 0
             except (TypeError, ValueError):
@@ -4872,7 +4909,7 @@ def get_subscriber_network(_user: dict = Depends(get_current_user), secteur: str
             etatcpt = str(abonment_info.get("ETATCPT") or "").strip()
             etat_record = tabcodes_by_code.get("E" + etatcpt, {})
             latest_invoices = factures_by_numab.get(numab_key, [])
-            latest_invoice = latest_invoices[0] if latest_invoices else None
+            latest_invoice = _latest_invoice_record(latest_invoices)
             latest_payment_date = _parse_payment_date(latest_invoice.get("DATREG")) if latest_invoice else None
             invoice_status = (
                 "inconnue" if latest_invoice is None
@@ -7470,6 +7507,13 @@ def record_sent_mise_en_demeure(numab: str, _user: dict = Depends(get_current_us
 class DossierJuridiqueUpdate(BaseModel):
     statut_abonne: str
     etape_recouvrement: str
+    volet_recouvrement: str = "Actif"
+    dette_verifiee: bool = False
+    priorite_recouvrement: str = "Normale"
+    prochaine_action: str = ""
+    prochaine_action_date: str | None = None
+    derniere_action: str = ""
+    historique_actions: list | None = None
     has_mise_en_demeure: bool = False
     has_echeancier: bool = False
     transmis_huissier: bool = False
@@ -7506,12 +7550,23 @@ def get_dossier_juridique(numab: str, _user: dict = Depends(get_current_user)):
                     result['echeancier_plan'] = json.loads(result['echeancier_plan'])
                 if result.get('heritiers') and isinstance(result['heritiers'], str):
                     result['heritiers'] = json.loads(result['heritiers'])
+                if result.get('historique_actions') and isinstance(result['historique_actions'], str):
+                    result['historique_actions'] = json.loads(result['historique_actions'])
+                elif not result.get('historique_actions'):
+                    result['historique_actions'] = []
                 return result
             else:
                 return {
                     "numab": numab_key,
                     "statut_abonne": "Actif",
                     "etape_recouvrement": "Amiable",
+                    "volet_recouvrement": "Actif",
+                    "dette_verifiee": 0,
+                    "priorite_recouvrement": "Normale",
+                    "prochaine_action": "",
+                    "prochaine_action_date": None,
+                    "derniere_action": "",
+                    "historique_actions": [],
                     "has_mise_en_demeure": 0,
                     "has_echeancier": 0,
                     "transmis_huissier": 0,
@@ -7545,6 +7600,8 @@ def get_all_dossiers(_user: dict = Depends(get_current_user)):
         with _get_auth_conn() as conn:
             rows = conn.execute("""
                 SELECT l.numab, l.date_transmission, d.numab AS has_dossier, d.statut_abonne, d.etape_recouvrement,
+                       d.volet_recouvrement, d.dette_verifiee, d.priorite_recouvrement,
+                       d.prochaine_action, d.prochaine_action_date, d.derniere_action, d.historique_actions,
                        d.has_mise_en_demeure, d.has_echeancier, d.transmis_huissier, d.transmis_cours,
                        d.execution_jugement, d.reglement_conciliation, d.jugement_definitif, d.appel,
                        d.dossier_en_delibere, d.prononce_jugement, d.dossier_en_delibere_appel,
@@ -7582,6 +7639,13 @@ def get_all_dossiers(_user: dict = Depends(get_current_user)):
                     d["has_dossier"] = None
                     d["statut_abonne"] = "Actif"
                     d["etape_recouvrement"] = "Amiable"
+                    d["volet_recouvrement"] = "Actif"
+                    d["dette_verifiee"] = 0
+                    d["priorite_recouvrement"] = "Normale"
+                    d["prochaine_action"] = ""
+                    d["prochaine_action_date"] = None
+                    d["derniere_action"] = ""
+                    d["historique_actions"] = []
                     d["has_mise_en_demeure"] = 0
                     d["has_echeancier"] = 0
                     d["transmis_huissier"] = 0
@@ -7611,21 +7675,58 @@ def get_all_dossiers(_user: dict = Depends(get_current_user)):
 def update_dossier_juridique(numab: str, payload: DossierJuridiqueUpdate, _user: dict = Depends(get_current_user)):
     numab_key = numab.strip().upper()
     _enforce_abonne(_user, abonnes_by_numab.get(numab_key))
+    if payload.volet_recouvrement not in {"Actif", "Résilié"}:
+        raise HTTPException(status_code=422, detail="Volet de recouvrement invalide.")
+    if payload.priorite_recouvrement not in {"Faible", "Normale", "Élevée", "Critique"}:
+        raise HTTPException(status_code=422, detail="Priorité de recouvrement invalide.")
+    if payload.statut_abonne == "Suspendu" and not (payload.motif or "").strip():
+        raise HTTPException(status_code=422, detail="Le motif de suspension est obligatoire.")
+    if payload.prochaine_action and not payload.prochaine_action_date:
+        raise HTTPException(status_code=422, detail="La date de la prochaine action est obligatoire.")
+    if payload.prochaine_action_date:
+        try:
+            datetime.strptime(payload.prochaine_action_date, "%Y-%m-%d")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Date de la prochaine action invalide.") from exc
+    judicial_stage = any((
+        payload.transmis_cours,
+        payload.transmis_huissier,
+        payload.execution_jugement,
+        payload.dossier_en_delibere,
+        payload.prononce_jugement,
+        payload.notification_jugement,
+        payload.appel,
+        payload.rendu_arret,
+    ))
+    if judicial_stage and not payload.dette_verifiee:
+        raise HTTPException(
+            status_code=422,
+            detail="La dette doit être vérifiée avant toute démarche judiciaire.",
+        )
     try:
         with _get_auth_conn() as conn:
             conn.execute("""
                 INSERT INTO dossiers_juridiques (
                     numab, statut_abonne, etape_recouvrement, has_mise_en_demeure,
+                    volet_recouvrement, dette_verifiee, priorite_recouvrement,
+                    prochaine_action, prochaine_action_date, derniere_action, historique_actions,
                     has_echeancier, transmis_huissier, transmis_cours, execution_jugement,
                     reglement_conciliation, jugement_definitif, appel,
                     dossier_en_delibere, prononce_jugement, dossier_en_delibere_appel,
                     rendu_arret, notification_jugement, notification_arret,
                     nom_notaire, coordonnees_notaire, liste_heritiers, date_declaration_creance,
                     motif, echeancier_plan, heritiers, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(numab) DO UPDATE SET
                     statut_abonne=excluded.statut_abonne,
                     etape_recouvrement=excluded.etape_recouvrement,
+                    volet_recouvrement=excluded.volet_recouvrement,
+                    dette_verifiee=excluded.dette_verifiee,
+                    priorite_recouvrement=excluded.priorite_recouvrement,
+                    prochaine_action=excluded.prochaine_action,
+                    prochaine_action_date=excluded.prochaine_action_date,
+                    derniere_action=excluded.derniere_action,
+                    historique_actions=excluded.historique_actions,
                     has_mise_en_demeure=excluded.has_mise_en_demeure,
                     has_echeancier=excluded.has_echeancier,
                     transmis_huissier=excluded.transmis_huissier,
@@ -7651,6 +7752,13 @@ def update_dossier_juridique(numab: str, payload: DossierJuridiqueUpdate, _user:
             """, (
                 numab_key, payload.statut_abonne, payload.etape_recouvrement,
                 1 if payload.has_mise_en_demeure else 0,
+                payload.volet_recouvrement,
+                1 if payload.dette_verifiee else 0,
+                payload.priorite_recouvrement,
+                payload.prochaine_action,
+                payload.prochaine_action_date,
+                payload.derniere_action,
+                json.dumps(payload.historique_actions) if payload.historique_actions else None,
                 1 if payload.has_echeancier else 0,
                 1 if payload.transmis_huissier else 0,
                 1 if payload.transmis_cours else 0,
@@ -7769,9 +7877,10 @@ def get_creances_institutions(_user: dict = Depends(get_current_user), only_with
         abinstit_numabs = set()
         for link in MEM_ABINSTIT:
             numab = str(link.get('NUMAB', '') or '').strip().upper()
-            if numab:
-                if secteur_numabs is None or numab in secteur_numabs:
-                    abinstit_numabs.add(numab)
+            if not numab or not is_valid_institution_link(link):
+                continue
+            if secteur_numabs is None or numab in secteur_numabs:
+                abinstit_numabs.add(numab)
 
         debtors = {}
         records = itertools.chain(
@@ -7903,7 +8012,7 @@ def get_creances_institutions(_user: dict = Depends(get_current_user), only_with
 
         return {
             "rows": rows,
-            "total_links": len(MEM_ABINSTIT),
+            "total_links": sum(1 for link in MEM_ABINSTIT if is_valid_institution_link(link)),
             "institutions_count": len(MEM_INSTIT),
             "with_creance_count": len(rows) if only_with_creance else sum(1 for r in rows if r["montant_creance"] >= 0.01),
         }

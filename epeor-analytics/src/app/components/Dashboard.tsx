@@ -67,10 +67,6 @@ const CreancesAbonnesView = dynamic(
   () => import("./CreancesAbonnesView").then((m) => ({ default: m.CreancesAbonnesView })),
   { loading: () => viewLoader }
 );
-const RecoveryQueueView = dynamic(
-  () => import("./RecoveryQueueView").then((m) => ({ default: m.RecoveryQueueView })),
-  { loading: () => viewLoader }
-);
 const CreancesInstitutionsView = dynamic(
   () => import("./InstitutionsView").then((m) => ({ default: m.CreancesInstitutionsView })),
   { loading: () => viewLoader }
@@ -114,6 +110,7 @@ export default function Dashboard() {
   const [commercialReportLoading, setCommercialReportLoading] = useState(false);
   const [commercialReportError, setCommercialReportError] = useState<string | null>(null);
   const [reloadPending, setReloadPending] = useState(false);
+  const [dataReloadVersion, setDataReloadVersion] = useState(0);
   // Secteur/centre filter
   const [selectedSecteur, setSelectedSecteur] = useState('');
   const [sectors, setSectors] = useState<{ code: string; libelle: string }[]>([]);
@@ -262,11 +259,19 @@ export default function Dashboard() {
     }
   }, [stats?.ready, loadSectors]);
 
-  const requestDataReload = async () => {
+  const requestDataReload = async (clearCache = false) => {
     setReloadPending(true);
     setStats({ status: 'loading', message: 'Rechargement des données en cours…', ready: false });
+    if (clearCache) setCurrentView('dashboard');
     try {
-      await fetch(apiUrl('/api/reload_data'), { method: 'POST', credentials: 'include' });
+      const response = await fetch(apiUrl(clearCache ? '/api/clear_cache' : '/api/reload_data'), {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      setDataReloadVersion((version) => version + 1);
     } catch {
       setStats({ status: 'error', message: 'Impossible de joindre le backend pour le rechargement.', ready: false });
     } finally {
@@ -429,7 +434,7 @@ export default function Dashboard() {
       cancelled = true;
       if (intervalId) clearInterval(intervalId);
     };
-  }, [authChecked, user]);
+  }, [authChecked, user, dataReloadVersion]);
 
 
   const needsDataPathConfig = isDataPathConfigurationRequired(
@@ -455,7 +460,15 @@ export default function Dashboard() {
     );
   }
 
-  if (!authChecked || user === null) {
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center" role="status">
+        <LoaderCircle size={32} className="animate-spin text-[#245A83]" />
+      </div>
+    );
+  }
+
+  if (user === null) {
     return (
       <div className="login-shell relative flex min-h-screen items-center justify-center overflow-hidden p-4 pt-20 sm:p-8">
         <div className="login-toolbar absolute end-4 top-4 z-10 flex items-center gap-2 rounded-xl border p-1.5 sm:end-8 sm:top-8">
@@ -829,7 +842,7 @@ export default function Dashboard() {
               <div className="mt-7 flex flex-col gap-3">
                 <button
                   type="button"
-                  onClick={requestDataReload}
+                  onClick={() => void requestDataReload()}
                   disabled={reloadPending}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -1174,16 +1187,6 @@ export default function Dashboard() {
             sectorsLoading={sectorsLoading || !stats?.ready}
             allowAll={Boolean(user?.is_admin || !user?.allowed_sectors?.length)}
           />
-        ) : currentView === 'recovery_queue' ? (
-          <RecoveryQueueView
-            onBack={() => setCurrentView('dashboard')}
-            selectedSecteur={selectedSecteur}
-            sectors={sectors}
-            uniteLabel={uniteLabel}
-            onSecteurChange={setSelectedSecteur}
-            sectorsLoading={sectorsLoading || !stats?.ready}
-            allowAll={Boolean(user?.is_admin || !user?.allowed_sectors?.length)}
-          />
         ) : currentView === 'creances_institutions' ? (
           <CreancesInstitutionsView
             onBack={() => setCurrentView('dashboard')}
@@ -1195,7 +1198,11 @@ export default function Dashboard() {
             allowAll={Boolean(user?.is_admin || !user?.allowed_sectors?.length)}
           />
         ) : currentView === 'settings' ? (
-          <SettingsView onBack={() => setCurrentView('dashboard')} user={user} />
+          <SettingsView
+            onBack={() => setCurrentView('dashboard')}
+            onReloadData={() => requestDataReload(true)}
+            user={user}
+          />
         ) : currentView === 'service_contentieux' ? (
           <ServiceContentieuxView
             onBack={() => setCurrentView('dashboard')}
@@ -1358,11 +1365,11 @@ export default function Dashboard() {
                     <div className="overflow-x-auto" aria-hidden="true">
                       <div className="min-w-[620px]">
                         <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] gap-4 border-b border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 text-[10px] font-bold uppercase text-[#667085]">
-                          <span>{t('recoveryQueue.subscriber')}</span>
+                          <span>{t('subscribers.subscriber')}</span>
                           <span>{t('common.commune')}</span>
-                          <span className="text-right">{t('recoveryQueue.debt')}</span>
+                          <span className="text-right">{t('subscribers.debt')}</span>
                           <span className="text-right">{t('dashboard.paid')}</span>
-                          <span>{t('recoveryQueue.date')}</span>
+                          <span>{t('common.date')}</span>
                         </div>
                         {[0, 1, 2].map((row) => (
                           <div key={row} className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] items-center gap-4 border-b border-[#F2F4F7] px-5 py-4 last:border-b-0">

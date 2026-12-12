@@ -75,8 +75,13 @@ async function json(route: Route, value: unknown, status = 200) {
   });
 }
 
-async function installApiMocks(page: Page, user: MockUser = admin) {
-  let authenticated = false;
+async function installApiMocks(
+  page: Page,
+  user: MockUser = admin,
+  options: { authenticatedOnLoad?: boolean; authDelayMs?: number } = {},
+) {
+  let authenticated = options.authenticatedOnLoad ?? false;
+  let dataReloading = false;
 
   await page.route("**/backend-api/**", async (route) => {
     const request = route.request();
@@ -84,6 +89,9 @@ async function installApiMocks(page: Page, user: MockUser = admin) {
     const path = url.pathname.replace(/^\/backend-api/, "");
 
     if (path === "/api/auth/me") {
+      if (options.authDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, options.authDelayMs));
+      }
       return authenticated
         ? json(route, user)
         : json(route, { detail: "Non authentifié" }, 401);
@@ -108,6 +116,15 @@ async function installApiMocks(page: Page, user: MockUser = admin) {
       });
     }
     if (path === "/stats") {
+      if (dataReloading) {
+        return json(route, {
+          status: "loading",
+          message: "Préparation de l’index de recherche...",
+          ready: false,
+          progress: 94,
+          data_quality: { status: "loading", step_index: 3, progress: 94, issues: [] },
+        });
+      }
       return json(route, {
         ready: true,
         total_subscribers: 1,
@@ -136,6 +153,10 @@ async function installApiMocks(page: Page, user: MockUser = admin) {
           { code: "02", libelle: "Centre 02" },
         ],
       }]);
+    }
+    if (path === "/api/clear_cache" && request.method() === "POST") {
+      dataReloading = true;
+      return json(route, { status: "success" });
     }
     if (path === "/search") {
       return json(route, [subscriber]);
@@ -204,6 +225,28 @@ test("authenticates with the mocked session and loads the dashboard", async ({ p
   await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
 });
 
+test("does not flash the login form while restoring an authenticated session", async ({ page }) => {
+  await installApiMocks(page, admin, { authenticatedOnLoad: true, authDelayMs: 500 });
+  await page.goto("/?lang=fr");
+
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator('input[autocomplete="username"]')).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.locator('input[autocomplete="username"]')).toHaveCount(0);
+});
+
+test("shows data preparation immediately when reindexing from settings", async ({ page }) => {
+  await openApp(page);
+  await openSidebar(page);
+  await page.getByRole("button", { name: "Paramètres" }).click();
+  await page.getByRole("button", { name: "Réindexer et recharger les DBF" }).click();
+  await page.getByRole("button", { name: "Oui" }).click();
+
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(page.getByText("Préparation du tableau de bord")).toBeVisible();
+  await expect(page.locator('input[autocomplete="username"]')).toHaveCount(0);
+});
+
 test("opens the command palette with Ctrl+K and searches for subscribers", async ({ page }) => {
   await openApp(page);
   await expect(page.locator(".dashboard-kpi-grid")).toBeVisible();
@@ -249,17 +292,6 @@ test("searches a subscriber and opens their invoice history", async ({ page }) =
   await expect(page.getByText("Factures analysées", { exact: true })).toBeVisible();
 });
 
-test("shows high-debt accounts first in the recovery worklist", async ({ page }) => {
-  await openApp(page);
-  await openSidebar(page);
-  await page.getByRole("button", { name: "Priorités de recouvrement" }).click();
-
-  await expect(page.getByRole("heading", { name: "Priorités de recouvrement" })).toBeVisible();
-  await expect(page.getByText(/12[\s\u00a0\u202f]000,00 DA/).first()).toBeVisible();
-  await page.getByRole("button", { name: "Factures" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("dialog").getByText("F-001")).toBeVisible();
-});
 
 test("opens and saves a legal dossier", async ({ page }) => {
   await openApp(page);

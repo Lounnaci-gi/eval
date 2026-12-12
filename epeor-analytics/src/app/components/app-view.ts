@@ -15,7 +15,6 @@ export type AppView =
   | "bilan_activite"
   | "bilan_activite_commercial"
   | "creances_abonnes"
-  | "recovery_queue"
   | "creances_institutions"
   | "service_contentieux"
   | "analyses_releve"

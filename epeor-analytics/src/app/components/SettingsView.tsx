@@ -30,12 +30,14 @@ export function SettingsView({
   setupMode = false,
   showBack = false,
   onConfigured,
+  onReloadData,
   user,
 }: {
   onBack: () => void;
   setupMode?: boolean;
   showBack?: boolean;
   onConfigured?: () => void;
+  onReloadData?: () => Promise<void>;
   user?: {
     username: string;
     display_name: string;
@@ -208,6 +210,10 @@ export function SettingsView({
     setClearingCache(true);
     setCacheMessage(t("settings.cacheClearing"));
     try {
+      if (onReloadData) {
+        await onReloadData();
+        return;
+      }
       await fetch(apiUrl("/api/clear_cache"), { method: "POST" });
       setCacheMessage(t("settings.cacheCleared"));
       setTimeout(() => {

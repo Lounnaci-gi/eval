@@ -142,9 +142,6 @@ async function installApiMocks(page: Page, user: MockUser = admin) {
     if (path === "/api/admin/users") {
       return json(route, []);
     }
-    if (path === "/api/recovery_queue" || path === "/recovery_queue") {
-      return json(route, { items: [], total: 0 });
-    }
     return json(route, {});
   });
 }

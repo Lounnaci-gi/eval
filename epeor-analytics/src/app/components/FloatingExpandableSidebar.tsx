@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import {
-  LayoutDashboard, Users, CreditCard, Building2, Calendar, ListChecks,
+  LayoutDashboard, Users, CreditCard, Building2, Calendar,
   Settings, LogOut, X, Menu,
   TrendingUp, User, ShieldCheck, ClipboardCheck
 } from 'lucide-react';
@@ -106,13 +106,6 @@ export function FloatingExpandableSidebar({
       label: t('nav.subscriberDebts'),
       description: t('sidebar.subscriberDebts'),
       views: ['creances_abonnes'],
-    },
-    {
-      id: 'recoveryQueue',
-      icon: <ListChecks size={24} />,
-      label: t('nav.recoveryQueue'),
-      description: t('sidebar.recoveryPriorities'),
-      views: ['recovery_queue'],
     },
     {
       id: 'institutionDebts',

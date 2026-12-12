@@ -8,6 +8,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from fastapi import HTTPException, Request, Response
+from starlette.middleware.cors import CORSMiddleware
 from backend.security import (
     build_safe_user_update_assignments,
     validate_password,
@@ -26,6 +27,7 @@ from backend.main import (
     _set_session_cookie,
     auth_me,
     auth_login,
+    app,
     get_current_user,
 )
 
@@ -219,6 +221,19 @@ class SecurityTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as raised:
                 auth_login(LoginRequest(username="user", password="pass"), request, Response())
             self.assertEqual(raised.exception.status_code, 503)
+
+    def test_cors_allows_admin_mutation_methods(self):
+        cors = next(
+            middleware
+            for middleware in app.user_middleware
+            if middleware.cls is CORSMiddleware
+        )
+
+        self.assertTrue(
+            {"GET", "POST", "PUT", "DELETE", "OPTIONS"}.issubset(
+                cors.kwargs["allow_methods"]
+            )
+        )
 
 if __name__ == "__main__":
     unittest.main()

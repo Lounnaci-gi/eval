@@ -301,6 +301,6 @@ test("opens and saves a legal dossier", async ({ page }) => {
   await page.getByText("AB123", { exact: true }).last().click();
 
   await expect(page.getByRole("heading", { name: "Dossier Contentieux" })).toBeVisible();
-  await page.getByRole("button", { name: "Sauvegarder le dossier" }).click();
+  await page.getByRole("button", { name: "Enregistrer le dossier" }).click();
   await expect(page.getByText("Dossier mis à jour avec succès")).toBeVisible();
 });

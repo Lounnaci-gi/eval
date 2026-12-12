@@ -87,7 +87,7 @@ $env:EPEOR_PORT = "8000"
 | `EPEOR_SECURE_COOKIE` | FastAPI | Cookie `Secure` activé par défaut ; mettre `0` uniquement pour le développement local en HTTP. |
 | `SESSION_LIFETIME_HOURS` | FastAPI | Durée de session en heures ; défaut `24`. |
 | `EPEOR_AUTH_ENABLED` | FastAPI | Authentification activée par défaut ; si elle est désactivée, les routes protégées et la connexion renvoient HTTP 503 au lieu d'ouvrir l'accès. |
-| `EPEOR_HOST` / `EPEOR_PORT` | FastAPI | Adresse et port d'écoute ; défaut `0.0.0.0:8000` dans le code. |
+| `EPEOR_HOST` / `EPEOR_PORT` | FastAPI | Adresse et port d'écoute ; défaut `127.0.0.1:8000` dans le code. |
 
 En production HTTPS, le cookie de session `Secure` est activé par défaut ; ne le désactiver qu'en développement local HTTP. Configurer explicitement l'URL backend, les origines CORS et les hôtes autorisés. Ne pas placer de secrets dans `NEXT_PUBLIC_*` : ces variables sont exposées au navigateur. Les fichiers `.env*` locaux sont ignorés par Git.
 

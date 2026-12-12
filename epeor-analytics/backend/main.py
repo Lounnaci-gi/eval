@@ -153,7 +153,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins(),
     allow_origin_regex=_cors_origin_regex(),
-    allow_methods=["GET", "POST", "OPTIONS"],
+    # Keep this list aligned with the API routes exposed to browser clients.
+    # In particular, the administration screen updates and deletes users.
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -2981,21 +2983,21 @@ def load_all_data_to_memory():
             if unite and cod:
                 instit_by_unite_cod[(unite, cod)] = r
 
-        print(f"[INFO] Building invoice indexes...")
+        print("[INFO] Building invoice indexes...")
         build_invoice_indexes()
 
         _set_loading_status("Préparation de l'index de recherche...")
-        print(f"[INFO] Building search index list...")
+        print("[INFO] Building search index list...")
         search_index_list = [_build_search_index_entry(record) for record in MEM_ABONNES]
         _clear_search_response_cache()
         print(f"[INFO] Search index list ready with {len(search_index_list)} entries.")
 
         _set_loading_status("Calcul des statistiques du tableau de bord...")
-        print(f"[INFO] Computing dashboard statistics...")
+        print("[INFO] Computing dashboard statistics...")
         cached_dashboard_stats = compute_dashboard_stats()
         is_db_ready = True
         _set_loading_status("Prêt")
-        print(f"[INFO] Dashboard stats ready.")
+        print("[INFO] Dashboard stats ready.")
 
         print(
             f"[SUCCESS] Dashboard ready in {time.time()-t_start:.2f}s "
@@ -5016,7 +5018,6 @@ def get_forfait_date_bounds(target_date_str: str) -> tuple[str | None, str | Non
             if m in [1, 2]:
                 q_y, q_m = y, 3
             elif m in [4, 5]:
-                q_y, z_q_m = y, 6  # wait, let's keep name standard
                 q_y, q_m = y, 6
             elif m in [7, 8]:
                 q_y, q_m = y, 9

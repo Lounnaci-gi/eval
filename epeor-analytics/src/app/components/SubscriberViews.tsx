@@ -360,7 +360,7 @@ export function GestionAbonnesShell({
         if (!controller.signal.aborted) setInstitutionRecordsLoading(false);
       });
     return () => controller.abort();
-  }, [currentView, selectedSecteur]);
+  }, [currentView, selectedSecteur, t]);
 
   const secteurLabel = selectedSecteur
     ? (sectors.find(s => s.code === selectedSecteur)?.libelle ?? selectedSecteur)
@@ -457,7 +457,7 @@ export function GestionAbonnesShell({
       groups.set(key, row);
     }
     return [...groups.values()].sort((a, b) => b.value - a.value);
-  }, [institutionSubscribers]);
+  }, [institutionSubscribers, t]);
   const institutionGroups = useMemo(() => {
     const groups = new Map<string, any>();
     for (const record of institutionRecords) {

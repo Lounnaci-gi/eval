@@ -123,7 +123,7 @@ export function SettingsView({
     return () => window.clearInterval(refreshInterval);
   }, [activeTab, fetchVisitorStats]);
 
-  const fetchDataDir = async () => {
+  const fetchDataDir = useCallback(async () => {
     setDataDirLoading(true);
     try {
       const res = await fetch(apiUrl('/api/data_dir'));
@@ -135,7 +135,7 @@ export function SettingsView({
     } finally {
       setDataDirLoading(false);
     }
-  };
+  }, [t]);
 
   const handleSaveDataDir = async () => {
     const trimmed = dataDir.trim();
@@ -175,7 +175,7 @@ export function SettingsView({
     }
   };
 
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -191,7 +191,7 @@ export function SettingsView({
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     fetchDataDir();
@@ -200,7 +200,7 @@ export function SettingsView({
     } else {
       setLoading(false);
     }
-  }, [setupMode]);
+  }, [setupMode, fetchDataDir, fetchSettings]);
 
   const handleClearCache = async () => {
     const result = await showConfirm(t("settings.cacheConfirm"), { title: t("settings.cacheConfirmTitle"), icon: "warning" });

@@ -981,6 +981,14 @@ export default function Dashboard() {
                 color="emerald"
               />
               <StatsCard
+                title={t('kpi.totalDebt')}
+                value={`${stats?.total_debt !== undefined ? Number(stats.total_debt).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : "..."}\u00A0DA`}
+                icon={<Banknote className="text-rose-500" size={24} />}
+                trend={stats?.revenue_period || t('kpi.currentPeriod')}
+                color="rose"
+                onClick={() => setCurrentView('creances_abonnes')}
+              />
+              <StatsCard
                 title={t('kpi.currentMonthCollection')}
                 value={`${stats?.current_month_collections !== undefined ? Number(stats.current_month_collections).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : "..."}\u00A0DA`}
                 icon={<Banknote className="text-emerald-600" size={24} />}

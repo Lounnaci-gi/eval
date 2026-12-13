@@ -2283,6 +2283,7 @@ def compute_dashboard_stats(
         "forfait_subscribers": 0,
         "no_meter_subscribers": 0,
         "invoice_stopped_subscribers": 0,
+        "total_debt": 0,
         "total_revenue": 0,
         "current_month_collections": 0,
         "recovery_rate": 0,
@@ -2781,6 +2782,7 @@ def compute_dashboard_stats(
     current_period_count = 0
     current_period_paid_count = 0
     current_period_collections = 0.0
+    total_debt = 0.0
     period_revenue: dict[str, float] = {}
 
     def _facture_in_scope(r):
@@ -2791,10 +2793,16 @@ def compute_dashboard_stats(
 
     # Single pass: latest period, invoice count, recovery rate, and revenue by period
     current_ym = datetime.now().strftime("%Y%m")
+    creance_date_arrete = _creance_date_arrete()
     _all_billing = [(r, False) for r in MEM_FACTURES] + [(r, True) for r in MEM_AVOIRS]
     for r, is_avoir in _all_billing:
         if not _facture_in_scope(r):
             continue
+        if is_unpaid_creance(r, is_avoir, creance_date_arrete):
+            try:
+                total_debt += creance_monttc_delta(r, is_avoir)
+            except (TypeError, ValueError):
+                pass
         if not is_avoir:
             count += 1
             payment_date = str(r.get('DATREG') or '').strip()
@@ -2828,6 +2836,7 @@ def compute_dashboard_stats(
 
     stats["total_revenue"] = round(total_rev, 2)
     stats["ca_eau"] = round(total_rev, 2)
+    stats["total_debt"] = round(total_debt, 2)
     stats["current_month_collections"] = round(current_period_collections, 2)
     stats["revenue_period"] = format_period(target_period) if target_period else "Juillet 2026"
     stats["revenue_period_key"] = target_period

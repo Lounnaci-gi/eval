@@ -2087,48 +2087,48 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                     </tr>
 
                     {/* Detail Rows */}
-                    {isExpanded && sectionRows.map((t: any) => (
+                    {isExpanded && sectionRows.map((row: any) => (
                       <tr
-                        key={t.name}
-                        onClick={() => setSubscriberDrillDown({ targetName: t.name, section })}
+                        key={row.name}
+                        onClick={() => setSubscriberDrillDown({ targetName: row.name, section })}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault();
-                            setSubscriberDrillDown({ targetName: t.name, section });
+                            setSubscriberDrillDown({ targetName: row.name, section });
                           }
                         }}
                         tabIndex={0}
-                        title={t("reports.showSubscribersOf", { defaultValue: "Afficher les abonnés de {{name}}", name: t.name })}
+                        title={t("reports.showSubscribersOf", { defaultValue: "Afficher les abonnés de {{name}}", name: row.name })}
                         className={`${isEau ? 'hover:bg-blue-50/30' : 'hover:bg-teal-50/30'} cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500`}
                       >
                         <td colSpan={3} className="px-8 py-4">
-                          <span className="text-[12px] font-medium text-[#344054] pl-8">{t.name}</span>
+                          <span className="text-[12px] font-medium text-[#344054] pl-8">{row.name}</span>
                         </td>
-                        <td className="px-6 py-4 text-right font-bold text-[13px] text-[#475467]">{t.sub_count || 0}</td>
-                        <td className="px-6 py-4 text-right font-bold text-[13px] text-orange-500">{t.forfait_count || 0}</td>
-                        <td className="px-6 py-4 text-right font-bold text-[13px] text-violet-600">{t.sc_count || 0}</td>
+                        <td className="px-6 py-4 text-right font-bold text-[13px] text-[#475467]">{row.sub_count || 0}</td>
+                        <td className="px-6 py-4 text-right font-bold text-[13px] text-orange-500">{row.forfait_count || 0}</td>
+                        <td className="px-6 py-4 text-right font-bold text-[13px] text-violet-600">{row.sc_count || 0}</td>
                         <td className="px-6 py-4 text-right font-bold text-[13px] text-orange-500">
-                          {(t.sub_count > 0 ? (t.forfait_count / t.sub_count * 100) : 0).toFixed(2)}%
+                          {(row.sub_count > 0 ? (row.forfait_count / row.sub_count * 100) : 0).toFixed(2)}%
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-blue-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-blue-50/60 hover:text-blue-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes", { defaultValue: "Voir les communes concernées" })}>{fmt(t.ca_eau)}</span>
+                          <span className="cursor-pointer hover:bg-blue-50/60 hover:text-blue-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes", { defaultValue: "Voir les communes concernées" })}>{fmt(row.ca_eau)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-cyan-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-cyan-50/60 hover:text-cyan-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca_prestation)}</span>
+                          <span className="cursor-pointer hover:bg-cyan-50/60 hover:text-cyan-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(row.ca_prestation)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-black text-[13px] text-brand-600 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-brand-50/60 hover:text-brand-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca)}</span>
+                          <span className="cursor-pointer hover:bg-brand-50/60 hover:text-brand-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(row.ca)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-teal-600 bg-teal-50/5 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-teal-50/60 hover:text-teal-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.ca_recouvre || 0)}</span>
+                          <span className="cursor-pointer hover:bg-teal-50/60 hover:text-teal-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(row.ca_recouvre || 0)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-medium text-[13px] text-emerald-600 bg-emerald-50/5 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-emerald-50/60 hover:text-emerald-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.recouvre)}</span>
+                          <span className="cursor-pointer hover:bg-emerald-50/60 hover:text-emerald-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(row.recouvre)}</span>
                         </td>
                         <td className="px-6 py-4 text-right font-black text-[13px] text-rose-600 bg-rose-50/10 whitespace-nowrap">
-                          <span className="cursor-pointer hover:bg-rose-50/60 hover:text-rose-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: t.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(t.creance)}</span>
+                          <span className="cursor-pointer hover:bg-rose-50/60 hover:text-rose-700 underline decoration-dotted underline-offset-2 transition-all rounded px-1 py-0.5" onClick={(event) => { event.stopPropagation(); setCommuneDrillDown({ targetName: row.name, section }); }} title={t("reports.viewRelatedCommunes")}>{fmt(row.creance)}</span>
                         </td>
-                        <td className="px-8 py-4 text-right font-black text-[13px] text-[#475467] whitespace-nowrap">{t.taux.toFixed(2)}%</td>
+                        <td className="px-8 py-4 text-right font-black text-[13px] text-[#475467] whitespace-nowrap">{row.taux.toFixed(2)}%</td>
                       </tr>
                     ))}
  

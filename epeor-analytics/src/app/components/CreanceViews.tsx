@@ -63,6 +63,7 @@ export function CreanceDetailView({
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressPollControllerRef = useRef<AbortController | null>(null);
   const [activeHistoryMetric, setActiveHistoryMetric] = useState<'creance' | 'ca' | 'encaissement' | 'ca_recouvre' | 'objectif' | 'tableau'>('creance');
+  const [showRevenueBackground, setShowRevenueBackground] = useState(true);
 
   const [histType, setHistType] = useState<'monthly_12' | 'years' | 'months' | 'days'>('monthly_12');
   const [histStartYear, setHistStartYear] = useState('2015');
@@ -1352,6 +1353,18 @@ export function CreanceDetailView({
                 <Printer size={12} />
                 {t('financialReport.printAll')}
               </button>
+
+              {activeHistoryMetric === 'ca_recouvre' && (
+                <label className="inline-flex min-h-10 items-center gap-2 px-2 text-xs font-bold text-[#475467] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showRevenueBackground}
+                    onChange={(event) => setShowRevenueBackground(event.target.checked)}
+                    className="h-4 w-4 accent-brand-600 cursor-pointer"
+                  />
+                  {t('financialReport.showRevenueBackground')}
+                </label>
+              )}
             </div>
 
             <div className="relative">
@@ -1418,42 +1431,43 @@ export function CreanceDetailView({
                         <>
                           {activeHistoryMetric === 'ca_recouvre' && (
                             <>
-                              <Line
-                                type="monotone"
-                                dataKey="ca_eau"
-                                name={`${t('financialReport.waterRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
-                                stroke="#94A3B8"
-                                strokeWidth={1.5}
-                                strokeDasharray="4 4"
-                                strokeOpacity={0.55}
-                                dot={false}
-                                activeDot={false}
-                                legendType="none"
-                              />
-                              <Line
-                                type="monotone"
-                                dataKey="ca_prest"
-                                name={`${t('financialReport.serviceRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
-                                stroke="#A78BFA"
-                                strokeWidth={1.5}
-                                strokeDasharray="4 4"
-                                strokeOpacity={0.45}
-                                dot={false}
-                                activeDot={false}
-                                legendType="none"
-                              />
-                              <Line
-                                type="monotone"
-                                dataKey="ca_total"
-                                name={`${t('financialReport.totalRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
-                                stroke="#2DD4BF"
-                                strokeWidth={2}
-                                strokeDasharray="6 4"
-                                strokeOpacity={0.5}
-                                dot={false}
-                                activeDot={false}
-                                legendType="none"
-                              />
+                              {showRevenueBackground && (
+                                <>
+                                  <Line
+                                    type="monotone"
+                                    dataKey="ca_eau"
+                                    name={`${t('financialReport.waterRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                    stroke="#0284C7"
+                                    strokeWidth={2}
+                                    strokeOpacity={0.8}
+                                    dot={false}
+                                    activeDot={false}
+                                    legendType="none"
+                                  />
+                                  <Line
+                                    type="monotone"
+                                    dataKey="ca_prest"
+                                    name={`${t('financialReport.serviceRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                    stroke="#F5C400"
+                                    strokeWidth={2}
+                                    strokeOpacity={0.8}
+                                    dot={false}
+                                    activeDot={false}
+                                    legendType="none"
+                                  />
+                                  <Line
+                                    type="monotone"
+                                    dataKey="ca_total"
+                                    name={`${t('financialReport.totalRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                    stroke="#F0163A"
+                                    strokeWidth={3}
+                                    strokeOpacity={0.8}
+                                    dot={false}
+                                    activeDot={false}
+                                    legendType="none"
+                                  />
+                                </>
+                              )}
                             </>
                           )}
                           <Line

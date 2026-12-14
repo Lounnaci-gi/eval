@@ -1285,6 +1285,7 @@
     "collections": "التحصيلات",
     "objectiveRateShort": "نسبة الهدف",
     "table": "جدول",
+    "showRevenueBackground": "إظهار رقم الأعمال في الخلفية",
     "refresh": "تحديث",
     "printAll": "طباعة الكل",
     "categoryPeriod": "الفترة: {{period}}",

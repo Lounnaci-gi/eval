@@ -1305,6 +1305,7 @@
     "collections": "Encaissements",
     "objectiveRateShort": "Taux objectif",
     "table": "Tableau",
+    "showRevenueBackground": "Afficher le CA en arrière-plan",
     "refresh": "Actualiser",
     "printAll": "Imprimer tout",
     "categoryPeriod": "Période : {{period}}",

@@ -1548,10 +1548,21 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
   const chartData = (typeSectionFilter === 'ALL'
     ? typeRows
     : typeRows.filter((row: any) => row.section === typeSectionFilter))
-    .map((row: any) => ({ ...row, value: Number(row.creance) || 0 }))
-    .filter((row: any) => Number.isFinite(row.value) && row.value !== 0)
-    .sort((a: any, b: any) => b.value - a.value);
-  const chartTotal = chartData.reduce((total: number, row: any) => total + row.value, 0);
+    .map((row: any) => ({
+      ...row,
+      ca: Number(row.ca) || 0,
+      ca_recouvre: Number(row.ca_recouvre) || 0,
+      value: Number(row.creance) || 0,
+    }))
+    .filter((row: any) =>
+      Number.isFinite(row.ca)
+      && Number.isFinite(row.ca_recouvre)
+      && Number.isFinite(row.value)
+      && (row.ca !== 0 || row.ca_recouvre !== 0 || row.value !== 0)
+    )
+    .sort((a: any, b: any) => b.ca - a.ca);
+  const chartTotal = chartData.reduce((total: number, row: any) => total + row.ca, 0);
+  const chartRecoveredTotal = chartData.reduce((total: number, row: any) => total + row.ca_recouvre, 0);
 
   const toggleTypeSection = (section: string) => {
     setExpandedTypes(prev =>
@@ -2007,7 +2018,7 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                   : 'text-[#667085] border-transparent hover:text-[#101828]'
               }`}
             >
-              {t("reports.debtChart", { defaultValue: "Graphique des créances" })}
+              {t("reports.financialChart", { defaultValue: "Graphique financier" })}
             </button>
           </div>
 
@@ -2191,25 +2202,27 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
         <section className="bg-white border border-[#E4E7EC] shadow-sm rounded-[2rem] overflow-hidden">
           <div className="p-4 sm:p-6 lg:p-8 border-b border-[#F2F4F7] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <h4 className="text-xl font-black tracking-tight text-[#101828]">{t("reports.debtsBySubscriberType", { defaultValue: "Répartition des créances par Type d'Abonné" })}</h4>
+              <h4 className="text-xl font-black tracking-tight text-[#101828]">{t("reports.financialBySubscriberType", { defaultValue: "Analyse financière par Type d'Abonné" })}</h4>
               <p className="text-sm text-[#667085] mt-1 font-medium">
                 {t("reports.chartInstructions", { defaultValue: "Survolez une barre pour consulter le montant, ou cliquez dessus pour afficher le détail." })}
               </p>
             </div>
-            <div className="text-right">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">{t("reports.displayedTotalDebt", { defaultValue: "Créance totale affichée" })}</p>
+            <div className="text-right space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">{t("reports.totalRevenue", { defaultValue: "Chiffre d'affaire" })}</p>
               <p className="text-lg font-black text-brand-600">{fmt(chartTotal)}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">{t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })}</p>
+              <p className="text-sm font-black text-teal-600">{fmt(chartRecoveredTotal)}</p>
             </div>
           </div>
           {chartData.length > 0 ? (
-            <div className="p-6 sm:p-8">
+            <div className="p-6 sm:p-8 bg-gradient-to-br from-[#F8FAFC] via-white to-[#F0FDFA]">
               <ResponsiveContainer width="100%" height={Math.max(360, chartData.length * 42)} minWidth={0}>
                 <BarChart
                   data={chartData}
                   margin={{ top: 8, right: 24, left: 8, bottom: 56 }}
                   barCategoryGap={12}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F2F4F7" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D9E2EC" />
                   <XAxis
                     dataKey="name"
                     interval={0}
@@ -2224,9 +2237,42 @@ export function CreanceRepartitionView({ data, typeSectionFilter, setTypeSection
                     tickFormatter={(value) => Number(value).toLocaleString(i18n.language.startsWith("ar") ? "ar-DZ" : "fr-FR")}
                   />
                   <Tooltip
-                    cursor={{ fill: '#EFF6FF' }}
+                    cursor={{ fill: '#E0F2FE' }}
                     labelFormatter={(label) => `Type : ${label}`}
-                    formatter={(value) => [fmt(Number(value ?? 0)), t("reports.debt", { defaultValue: "Créance" })]}
+                    formatter={(value, name) => [
+                      fmt(Number(value ?? 0)),
+                      name === 'ca'
+                        ? t("reports.totalRevenue", { defaultValue: "Chiffre d'affaire" })
+                        : name === 'ca_recouvre'
+                          ? t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })
+                          : t("reports.debt", { defaultValue: "Créance" }),
+                    ]}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: 12 }}
+                    formatter={(value) =>
+                      value === 'ca'
+                        ? t("reports.totalRevenue", { defaultValue: "Chiffre d'affaire" })
+                        : value === 'ca_recouvre'
+                          ? t("reports.recoveredRevenue", { defaultValue: "CA Recouvré" })
+                          : t("reports.debt", { defaultValue: "Créance" })
+                    }
+                  />
+                  <Bar
+                    dataKey="ca"
+                    name="ca"
+                    fill="#2563EB"
+                    fillOpacity={0.82}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={44}
+                  />
+                  <Bar
+                    dataKey="ca_recouvre"
+                    name="ca_recouvre"
+                    fill="#0D9488"
+                    fillOpacity={0.92}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={44}
                   />
                   <Bar
                     dataKey="value"

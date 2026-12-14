@@ -1416,6 +1416,46 @@ export function CreanceDetailView({
                       />
                       {activeHistoryMetric !== 'objectif' ? (
                         <>
+                          {activeHistoryMetric === 'ca_recouvre' && (
+                            <>
+                              <Line
+                                type="monotone"
+                                dataKey="ca_eau"
+                                name={`${t('financialReport.waterRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                stroke="#94A3B8"
+                                strokeWidth={1.5}
+                                strokeDasharray="4 4"
+                                strokeOpacity={0.55}
+                                dot={false}
+                                activeDot={false}
+                                legendType="none"
+                              />
+                              <Line
+                                type="monotone"
+                                dataKey="ca_prest"
+                                name={`${t('financialReport.serviceRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                stroke="#A78BFA"
+                                strokeWidth={1.5}
+                                strokeDasharray="4 4"
+                                strokeOpacity={0.45}
+                                dot={false}
+                                activeDot={false}
+                                legendType="none"
+                              />
+                              <Line
+                                type="monotone"
+                                dataKey="ca_total"
+                                name={`${t('financialReport.totalRevenue')} (${t('financialReport.background', { defaultValue: 'fond' })})`}
+                                stroke="#2DD4BF"
+                                strokeWidth={2}
+                                strokeDasharray="6 4"
+                                strokeOpacity={0.5}
+                                dot={false}
+                                activeDot={false}
+                                legendType="none"
+                              />
+                            </>
+                          )}
                           <Line
                             type="monotone"
                             dataKey={

@@ -62,7 +62,7 @@ export function CreanceDetailView({
   const [periodSubscriberTotal, setPeriodSubscriberTotal] = useState<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressPollControllerRef = useRef<AbortController | null>(null);
-  const [activeHistoryMetric, setActiveHistoryMetric] = useState<'creance' | 'ca' | 'encaissement' | 'ca_recouvre' | 'objectif' | 'tableau'>('creance');
+  const [activeHistoryMetric, setActiveHistoryMetric] = useState<'creance' | 'ca' | 'encaissement' | 'ca_recouvre' | 'reste_ca_eau' | 'objectif' | 'tableau'>('creance');
   const [showRevenueBackground, setShowRevenueBackground] = useState(true);
 
   const [histType, setHistType] = useState<'monthly_12' | 'years' | 'months' | 'days'>('monthly_12');
@@ -459,6 +459,10 @@ export function CreanceDetailView({
       : (row.creance_total + row.ca_eau) > 0
         ? (row.encaissement_total * 12 * 100) / (row.creance_total + row.ca_eau)
         : 0,
+    taux_ca_eau_restant: Number(row.ca_eau) > 0
+      ? Math.min(100, Math.max(0, ((Number(row.ca_eau) - Number(row.ca_recouvre_eau || 0)) / Number(row.ca_eau)) * 100))
+      : 0,
+    montant_ca_eau_restant: Math.max(0, Number(row.ca_eau || 0) - Number(row.ca_recouvre_eau || 0)),
   })) || [];
 
   const handlePrintAllCharts = () => {
@@ -611,6 +615,59 @@ export function CreanceDetailView({
         </div>`;
     };
 
+      const buildSvgWaterRemainingRateChart = () => {
+        const remainingRows = history.map((row: any) => {
+          const waterRevenue = Number(row.ca_eau || 0);
+          const recoveredWaterRevenue = Number(row.ca_recouvre_eau || 0);
+          return {
+            ...row,
+            taux_ca_eau_restant: waterRevenue > 0
+              ? Math.min(100, Math.max(0, ((waterRevenue - recoveredWaterRevenue) / waterRevenue) * 100))
+              : 0,
+          };
+        });
+        const W = 900, H = 300;
+        const PAD = { top: 28, right: 24, bottom: 48, left: 55 };
+        const chartW = W - PAD.left - PAD.right;
+        const chartH = H - PAD.top - PAD.bottom;
+        const n = remainingRows.length;
+        const xOf = (i: number) => PAD.left + (n <= 1 ? chartW / 2 : (i / (n - 1)) * chartW);
+        const yOfRate = (value: number) => PAD.top + chartH - (value / 100) * chartH;
+        const ratePoints = remainingRows.map((row: any, i: number) =>
+          `${xOf(i).toFixed(1)},${yOfRate(row.taux_ca_eau_restant).toFixed(1)}`
+        ).join(' ');
+        const rateDots = remainingRows.map((row: any, i: number) =>
+          `<circle cx="${xOf(i).toFixed(1)}" cy="${yOfRate(row.taux_ca_eau_restant).toFixed(1)}" r="4" fill="white" stroke="#F0163A" stroke-width="2.5" />`
+        ).join('');
+        const yTicksSvg = Array.from({ length: 6 }, (_, index) => {
+          const value = index * 20;
+          const y = yOfRate(value).toFixed(1);
+          return `<line x1="${PAD.left}" y1="${y}" x2="${W - PAD.right}" y2="${y}" stroke="#F2F4F7" stroke-width="1"/>
+            <text x="${PAD.left - 6}" y="${Number(y) + 3.5}" text-anchor="end" font-size="9" fill="#98A2B3" font-family="Inter,sans-serif">${value}%</text>`;
+        }).join('');
+        const step = n <= 14 ? 1 : n <= 30 ? 2 : n <= 60 ? 4 : Math.ceil(n / 14);
+        const xTicksSvg = remainingRows.map((row: any, index: number) => {
+          if (index % step !== 0 && index !== n - 1) return '';
+          return `<text x="${xOf(index).toFixed(1)}" y="${H - PAD.bottom + 14}" text-anchor="middle" font-size="9" fill="#667085" font-family="Inter,sans-serif" font-weight="600">${row.month}</text>`;
+        }).join('');
+
+        return `<div style="background:#fff;border:1px solid #E4E7EC;border-radius:10px;padding:16px 18px 12px;">
+            <div style="font-family:Manrope,sans-serif;font-size:12px;font-weight:900;color:#101828;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+              <span>${t('financialReport.waterRevenueRemainingRate')}</span>
+              <span style="display:flex;align-items:center;gap:3px;font-size:9px;font-weight:700;color:#F0163A;">
+                <span style="display:inline-block;width:20px;height:2.5px;background:#F0163A;border-radius:2px;"></span>${t('financialReport.waterRevenueRemainingLabel')}
+              </span>
+            </div>
+            <svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible;display:block;">
+              ${yTicksSvg}
+              ${xTicksSvg}
+              <line x1="${PAD.left}" y1="${PAD.top}" x2="${PAD.left}" y2="${PAD.top + chartH}" stroke="#E4E7EC" stroke-width="1"/>
+              <polyline points="${ratePoints}" fill="none" stroke="#F0163A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              ${rateDots}
+            </svg>
+          </div>`;
+      };
+
     const buildTableHtml = () => {
       const hwObj = (data?.history || []).map((row: any) => ({
         ...row,
@@ -671,6 +728,7 @@ export function CreanceDetailView({
     const chartEnc     = buildSvgChart(t('financialReport.chartCollections'), '#10B981', 'encaissement_eau', 'encaissement_prest', 'encaissement_total');
     const chartCARec   = buildSvgChart(t('financialReport.chartRecoveredRevenue'), '#8B5CF6', 'ca_recouvre_eau', 'ca_recouvre_prest', 'ca_recouvre_total');
     const chartTaux    = buildSvgTauxObjectifChart();
+    const chartWaterRemainingRate = buildSvgWaterRemainingRateChart();
     const tableHtml    = buildTableHtml();
 
     const mkHeader = (pageTitle: string) => `
@@ -717,6 +775,10 @@ export function CreanceDetailView({
   <div class="print-page">
     ${mkHeader(t('financialReport.targetCurve'))}
     ${chartTaux}
+  </div>
+  <div class="print-page">
+    ${mkHeader(t('financialReport.waterRevenueRemainingRate'))}
+    ${chartWaterRemainingRate}
   </div>
   <div class="print-page">
     ${mkHeader(t('financialReport.indicatorTable'))}
@@ -1187,6 +1249,7 @@ export function CreanceDetailView({
                   { id: 'ca', label: t('financialReport.revenue') },
                   { id: 'encaissement', label: t('financialReport.collections') },
                   { id: 'ca_recouvre', label: t('financialReport.recoveredRevenue') },
+                  { id: 'reste_ca_eau', label: t('financialReport.waterRevenueRemainingRate') },
                   { id: 'objectif', label: t('financialReport.objectiveRateShort') },
                   { id: 'tableau', label: t('financialReport.table') }
                 ].map(tab => (
@@ -1400,8 +1463,9 @@ export function CreanceDetailView({
                         tickLine={false}
                         axisLine={false}
                         tick={{ fill: '#667085', fontSize: 11 }}
-                        tickFormatter={(val) => activeHistoryMetric === 'objectif' ? `${Number(val).toFixed(0)}%` : fmtNum(val) + "\u00A0DA"}
-                        width={activeHistoryMetric === 'objectif' ? 60 : 100}
+                        tickFormatter={(val) => activeHistoryMetric === 'objectif' || activeHistoryMetric === 'reste_ca_eau' ? `${Number(val).toFixed(0)}%` : fmtNum(val) + "\u00A0DA"}
+                        width={activeHistoryMetric === 'objectif' || activeHistoryMetric === 'reste_ca_eau' ? 60 : 100}
+                        domain={activeHistoryMetric === 'reste_ca_eau' ? [0, 100] : ['auto', 'auto']}
                       />
                       <Tooltip
                         contentStyle={{
@@ -1414,8 +1478,25 @@ export function CreanceDetailView({
                         }}
                         itemStyle={{ color: "#fff" }}
                         labelStyle={{ color: "#98A2B3", fontWeight: 'bold', marginBottom: '4px' }}
+                        content={activeHistoryMetric === 'reste_ca_eau' ? ({ active, payload, label }: any) => {
+                          const row = payload?.[0]?.payload;
+                          if (!active || !row) return null;
+                          return (
+                            <div style={{ minWidth: "270px", backgroundColor: "#101828", border: "1px solid #344054", borderRadius: "12px", boxShadow: "0 8px 24px rgba(16, 24, 40, 0.24)", color: "#F9FAFB", fontSize: "14px", lineHeight: 1.5, padding: "14px 16px" }}>
+                              <p style={{ borderBottom: "1px solid #344054", color: "#E4E7EC", fontSize: "13px", fontWeight: 700, margin: "0 0 10px", paddingBottom: "8px" }}>{label}</p>
+                              <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: "16px", marginBottom: "8px" }}>
+                                <span style={{ color: "#FDA4AF", fontWeight: 600 }}>{t('financialReport.waterRevenueRemainingLabel')}</span>
+                                <strong style={{ color: "#FFFFFF", fontSize: "15px", whiteSpace: "nowrap" }}>{Number(row.taux_ca_eau_restant).toFixed(2)}%</strong>
+                              </div>
+                              <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: "16px" }}>
+                                <span style={{ color: "#FCD34D", fontWeight: 600 }}>{t('financialReport.waterRevenueRemainingAmountLabel')}</span>
+                                <strong style={{ color: "#FFFFFF", fontSize: "15px", whiteSpace: "nowrap" }}>{fmt(Number(row.montant_ca_eau_restant))}</strong>
+                              </div>
+                            </div>
+                          );
+                        } : undefined}
                         formatter={(value: any, name: any) => [
-                          activeHistoryMetric === 'objectif'
+                          activeHistoryMetric === 'objectif' || activeHistoryMetric === 'reste_ca_eau'
                             ? `${Number(value).toFixed(2)}%`
                             : fmt(value),
                           name
@@ -1427,7 +1508,7 @@ export function CreanceDetailView({
                         iconType="circle"
                         wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', paddingBottom: '16px' }}
                       />
-                      {activeHistoryMetric !== 'objectif' ? (
+                      {activeHistoryMetric !== 'objectif' && activeHistoryMetric !== 'reste_ca_eau' ? (
                         <>
                           {activeHistoryMetric === 'ca_recouvre' && (
                             <>
@@ -1513,7 +1594,7 @@ export function CreanceDetailView({
                             dot={false}
                           />
                         </>
-                      ) : (
+                      ) : activeHistoryMetric === 'objectif' ? (
                         <>
                           <ReferenceLine y={90} stroke="#F59E0B" strokeDasharray="4 3" label={{ position: 'insideTopRight', value: 'Seuil 90%', fill: '#F59E0B', fontSize: 10, fontWeight: 700 }} />
                           <Line
@@ -1526,6 +1607,16 @@ export function CreanceDetailView({
                             activeDot={{ r: 6, strokeWidth: 0 }}
                           />
                         </>
+                      ) : (
+                        <Line
+                          type="monotone"
+                          dataKey="taux_ca_eau_restant"
+                          name={t('financialReport.waterRevenueRemainingLabel')}
+                          stroke="#F0163A"
+                          strokeWidth={3}
+                          dot={{ r: 4, stroke: "#F0163A", strokeWidth: 2, fill: "#fff" }}
+                          activeDot={{ r: 6, strokeWidth: 0 }}
+                        />
                       )}
                     </LineChart>
                   </ChartContainer>

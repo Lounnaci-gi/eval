@@ -997,7 +997,9 @@ export function CreanceDetailView({
             {(() => {
               const creanceEauPeriode = data.total_creance_eau_period || 0;
               const caEauPeriode = data.total_ca_eau || 0;
-              const tauxImpayes = caEauPeriode > 0 ? ((creanceEauPeriode / caEauPeriode) * 100).toFixed(2) : "0.00";
+              const tauxImpayes = caEauPeriode > 0
+                ? ((creanceEauPeriode / caEauPeriode) * 100).toFixed(2)
+                : "0.00";
 
               return [
                 { key: "waterRevenueGross", value: fmt(data.total_ca_eau), color: "bg-blue-50 text-blue-600", dot: "bg-blue-500" },

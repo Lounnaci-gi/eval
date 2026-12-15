@@ -5,6 +5,82 @@ from backend import main
 
 
 class CreanceSubscribersCATests(unittest.TestCase):
+    def test_ca_partitions_paid_and_unpaid_without_credits(self):
+        invoices = [
+            {
+                "NUMAB": "B60051",
+                "TYPE": "E",
+                "PERIODE": "0001",
+                "TYPABON": "15",
+                "MONTTC": 100,
+                "TIMBRE": 0,
+                "DATSAISIE": "20260405",
+                "DATREG": "20260410",
+            },
+            {
+                "NUMAB": "B60052",
+                "TYPE": "E",
+                "PERIODE": "0001",
+                "TYPABON": "15",
+                "MONTTC": 50,
+                "TIMBRE": 0,
+                "DATSAISIE": "20260406",
+                "DATREG": "",
+            },
+        ]
+        credits = [
+            {
+                "NUMAB": "B60053",
+                "TYPE": "E",
+                "PERIODE": "0001",
+                "TYPABON": "15",
+                "MONTTC": 20,
+                "TIMBRE": 0,
+                "DATSAISIE": "20260407",
+                "DATREG": "",
+            },
+        ]
+        with (
+            patch.object(main, "MEM_FACTURES", invoices),
+            patch.object(main, "MEM_AVOIRS", credits),
+            patch.object(main, "MEM_ABONNES", [
+                {"NUMAB": "B60051", "TYPABON": "15", "SECTEUR": "01"},
+                {"NUMAB": "B60052", "TYPABON": "15", "SECTEUR": "01"},
+                {"NUMAB": "B60053", "TYPABON": "15", "SECTEUR": "01"},
+            ]),
+            patch.object(main, "MEM_ABONMENTS", []),
+            patch.object(main, "MEM_TABCODES", []),
+            patch.object(main, "abonnes_by_numab", {
+                "B60051": {"NUMAB": "B60051", "TYPABON": "15", "SECTEUR": "01"},
+                "B60052": {"NUMAB": "B60052", "TYPABON": "15", "SECTEUR": "01"},
+                "B60053": {"NUMAB": "B60053", "TYPABON": "15", "SECTEUR": "01"},
+            }),
+            patch.object(main, "abonments_by_numab", {}),
+            patch.object(main, "factures_by_numab", {
+                "B60051": [invoices[0]],
+                "B60052": [invoices[1]],
+            }),
+            patch.object(main, "communes_by_code", {"01": {"LIBCOM": "Commune", "SECTEUR": "01"}}),
+            patch.object(main, "classe_map", {}),
+            patch.object(main, "_enforce_sector", return_value=None),
+            patch.object(main, "_secteur_numabs_set", return_value=None),
+            patch.object(main, "_commune_map_for_user_sectors", return_value={"01": "Commune"}),
+            patch.object(main, "_abonne_codcom", return_value="01"),
+            patch.object(main, "_abonne_in_centre", return_value=True),
+            patch.object(main, "_abonne_sector_allowed", return_value=True),
+            patch.object(main, "_creance_date_arrete", return_value="20260630"),
+        ):
+            result = main.get_creance(
+                _user={"id": 1, "is_admin": True},
+                start_date="20260401",
+                end_date="20260630",
+            )
+
+        self.assertNotIn("error", result)
+        self.assertEqual(result["total_ca_eau"], 150)
+        self.assertEqual(result["total_ca_recouvre"], 100)
+        self.assertEqual(result["total_creance_eau_period"], 50)
+
     def test_subscriber_creance_rows_include_water_and_service_ca(self):
         invoices = [
             {

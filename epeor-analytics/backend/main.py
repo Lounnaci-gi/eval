@@ -5768,18 +5768,19 @@ def get_creance(_user: dict = Depends(get_current_user),
 
             # CA logic (within range)
             if is_in_saisie:
-                if tp in ['E', 'C', '6']:
-                    total_ca_eau += monttc
-                    commune_ca[codcom]["ca_eau"] += monttc
-                    if section:
-                        type_ca[cat_key]["ca_eau"] += monttc
-                        commune_type_ca[codcom][cat_key]["ca_eau"] += monttc
-                else:
-                    total_ca_prestation += monttc
-                    commune_ca[codcom]["ca_prestation"] += monttc
-                    if section:
-                        type_ca[cat_key]["ca_prestation"] += monttc
-                        commune_type_ca[codcom][cat_key]["ca_prestation"] += monttc
+                if not is_avoir:
+                    if tp in ['E', 'C', '6']:
+                        total_ca_eau += monttc
+                        commune_ca[codcom]["ca_eau"] += monttc
+                        if section:
+                            type_ca[cat_key]["ca_eau"] += monttc
+                            commune_type_ca[codcom][cat_key]["ca_eau"] += monttc
+                    else:
+                        total_ca_prestation += monttc
+                        commune_ca[codcom]["ca_prestation"] += monttc
+                        if section:
+                            type_ca[cat_key]["ca_prestation"] += monttc
+                            commune_type_ca[codcom][cat_key]["ca_prestation"] += monttc
 
             # Recouvrement logic (within range)
             if is_in_reg and not is_avoir:
@@ -5811,7 +5812,7 @@ def get_creance(_user: dict = Depends(get_current_user),
             # Créance arrêtée logic
             if is_creance_arretee:
                 total_creance += monttc
-                if section == 'EAU' and is_in_saisie:
+                if not is_avoir and section == 'EAU' and is_in_saisie:
                     total_creance_eau_period += monttc
                 commune_ca[codcom]["creance"] += monttc
                 if section == 'EAU':

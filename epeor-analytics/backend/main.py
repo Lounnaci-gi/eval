@@ -4992,6 +4992,49 @@ def get_official_ca(period_name: str):
     return None
 
 
+def _sum_distribu_produced_volume(
+    start_date: str | None,
+    end_date: str | None,
+    secteur: str | None = None,
+) -> float:
+    """Sum water volumes produced from DISTRIBU.DBF for the selected period."""
+    try:
+        rows = load_dbf("DISTRIBU.DBF", load_all=True)
+        if rows is None:
+            return 0.0
+
+        period_start = str(start_date or "").strip()
+        period_end = str(end_date or "").strip()
+        selected_sector = str(secteur or "").strip().zfill(2)
+        total = 0.0
+
+        for row in rows:
+            mois = str(row.get("MOIS") or "").strip()
+            saisie = str(row.get("DATSAISIE") or "").strip()
+            period_key = mois if len(mois) >= 6 else saisie[:6] if len(saisie) >= 6 else ""
+            if period_start and period_key and period_key < period_start[:6]:
+                continue
+            if period_end and period_key and period_key > period_end[:6]:
+                continue
+            if period_start and len(period_start) == 8 and saisie and saisie < period_start:
+                continue
+            if period_end and len(period_end) == 8 and saisie and saisie > period_end:
+                continue
+
+            row_sector = str(row.get("SECTEUR") or "").strip().zfill(2)
+            if selected_sector and row_sector and row_sector != selected_sector:
+                continue
+
+            field_name = "VOL_SECT" if selected_sector and row.get("VOL_SECT") is not None else "VOLUME"
+            try:
+                total += float(row.get(field_name) or 0)
+            except (TypeError, ValueError):
+                continue
+        return round(total, 2)
+    except Exception:
+        return 0.0
+
+
 def _collect_forfait_records_from_abonments(
     abonments: dict[str, dict],
     abonnes: dict[str, dict],
@@ -5273,6 +5316,7 @@ def get_creance(_user: dict = Depends(get_current_user),
 
         total_ca_eau        = 0.0
         total_ca_prestation = 0.0
+        total_volume_facture = 0.0
         total_creance       = 0.0
         total_creance_eau_period = 0.0
         total_creance_resilie = 0.0
@@ -5769,6 +5813,11 @@ def get_creance(_user: dict = Depends(get_current_user),
             # CA logic (within range)
             if is_in_saisie:
                 if not is_avoir:
+                    if tp in ['E', 'C', '6']:
+                        try:
+                            total_volume_facture += float(r.get('QTE') or 0)
+                        except (TypeError, ValueError):
+                            pass
                     if tp in ['E', 'C', '6']:
                         total_ca_eau += monttc
                         commune_ca[codcom]["ca_eau"] += monttc
@@ -6481,6 +6530,8 @@ def get_creance(_user: dict = Depends(get_current_user),
             "total_ca_eau": round(total_ca_eau, 2),
             "total_ca_prestation": round(total_ca_prestation, 2),
             "total_ca": round(total_ca, 2),
+            "total_volume_facture": round(total_volume_facture, 2),
+            "total_volume_produit": _sum_distribu_produced_volume(start_date, end_date, secteur),
             "total_creance": round(total_creance, 2),
             "total_creance_eau_period": round(total_creance_eau_period, 2),
             "total_creance_resilie": round(total_creance_resilie, 2),
@@ -6513,6 +6564,8 @@ def get_creance(_user: dict = Depends(get_current_user),
             "total_ca_eau": 0.0,
             "total_ca_prestation": 0.0,
             "total_ca": 0.0,
+            "total_volume_facture": 0.0,
+            "total_volume_produit": 0.0,
             "total_creance": 0.0,
             "total_creance_eau_period": 0.0,
             "total_creance_resilie": 0.0,

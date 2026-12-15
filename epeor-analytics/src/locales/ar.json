@@ -1231,6 +1231,7 @@
     "debt": "الدَّين",
     "recoveryRate": "مؤشر التحصيل",
     "unpaidRate": "نسبة الديون غير المحصلة",
+    "billingRate": "نسبة الفوترة",
     "objectiveReached": "الهدف المحقق",
     "unit": "الوحدة",
     "year": "السنة",

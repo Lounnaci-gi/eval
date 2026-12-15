@@ -1251,6 +1251,7 @@
     "debt": "Créance",
     "recoveryRate": "Indice de recouvrement",
     "unpaidRate": "Taux d’impayés",
+    "billingRate": "Taux de facturation",
     "objectiveReached": "Objectif atteint",
     "unit": "Unité",
     "year": "Année",

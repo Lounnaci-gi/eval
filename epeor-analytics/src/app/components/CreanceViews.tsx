@@ -1000,6 +1000,11 @@ export function CreanceDetailView({
               const tauxImpayes = caEauPeriode > 0
                 ? ((creanceEauPeriode / caEauPeriode) * 100).toFixed(2)
                 : "0.00";
+              const volumeFacture = Number(data.total_volume_facture || 0);
+              const volumeProduit = Number(data.total_volume_produit || 0);
+              const tauxFacturation = volumeProduit > 0
+                ? ((volumeFacture / volumeProduit) * 100).toFixed(2)
+                : "0.00";
 
               return [
                 { key: "waterRevenueGross", value: fmt(data.total_ca_eau), color: "bg-blue-50 text-blue-600", dot: "bg-blue-500" },
@@ -1011,6 +1016,7 @@ export function CreanceDetailView({
                 { key: "recoveredDebt", value: fmt(data.total_creance_resilie || 0), color: "bg-red-50 text-red-700", dot: "bg-red-700" },
                 { key: "unpaidRate", value: `${tauxImpayes}%`, color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
                 { key: "recoveryRate", value: `${recoveryIndex.toFixed(2)}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
+                { key: "billingRate", value: `${tauxFacturation}%`, color: "bg-cyan-50 text-cyan-600", dot: "bg-cyan-500" },
               ];
             })().map((kpi, i) => {
               const isClickable = ["waterRevenueGross", "serviceRevenueGross", "totalRevenueGross"].includes(kpi.key);

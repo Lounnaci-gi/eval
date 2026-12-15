@@ -5274,6 +5274,7 @@ def get_creance(_user: dict = Depends(get_current_user),
         total_ca_eau        = 0.0
         total_ca_prestation = 0.0
         total_creance       = 0.0
+        total_creance_eau_period = 0.0
         total_creance_resilie = 0.0
         total_recouvre      = 0.0
         total_ca_recouvre   = 0.0
@@ -5810,6 +5811,8 @@ def get_creance(_user: dict = Depends(get_current_user),
             # Créance arrêtée logic
             if is_creance_arretee:
                 total_creance += monttc
+                if section == 'EAU' and is_in_saisie:
+                    total_creance_eau_period += monttc
                 commune_ca[codcom]["creance"] += monttc
                 if section == 'EAU':
                     commune_ca[codcom]["creance_eau"] += monttc
@@ -6478,6 +6481,7 @@ def get_creance(_user: dict = Depends(get_current_user),
             "total_ca_prestation": round(total_ca_prestation, 2),
             "total_ca": round(total_ca, 2),
             "total_creance": round(total_creance, 2),
+            "total_creance_eau_period": round(total_creance_eau_period, 2),
             "total_creance_resilie": round(total_creance_resilie, 2),
             "total_recouvre": round(total_recouvre, 2),
             "total_ca_recouvre": round(total_ca_recouvre, 2),
@@ -6509,6 +6513,7 @@ def get_creance(_user: dict = Depends(get_current_user),
             "total_ca_prestation": 0.0,
             "total_ca": 0.0,
             "total_creance": 0.0,
+            "total_creance_eau_period": 0.0,
             "total_creance_resilie": 0.0,
             "total_recouvre": 0.0,
             "total_ca_recouvre": 0.0,

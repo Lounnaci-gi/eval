@@ -1250,6 +1250,7 @@
     "collection": "Encaissement",
     "debt": "Créance",
     "recoveryRate": "Indice de recouvrement",
+    "unpaidRate": "Taux d’impayés",
     "objectiveReached": "Objectif atteint",
     "unit": "Unité",
     "year": "Année",

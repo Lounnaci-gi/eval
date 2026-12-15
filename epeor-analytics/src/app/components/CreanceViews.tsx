@@ -995,11 +995,9 @@ export function CreanceDetailView({
           {/* KPI Cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 sm:gap-4">
             {(() => {
-              const encaissement = data.total_recouvre || 0;
-              const creance = data.total_creance || 0;
-              const caEau = data.total_ca_eau || 0;
-              const objectifBase = (creance + caEau) / 12;
-              const tauxObjectifAtteint = objectifBase > 0 ? ((encaissement / objectifBase) * 100).toFixed(2) : "0.00";
+              const creanceEauPeriode = data.total_creance_eau_period || 0;
+              const caEauPeriode = data.total_ca_eau || 0;
+              const tauxImpayes = caEauPeriode > 0 ? ((creanceEauPeriode / caEauPeriode) * 100).toFixed(2) : "0.00";
 
               return [
                 { key: "waterRevenueGross", value: fmt(data.total_ca_eau), color: "bg-blue-50 text-blue-600", dot: "bg-blue-500" },
@@ -1009,7 +1007,7 @@ export function CreanceDetailView({
                 { key: "collection", value: fmt(data.total_recouvre), color: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-500" },
                 { key: "debt", value: fmt(data.total_creance), color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
                 { key: "recoveredDebt", value: fmt(data.total_creance_resilie || 0), color: "bg-red-50 text-red-700", dot: "bg-red-700" },
-                { key: "objectiveReached", value: `${tauxObjectifAtteint}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
+                { key: "unpaidRate", value: `${tauxImpayes}%`, color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
                 { key: "recoveryRate", value: `${recoveryIndex.toFixed(2)}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
               ];
             })().map((kpi, i) => {

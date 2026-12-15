@@ -2819,8 +2819,8 @@ def compute_dashboard_stats(
                     payment_amount = 0.0
                     stamp_amount = 0.0
                 current_period_collections += payment_amount + stamp_amount
-        # Primary date for CA is DATSAISIE (saisie date YYYYMMDD), fallback to DATFACT
-        ds = str(r.get('DATSAISIE') or r.get('DATFACT') or '').strip()
+        # Keep the same period basis as the financial analysis: DATSAISIE only.
+        ds = str(r.get('DATSAISIE') or '').strip()
         if len(ds) >= 6:
             p = ds[:6]
             tp = str(r.get('TYPE') or '').strip()
@@ -5844,8 +5844,8 @@ def get_creance(_user: dict = Depends(get_current_user),
                     type_ca[cat_key]["recouvre"] += m_rec
                     commune_type_ca[codcom][cat_key]["recouvre"] += m_rec
 
-            # CA Recouvré logic (portion of current CA that is paid by target_date)
-            if is_in_saisie and not is_avoir:
+            # CA Recouvré logic (portion of current water CA that is paid by target_date)
+            if is_in_saisie and not is_avoir and tp in ('E', 'C', '6'):
                 is_paid = datreg not in EMPTY_DATE_VALUES and datreg <= target_date
                 if is_paid:
                     total_ca_recouvre += monttc

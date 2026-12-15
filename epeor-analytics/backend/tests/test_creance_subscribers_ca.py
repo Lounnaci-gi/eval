@@ -27,6 +27,16 @@ class CreanceSubscribersCATests(unittest.TestCase):
                 "DATSAISIE": "20260406",
                 "DATREG": "",
             },
+            {
+                "NUMAB": "B60054",
+                "TYPE": "X",
+                "PERIODE": "0001",
+                "TYPABON": "15",
+                "MONTTC": 999,
+                "TIMBRE": 0,
+                "DATSAISIE": "20260408",
+                "DATREG": "20260409",
+            },
         ]
         credits = [
             {

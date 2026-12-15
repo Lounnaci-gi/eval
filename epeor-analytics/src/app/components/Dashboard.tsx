@@ -382,7 +382,9 @@ export default function Dashboard() {
 
     const checkStats = () => {
       checkDataPath();
-      fetch(apiUrl("/stats"), { credentials: 'include' })
+      const statsUrl = apiUrlObject('/stats');
+      if (selectedSecteur) statsUrl.searchParams.set('secteur', selectedSecteur);
+      fetch(statsUrl.toString(), { credentials: 'include' })
         .then((res) => {
           // 401 = backend joignable mais authentification requise
           if (res.status === 401) {
@@ -434,7 +436,7 @@ export default function Dashboard() {
       cancelled = true;
       if (intervalId) clearInterval(intervalId);
     };
-  }, [authChecked, user, dataReloadVersion]);
+  }, [authChecked, user, dataReloadVersion, selectedSecteur]);
 
 
   const needsDataPathConfig = isDataPathConfigurationRequired(

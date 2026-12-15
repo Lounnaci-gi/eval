@@ -163,7 +163,9 @@ export function CreanceDetailView({
     }
   };
 
-  const recoveryRate = data ? (data.total_ca > 0 ? ((data.total_ca_recouvre || 0) / data.total_ca) * 100 : 0) : 0;
+  const recoveryIndex = data
+    ? (data.total_ca_eau > 0 ? ((data.total_ca_recouvre || 0) / data.total_ca_eau) * 100 : 0)
+    : 0;
 
 
   const fetchData = async (start = '', end = '') => {
@@ -1008,7 +1010,7 @@ export function CreanceDetailView({
                 { key: "debt", value: fmt(data.total_creance), color: "bg-rose-50 text-rose-600", dot: "bg-rose-500" },
                 { key: "recoveredDebt", value: fmt(data.total_creance_resilie || 0), color: "bg-red-50 text-red-700", dot: "bg-red-700" },
                 { key: "objectiveReached", value: `${tauxObjectifAtteint}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
-                { key: "recoveryRate", value: `${data.total_ca > 0 ? (((data.total_ca_recouvre || 0) / data.total_ca) * 100).toFixed(2) : "0.00"}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
+                { key: "recoveryRate", value: `${recoveryIndex.toFixed(2)}%`, color: "bg-amber-50 text-amber-600", dot: "bg-amber-500" },
               ];
             })().map((kpi, i) => {
               const isClickable = ["waterRevenueGross", "serviceRevenueGross", "totalRevenueGross"].includes(kpi.key);
@@ -1094,8 +1096,8 @@ export function CreanceDetailView({
                     barSize={24}
                     data={[{
                       name: 'Taux',
-                      value: recoveryRate,
-                      fill: recoveryRate >= 90 ? '#10B981' : '#F59E0B'
+                      value: recoveryIndex,
+                      fill: recoveryIndex >= 90 ? '#10B981' : '#F59E0B'
                     }]}
                     startAngle={225}
                     endAngle={-45}
@@ -1128,7 +1130,7 @@ export function CreanceDetailView({
                 <div className="absolute inset-0 flex flex-col items-center justify-center pt-2 pointer-events-none">
                   <div className="flex items-baseline gap-0.5">
                     <span className="text-4xl font-black text-[#101828] tracking-tighter">
-                      {recoveryRate.toFixed(1)}
+                      {recoveryIndex.toFixed(1)}
                     </span>
                     <span className="text-xl font-black text-[#98A2B3]">%</span>
                   </div>
@@ -1142,8 +1144,8 @@ export function CreanceDetailView({
                     <h4 className="text-xl font-black tracking-tight text-[#101828]">{t('financialReport.recoveryPerformance')}</h4>
                     <p className="text-xs text-[#667085] mt-0.5 font-medium">{t('financialReport.recoveryDescription')}</p>
                   </div>
-                  <div className={`px-4 py-2 rounded-2xl border font-black text-xs uppercase tracking-widest ${recoveryRate >= 90 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
-                    {t(recoveryRate >= 90 ? 'financialReport.targetMet' : 'financialReport.belowTarget')}
+                  <div className={`px-4 py-2 rounded-2xl border font-black text-xs uppercase tracking-widest ${recoveryIndex >= 90 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
+                    {t(recoveryIndex >= 90 ? 'financialReport.targetMet' : 'financialReport.belowTarget')}
                   </div>
                 </div>
 
@@ -1207,8 +1209,8 @@ export function CreanceDetailView({
                   </div>
                   <div className="w-full bg-[#F2F4F7] rounded-full h-3 overflow-hidden p-0.5">
                     <div
-                      className={`h-full rounded-full transition-all duration-1000 shadow-sm ${recoveryRate >= 90 ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                      style={{ width: `${Math.min(recoveryRate, 100)}%` }}
+                      className={`h-full rounded-full transition-all duration-1000 shadow-sm ${recoveryIndex >= 90 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                      style={{ width: `${Math.min(recoveryIndex, 100)}%` }}
                     ></div>
                   </div>
                 </div>

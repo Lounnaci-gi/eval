@@ -2779,9 +2779,8 @@ def compute_dashboard_stats(
         return f"{months.get(month, month)} {year}"
 
     count = 0
-    current_period_count = 0
-    current_period_paid_count = 0
     current_period_collections = 0.0
+    current_period_ca_recouvre = 0.0
     total_debt = 0.0
     period_revenue: dict[str, float] = {}
 
@@ -2793,6 +2792,12 @@ def compute_dashboard_stats(
 
     # Single pass: latest period, invoice count, recovery rate, and revenue by period
     current_ym = datetime.now().strftime("%Y%m")
+    current_month_start = date(int(current_ym[:4]), int(current_ym[4:6]), 1)
+    if current_month_start.month == 12:
+        next_month = date(current_month_start.year + 1, 1, 1)
+    else:
+        next_month = date(current_month_start.year, current_month_start.month + 1, 1)
+    current_month_end = (next_month - timedelta(days=1)).strftime("%Y%m%d")
     creance_date_arrete = _creance_date_arrete()
     _all_billing = [(r, False) for r in MEM_FACTURES] + [(r, True) for r in MEM_AVOIRS]
     for r, is_avoir in _all_billing:
@@ -2818,10 +2823,6 @@ def compute_dashboard_stats(
         ds = str(r.get('DATSAISIE') or r.get('DATFACT') or '').strip()
         if len(ds) >= 6:
             p = ds[:6]
-            if not is_avoir and p == current_ym:
-                current_period_count += 1
-                if r.get('DATREG'):
-                    current_period_paid_count += 1
             tp = str(r.get('TYPE') or '').strip()
             if tp in ('E', 'C', '6'):
                 if not is_avoir:
@@ -2830,6 +2831,15 @@ def compute_dashboard_stats(
                     except (TypeError, ValueError):
                         monttc = 0.0
                     period_revenue[p] = period_revenue.get(p, 0.0) + monttc
+                    datreg = str(r.get('DATREG') or '').strip()
+                    if (
+                        p == current_ym
+                        and datreg not in EMPTY_DATE_VALUES
+                        and datreg.isdigit()
+                        and len(datreg) == 8
+                        and datreg <= current_month_end
+                    ):
+                        current_period_ca_recouvre += monttc
 
     target_period = current_ym
     total_rev = period_revenue.get(target_period, 0.0)
@@ -2841,7 +2851,11 @@ def compute_dashboard_stats(
     stats["revenue_period"] = format_period(target_period) if target_period else "Juillet 2026"
     stats["revenue_period_key"] = target_period
     stats["recent_invoices_count"] = count
-    stats["recovery_rate"] = round((current_period_paid_count / current_period_count) * 100, 2) if current_period_count > 0 else 0
+    stats["recovery_rate"] = (
+        round((current_period_ca_recouvre / total_rev) * 100, 2)
+        if total_rev > 0
+        else 0
+    )
     return stats
 
 

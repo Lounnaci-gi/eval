@@ -15,7 +15,6 @@ import { buildSubscribersUrl, appendSecteurParam } from "./utils";
 import { BackButton, BackToDashboardButton, SecteurDropdown } from "./ui";
 import { NominativeTable } from "./NominativeTable";
 import { ScrollableTabs, ScrollableTab } from "./ScrollableTabs";
-import { SubscriberNetworkGraph } from "./SubscriberNetworkGraph";
 import { escapeHtml } from "../../lib/escape";
 
 const SubscribersEvolutionView = dynamic(
@@ -28,22 +27,6 @@ const SubscribersEvolutionView = dynamic(
     ),
   }
 );
-
-const SubscriberTerrain3D = dynamic(
-  () => import("./SubscriberTerrain3D").then((mod) => ({ default: mod.SubscriberTerrain3D })),
-  { ssr: false, loading: () => <div className="h-[360px] animate-pulse rounded-2xl bg-[#dce9e2] sm:h-[460px]" /> },
-);
-
-function mapCommuneChartData(communes: any[]) {
-  return communes.map((commune: any) => ({
-    id: String(commune.id ?? ""),
-    name: commune.name,
-    total: Number(commune.value) || 0,
-    active: (Number(commune.value) || 0) - (Number(commune.resigned) || 0),
-    forfait: Number(commune.forfait_count) || 0,
-    resigned: Number(commune.resigned) || 0,
-  }));
-}
 
 type DistributionChartConfig = {
   title: string;
@@ -123,7 +106,7 @@ export function GestionAbonnesShell({
   onBack,
   allowAll = true,
 }: {
-  currentView: 'details' | 'evolution' | 'resigned' | 'stopped' | 'no_meter' | 'institutions' | 'unconnected' | 'terrain';
+  currentView: 'details' | 'evolution' | 'resigned' | 'stopped' | 'no_meter' | 'institutions' | 'unconnected';
   setCurrentView: (v: any) => void;
   baseStats: any;
   selectedSecteur: string;
@@ -159,8 +142,6 @@ export function GestionAbonnesShell({
   const [institutionRecordsLoading, setInstitutionRecordsLoading] = useState(false);
   const [institutionRecordsError, setInstitutionRecordsError] = useState<string | null>(null);
   const [selectedInstitutionNumabs, setSelectedInstitutionNumabs] = useState<string[]>([]);
-  const [showSubscriberNetwork, setShowSubscriberNetwork] = useState(false);
-
   const searchQuery = [
     subscriberCodeQuery.trim(),
     companyNameQuery.trim(),
@@ -411,7 +392,6 @@ export function GestionAbonnesShell({
   }, [searchResults, searchStarted, stats]);
   const tabs = [
     { id: 'details' as const, label: t("subscriberViews.overview") },
-    { id: 'terrain' as const, label: t("subscriberViews.subscriberTerrain") },
     { id: 'evolution' as const, label: t("subscriberViews.subscriberEvolution") },
     { id: 'resigned' as const, label: t("subscriberViews.resigned") },
     { id: 'stopped' as const, label: t("subscriberViews.stopped") },
@@ -1064,44 +1044,6 @@ export function GestionAbonnesShell({
           <>
             {currentView === 'details' && (
               <DetailedStatsView key={`details-${selectedSecteur}`} {...viewProps} />
-            )}
-            {currentView === 'terrain' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap gap-2" role="group" aria-label={t("subscriberViews.subscriberVisualizationMode")}>
-                  <button
-                    type="button"
-                    aria-pressed={!showSubscriberNetwork}
-                    onClick={() => setShowSubscriberNetwork(false)}
-                    className={`rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${
-                      !showSubscriberNetwork
-                        ? 'border-[#176b58] bg-[#176b58] text-white'
-                        : 'border-[#d7e4df] bg-white text-[#244d42] hover:bg-[#eff6f2]'
-                    }`}
-                  >
-                    Relief 3D
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={showSubscriberNetwork}
-                    onClick={() => setShowSubscriberNetwork(true)}
-                    className={`rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${
-                      showSubscriberNetwork
-                        ? 'border-[#176b58] bg-[#176b58] text-white'
-                        : 'border-[#d7e4df] bg-white text-[#244d42] hover:bg-[#eff6f2]'
-                    }`}
-                  >
-                    {t("subscriberViews.connectionNetwork")}
-                  </button>
-                </div>
-                {showSubscriberNetwork ? (
-                  <SubscriberNetworkGraph secteur={selectedSecteur} />
-                ) : (
-                  <SubscriberTerrain3D
-                    data={mapCommuneChartData(stats?.subscriber_communes || [])}
-                    secteur={selectedSecteur}
-                  />
-                )}
-              </div>
             )}
             {currentView === 'evolution' && (
               <SubscribersEvolutionView key={`evolution-${selectedSecteur}`} {...viewProps} />

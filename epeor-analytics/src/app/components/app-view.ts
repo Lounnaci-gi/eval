@@ -7,7 +7,6 @@ export type AppView =
   | "no_meter"
   | "institutions"
   | "unconnected"
-  | "terrain"
   | "creance"
   | "repartition"
   | "commune"

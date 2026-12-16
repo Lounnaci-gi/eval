@@ -21,7 +21,7 @@ import dynamic from "next/dynamic";
 import Swal from "sweetalert2";
 import {
   Users, UserX, TimerOff, Ban, CreditCard, Banknote, TrendingUp,
-  Percent, User, Lock, Eye, EyeOff, LoaderCircle,
+  User, Lock, Eye, EyeOff, LoaderCircle,
   CircleAlert, RefreshCw, FolderCog, Clock3,
 } from "lucide-react";
 import {
@@ -444,10 +444,13 @@ export default function Dashboard() {
     dataPathInfo,
     backendReachable
   );
-
-  const totalSubs = stats?.total_subscribers || 0;
-  const targetSubs = (stats?.invoice_stopped_subscribers || stats?.stopped_subscribers || 0) + (stats?.invoice_no_meter_subscribers || stats?.no_meter_subscribers || 0);
-  const pctCpt2030 = totalSubs > 0 ? (targetSubs / totalSubs) * 100 : 0;
+  const totalSubscribers = Number(stats?.total_subscribers) || 0;
+  const forfaitSubscribers =
+    Number(stats?.invoice_stopped_subscribers ?? stats?.stopped_subscribers ?? 0) +
+    Number(stats?.invoice_no_meter_subscribers ?? stats?.no_meter_subscribers ?? 0);
+  const forfaitRate = totalSubscribers > 0 ? (forfaitSubscribers / totalSubscribers) * 100 : 0;
+  const resignedRate =
+    totalSubscribers > 0 ? ((Number(stats?.resigned_subscribers) || 0) / totalSubscribers) * 100 : 0;
 
   if (authChecked && user !== null && stats?.error && isBackendConnectionError(stats)) {
     return (
@@ -943,6 +946,7 @@ export default function Dashboard() {
                 title={t('kpi.resigned')}
                 value={stats?.resigned_subscribers?.toLocaleString() || "..."}
                 icon={<UserX className="text-rose-500" size={24} />}
+                trend={`${t('kpi.resignedRate')}: ${resignedRate.toFixed(2)}%`}
                 color="rose"
                 onClick={() => setCurrentView('resigned')}
               />
@@ -950,6 +954,7 @@ export default function Dashboard() {
                 title={t('kpi.stopped')}
                 value={(stats?.invoice_stopped_subscribers ?? stats?.stopped_subscribers)?.toLocaleString() || "..."}
                 icon={<TimerOff className="text-amber-500" size={24} />}
+                trend={`${t('kpi.forfaitRate')}: ${forfaitRate.toFixed(2)}%`}
                 color="amber"
                 onClick={() => setCurrentView('stopped')}
               />
@@ -959,13 +964,6 @@ export default function Dashboard() {
                 icon={<Ban className="text-cyan-500" size={24} />}
                 color="cyan"
                 onClick={() => setCurrentView('no_meter')}
-              />
-              <StatsCard
-                title={t('kpi.forfaitRate')}
-                value={`${pctCpt2030.toFixed(2)}%`}
-                icon={<Percent className="text-slate-500" size={24} />}
-                trend={`${targetSubs.toLocaleString()} ${t('kpi.subscribers')}`}
-                color="slate"
               />
               <StatsCard
                 title={t('kpi.revenue')}
@@ -979,7 +977,7 @@ export default function Dashboard() {
                 title={t('kpi.recovery')}
                 value={`${stats?.recovery_rate !== undefined ? stats.recovery_rate : "..."}%`}
                 icon={<TrendingUp className="text-emerald-500" size={24} />}
-                trend={`${stats?.revenue_period || t('kpi.currentPeriod')} · ${t('kpi.recoveryTarget')}`}
+                trend={stats?.revenue_period || t('kpi.currentPeriod')}
                 color="emerald"
               />
               <StatsCard
@@ -1174,9 +1172,9 @@ export default function Dashboard() {
 
 
           </div>
-        ) : ['details', 'evolution', 'resigned', 'stopped', 'no_meter', 'institutions', 'unconnected', 'terrain'].includes(currentView) ? (
+        ) : ['details', 'evolution', 'resigned', 'stopped', 'no_meter', 'institutions', 'unconnected'].includes(currentView) ? (
           <GestionAbonnesShell
-            currentView={currentView as 'details' | 'evolution' | 'resigned' | 'stopped' | 'no_meter' | 'institutions' | 'unconnected' | 'terrain'}
+            currentView={currentView as 'details' | 'evolution' | 'resigned' | 'stopped' | 'no_meter' | 'institutions' | 'unconnected'}
             setCurrentView={setCurrentView}
             baseStats={stats}
             selectedSecteur={selectedSecteur}
@@ -1295,6 +1293,7 @@ export default function Dashboard() {
                   setCalcDateRange({start: s, end: e});
                   await loadCommercialReport(s, e);
                 }}
+                calcDateRange={calcDateRange}
                 selectedSecteur={selectedSecteur}
                 sectors={sectors}
                 uniteLabel={uniteLabel}

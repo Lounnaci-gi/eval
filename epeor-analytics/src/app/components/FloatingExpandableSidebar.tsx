@@ -91,7 +91,7 @@ export function FloatingExpandableSidebar({
       icon: <Users size={24} />,
       label: t('nav.subscribers'),
       description: t('sidebar.subscriberManagement'),
-      views: ['details', 'evolution', 'resigned', 'stopped', 'no_meter', 'unconnected', 'terrain', 'institutions'],
+      views: ['details', 'evolution', 'resigned', 'stopped', 'no_meter', 'unconnected', 'institutions'],
     },
     {
       id: 'financials',

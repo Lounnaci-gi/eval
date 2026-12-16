@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { apiUrlObject } from "../lib/api";
 import {
-  ChartContainer, formatDate, appendSecteurParam, showAlert,
+  ChartContainer, formatDate, formatPeriodLabel as formatExactPeriodLabel, appendSecteurParam, showAlert,
 } from "./utils";
 import { FrenchDateInput } from "./ui";
 import { useCurtainStep } from "../hooks/useCurtainStep";
@@ -33,7 +33,7 @@ const FINANCIAL_CALC_STEPS = [
 export function CreanceDetailView({
   creanceData, setCreanceData, ventilationData, setVentilationData, lastVentDate, setLastVentDate,
   ventilationFilter, setVentilationFilter, onNavigateToRepartition, onNavigateToVentilation,
-  onCalcDateChange, selectedSecteur = '', sectors = []
+  onCalcDateChange, selectedSecteur = '', sectors = [], calcDateRange = { start: '', end: '' }
 }: any) {
   const { t, i18n } = useTranslation();
 
@@ -112,6 +112,40 @@ export function CreanceDetailView({
     }
     return t('financialReport.periodFrom', { period: `${formatMonthFr(start.slice(4, 6))} ${start.slice(0, 4)}` });
   };
+
+  const recoveryPeriodLabel = (() => {
+    const start = String(calcDateRange.start || '').replace(/-/g, '');
+    const end = String(calcDateRange.end || '').replace(/-/g, '');
+    if (!start && !end) return '';
+    if (start.length !== 8 || end.length !== 8) return '';
+
+    const year = start.slice(0, 4);
+    if (start === `${year}0101` && end === `${year}1231`) {
+      return t('financialReport.allYear', { year });
+    }
+
+    const startMonth = Number(start.slice(4, 6));
+    const startDay = start.slice(6, 8);
+    const endDay = end.slice(6, 8);
+    if (start.slice(0, 6) === end.slice(0, 6) && startDay === '01') {
+      const lastDay = new Date(Number(year), startMonth, 0).getDate().toString().padStart(2, '0');
+      if (endDay === lastDay) return `${formatMonthFr(start.slice(4, 6))} ${year}`;
+    }
+
+    const quarter = Math.floor((startMonth - 1) / 3) + 1;
+    const quarterStartMonth = (quarter - 1) * 3 + 1;
+    const quarterEndMonth = quarter * 3;
+    const quarterLastDay = new Date(Number(year), quarterEndMonth, 0).getDate().toString().padStart(2, '0');
+    if (
+      start.slice(0, 4) === end.slice(0, 4) &&
+      start.slice(4) === `${quarterStartMonth.toString().padStart(2, '0')}01` &&
+      end.slice(4) === `${quarterEndMonth.toString().padStart(2, '0')}${quarterLastDay}`
+    ) {
+      return t(`financialReport.${['firstQuarter', 'secondQuarter', 'thirdQuarter', 'fourthQuarter'][quarter - 1]}`, { year });
+    }
+
+    return formatExactPeriodLabel(start, end);
+  })();
 
   const loadCategoryCounts = async (start = '', end = '', signal?: AbortSignal) => {
     if (!start && !end) {
@@ -1140,7 +1174,7 @@ export function CreanceDetailView({
                     </span>
                     <span className="text-xl font-black text-[#98A2B3]">%</span>
                   </div>
-                  <p className="text-[10px] font-black text-[#98A2B3] uppercase tracking-[0.2em] mt-1">{t('financialReport.recovery')}</p>
+                  <p className="text-[8px] font-black text-[#98A2B3] uppercase tracking-[0.16em] mt-1">{t('financialReport.recovery')}</p>
                 </div>
               </div>
 
@@ -1150,12 +1184,14 @@ export function CreanceDetailView({
                     <h4 className="text-xl font-black tracking-tight text-[#101828]">{t('financialReport.recoveryPerformance')}</h4>
                     <p className="text-xs text-[#667085] mt-0.5 font-medium">{t('financialReport.recoveryDescription')}</p>
                   </div>
-                  <div className={`px-4 py-2 rounded-2xl border font-black text-xs uppercase tracking-widest ${recoveryIndex >= 90 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
-                    {t(recoveryIndex >= 90 ? 'financialReport.targetMet' : 'financialReport.belowTarget')}
-                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2 items-center pt-2">
+                  {recoveryPeriodLabel && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-50 rounded-full border border-slate-100 text-xs font-bold text-slate-600">
+                      <span>{recoveryPeriodLabel}</span>
+                    </div>
+                  )}
                   {lastVentDate && (
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-50 rounded-full border border-brand-100 text-xs font-bold text-brand-600">
                       <Calendar size={12} />
@@ -1211,7 +1247,9 @@ export function CreanceDetailView({
                 <div className="space-y-2">
                   <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">
                     <span>{t('financialReport.progressLevel')}</span>
-                    <span className="text-emerald-600">{t('financialReport.performanceThreshold')}</span>
+                    <span className={recoveryIndex >= 90 ? 'text-emerald-600' : 'text-amber-600'}>
+                      {recoveryIndex.toFixed(1)} %
+                    </span>
                   </div>
                   <div className="w-full bg-[#F2F4F7] rounded-full h-3 overflow-hidden p-0.5">
                     <div
